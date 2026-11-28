@@ -9,7 +9,7 @@
   const endedSessionCodes = new Set(['invalid_grant', 'refresh_token_not_found', 'refresh_token_already_used',
     'session_not_found', 'session_expired', 'user_not_found', 'user_banned']);
   const empty = { attendees: [], donations: [], groups: [], deseos: [], scores: [], puertas: [],
-    qrClaims: [], ranking: [], counts: {}, receipts: {}, recepcionCerrada: false, sealed: false, snapshot: null };
+    qrClaims: [], ranking: [], counts: {}, receipts: {}, recepcionCerrada: false, sealed: false, sealedAt: null, snapshot: null };
   const listeners = new Set();
   const accountListeners = new Set();
   const goldScanTokens = new Map();
@@ -348,6 +348,14 @@
       const result = await rpc('ciya_import_v1', { backup, verified, import_id: importId }, true);
       await load();
       return result;
+    },
+    async reopenReception(sealedAt) {
+      try {
+        return await rpc('ciya_reopen_reception', { expected_sealed_at: sealedAt }, true);
+      } finally {
+        if (readPromise) await readPromise;
+        await load();
+      }
     },
     newRequestId: uuid,
     searchAccreditedStudents: function (term) {

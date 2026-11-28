@@ -127,7 +127,8 @@
       '<button type="button" class="stage-wheel-trigger" aria-label="Girar ruleta" disabled></button></div>' +
       '<div class="stage-wheel-side">' +
       '<div class="stage-wheel-result" role="status"><p class="stage-wheel-status"></p>' +
-      '<h3 class="stage-wheel-winner" hidden></h3><p class="stage-wheel-ticket" hidden></p></div>' +
+      '<h3 class="stage-wheel-winner" hidden></h3><p class="stage-wheel-ticket" hidden></p>' +
+      '<p class="stage-wheel-prize" hidden></p></div>' +
       '<p class="stage-wheel-deadline" role="timer" hidden></p>' +
       '<p class="stage-wheel-ranges" hidden>Los rangos indican la posición de los boletos en el sorteo.</p></div>';
     const button = container.querySelector('.stage-wheel-trigger');
@@ -145,6 +146,7 @@
       status: container.querySelector('.stage-wheel-status'),
       winner: container.querySelector('.stage-wheel-winner'),
       ticket: container.querySelector('.stage-wheel-ticket'),
+      prize: container.querySelector('.stage-wheel-prize'),
       deadline: container.querySelector('.stage-wheel-deadline'),
       ranges: container.querySelector('.stage-wheel-ranges'),
       angle: 0
@@ -265,13 +267,17 @@
     state.ranges.hidden = layout.total <= Draw.maxWheelSlices;
     showText(state.status, winner ? 'Ganador' : spinning ? 'Girando…' :
       !draw ? 'Carga el respaldo sellado para comenzar.' :
-        layout.total ? 'Listo para girar' : 'No quedan boletos elegibles.');
+        layout.total ? 'Listo para girar' : draw.source === 'manual' && !draw.tickets.length ?
+          'Agrega participantes para comenzar.' : 'No quedan boletos elegibles.');
 
     state.winner.hidden = state.ticket.hidden = !winner;
     const name = winner?.nombre || '';
     state.winner.dataset.size = name.length > 80 ? 'extra-long' : name.length > 50 ? 'long' : '';
     showText(state.winner, name);
     showText(state.ticket, winner?.number || '');
+    const prize = (winner || current)?.premio;
+    state.prize.hidden = !prize;
+    showText(state.prize, prize ? 'Premio · ' + prize : '');
     const seconds = winner && current ? Math.max(0, Math.ceil((current.expiresAt - Date.now()) / 1000)) : null;
     state.deadline.hidden = seconds === null;
     showText(state.deadline, seconds === null ? '' : 'Preséntate en ' + seconds + ' s');

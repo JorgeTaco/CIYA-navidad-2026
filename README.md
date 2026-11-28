@@ -228,7 +228,8 @@ CIYA-navidad-2026/
 │  │  ├─ 0014_qr_dorados_reinicio_individual.sql # reinicio por QR de prueba
 │  │  ├─ 0015_donaciones_con_acreditacion.sql # búsqueda y acreditación previa para donar
 │  │  ├─ 0016_edicion_muro_empatia.sql # consulta y edición de mensajes por Recepción
-│  │  └─ 0017_habilitar_reinicio_qr_operacion.sql # corrección de canjes por Administración
+│  │  ├─ 0017_habilitar_reinicio_qr_operacion.sql # corrección de canjes por Administración
+│  │  └─ 0018_reabrir_recepcion.sql # reapertura y renovación del respaldo de Escenario
 │  └─ functions/ciya-receipts/     # Edge Function → Brevo
 ├─ tests/
 │  └─ unit/                        # draw, ui, lantern-matrix, ignition, sound y local-stage
@@ -266,7 +267,7 @@ CIYA-navidad-2026/
 | Actor | Acceso y responsabilidad | Implementación |
 | --- | --- | --- |
 | Estudiantes y Docentes (Asistentes) | Portal móvil responsive: Mar de Linternas, inscripción de villancicos, buzón “Compilando Deseos 2027” y Ruta de Códigos QR. | `apps/web/portal.html`, `modules/portal-linterna/`, `modules/formularios-datos/js/inscripciones.js`, `modules/formularios-datos/js/buzon.js` y `qr.html`; acciones públicas `group` y `wish`. |
-| Equipo de Recepción (Delegados Estudiantiles de Industrial) | Panel desde celular o laptop para acreditar asistentes, confirmar mensajes del muro, registrar donaciones y validar QR Dorados en cualquier fecha hasta el sellado. | `recepcion.html` y `recepcion.js`; rol `recepcion`; acciones `checkin`, `donate`, `redeem` y `seal`. |
+| Equipo de Recepción (Delegados Estudiantiles de Industrial) | Panel para acreditar asistentes, confirmar mensajes del muro, registrar donaciones, canjear QR Dorados y gestionar el cierre en cualquier fecha. | `recepcion.html` y `recepcion.js`; rol `recepcion`; acciones `checkin`, `donate`, `redeem` y `seal`; RPC `ciya_reopen_reception`. |
 | Equipo de Producción / Escenario (Sistemas y Software) | Consola de proyección para ranking en vivo, villancicos, Encendido 5 en 1 y Gran Ruleta Digital. | `escenario.html` y `modules/pantalla-gigante/`; rol `escenario`; modo local sin red. |
 | Docentes Organizadores y Asociación Estudiantil (Curadores) | Vista privada del buzón para moderar, aprobar y exportar las frases en enero. | `admin.html` y `admin.js`; rol `admin`; acción `moderate`; CSV de deseos aprobados o todos. |
 
@@ -281,7 +282,7 @@ reserva cada QR en una transacción y cambia la RPC a
 `ciya_gold(secret, scan_token)`. Los códigos emitidos antes de la migración
 se consideran escaneados y se pueden canjear con la captura original.
 `0013_operacion_sin_fecha.sql` habilita también el sellado en cualquier fecha.
-El cierre se refleja en las vistas al confirmar el sellado. La curaduría y
+El cierre y la reapertura se reflejan en las vistas al sincronizar. La curaduría y
 la exportación pueden realizarse desde que se reciben las frases.
 
 ## Requisitos funcionales — Módulo A: Portal y Mar de Linternas
@@ -430,6 +431,7 @@ El historial de `supabase/migrations/` incluye estas versiones.
 | `0015_donaciones_con_acreditacion.sql` | Búsqueda por cédula o nombre, consulta de aportes previos y acreditación obligatoria en Donar |
 | `0016_edicion_muro_empatia.sql` | Consulta y edición del mensaje del Muro para acreditados, con asignación única del boleto base |
 | `0017_habilitar_reinicio_qr_operacion.sql` | Habilita la corrección de canjes de QR Dorados para Administración |
+| `0018_reabrir_recepcion.sql` | Permite reabrir Recepción y generar un respaldo actualizado al volver a cerrar |
 
 Para cambios posteriores del esquema, agrega una migración nueva y aplica las
 pendientes con `bash scripts/migrate.sh --apply`.
@@ -491,7 +493,12 @@ la ruta correspondiente y conservan sus parámetros y fragmentos.
   donaciones y canjes hasta sellar los datos.
 - Cuando terminen los registros, confirma el cierre desde **Recepción
   Solidaria** en cualquier fecha y descarga el JSON versión 2 desde
-  **Escenario**. El sellado cierra definitivamente el registro de Recepción.
+  **Escenario**. Para corregir o agregar registros después de un cierre, usa
+  **Recepción Solidaria → Resumen → Abrir recepción** y confirma. Se conservan
+  los registros y los boletos emitidos. Al cerrar de nuevo, descarga el nuevo
+  JSON e impórtalo en Escenario. Una copia anterior queda desactualizada. La
+  consola permite cargar el respaldo más reciente entre giros y conserva el
+  historial de premios entregados.
 - Sin red: `python3 tools/local-stage.py` y abrir
   `http://127.0.0.1:8080/escenario.html?modo=local` con usuario `escenario`.
 - 18:20: proyectar el QR de la linterna. 18:25–18:55: acto central.
@@ -499,6 +506,25 @@ la ruta correspondiente y conservan sus parámetros y fragmentos.
 
 Las horas son de Ecuador continental (UTC−05:00). Ante discrepancias entre los
 documentos fuente prevalece el cronograma de las bases oficiales.
+
+### Preparar la ruleta
+
+- En **Escenario → Gran Ruleta**, selecciona **Lista manual** en **Origen de
+  los participantes**. Escribe cada nombre y pulsa **Agregar participante**.
+  Cada persona de la lista recibe un boleto. Puedes usar **Quitar** para
+  corregir la lista entre giros. La lista y sus resultados se guardan en
+  la pestaña actual y se recuperan al recargar.
+- Escribe el nombre en **Premio en juego**. El campo está disponible desde
+  que abres la ruleta y queda bloqueado durante el giro y los 45 segundos de
+  comparecencia. Pulsa **Girar ruleta**. Después elige **Premio entregado**
+  o **Ausente · volver a girar**. Para sortear otro premio, edita el campo
+  antes del siguiente giro.
+- Para usar **Boletos de Recepción** en el sorteo oficial, sella Recepción
+  Solidaria y pulsa **Descargar respaldo** desde el panel conectado.
+  En la consola local, abre **Respaldo local**, selecciona el JSON y pulsa
+  **Cargar respaldo**. Ve a **Gran Ruleta** para escribir el premio y girar
+  con los boletos importados. Esta lista tiene su propio historial y conserva
+  los boletos extra de cada estudiante.
 
 ## Verificación
 

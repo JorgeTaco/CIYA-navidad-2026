@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   const key = 'ciya2026:draw:v2';
+  const manualKey = 'ciya2026:draw:manual:v1';
   const event = 'ciya-navidad-2026';
   const maxWheelSlices = 12;
   const spinDurationMs = 4100;
@@ -53,23 +54,85 @@
     return draw;
   }
 
+  function emptyDraw() {
+    return { current: null, excluded: [], history: [], retry: false, lastWinner: null };
+  }
+
+  function loadManual() {
+    const saved = sessionStorage.getItem(manualKey);
+    if (!saved) return { ...emptyDraw(), source: 'manual', tickets: [], nextNumber: 1 };
+    const draw = JSON.parse(saved);
+    if (draw?.source !== 'manual' || !Array.isArray(draw.tickets) ||
+        !Number.isSafeInteger(draw.nextNumber) || draw.nextNumber < 1 ||
+        !Array.isArray(draw.history) || !Array.isArray(draw.excluded) || typeof draw.retry !== 'boolean' ||
+        draw.tickets.some(function (ticket) {
+          return !ticket || !/^MAN-\d{4,}$/.test(ticket.number) || ticket.person !== ticket.number ||
+            Number(ticket.number.slice(4)) >= draw.nextNumber ||
+            typeof ticket.nombre !== 'string' || !ticket.nombre.trim() || ticket.nombre.length > 120;
+        }) ||
+        (draw.current && !draw.tickets.some(function (ticket) { return ticket.number === draw.current.number; }))) {
+      throw new Error('La lista manual guardada no es válida.');
+    }
+    return draw;
+  }
+
   function save(draw) {
-    localStorage.setItem(key, JSON.stringify(draw));
+    if (draw.source === 'manual') sessionStorage.setItem(manualKey, JSON.stringify(draw));
+    else localStorage.setItem(key, JSON.stringify(draw));
     return draw;
   }
 
   function install(snapshot, current) {
     validate(snapshot);
     if (current && sameSnapshot(current.snapshot, snapshot)) return current;
-    if (current && (current.history.length || current.current)) throw new Error('Hay un sorteo iniciado con otro respaldo.');
-    return save({ snapshot, current: null, excluded: [], history: [], retry: false, lastWinner: null });
+    if (current && (current.current || current.retry)) throw new Error('Hay un sorteo iniciado con otro respaldo. Termina el giro antes de cargar el nuevo.');
+    if (current && Date.parse(snapshot.sealedAt) <= Date.parse(current.snapshot.sealedAt)) {
+      throw new Error('Selecciona un respaldo con un cierre más reciente.');
+    }
+    if (current?.history.length) return save({ ...current, snapshot });
+    return save({ ...emptyDraw(), snapshot });
+  }
+
+  function nameKey(name) {
+    return name.normalize('NFKC').toLowerCase();
+  }
+
+  function checkEditable(draw) {
+    if (draw?.source !== 'manual') throw new Error('La lista manual no está disponible.');
+    if (draw.current || draw.retry) throw new Error('Termina el giro actual para editar la lista.');
+  }
+
+  function addParticipant(draw, name) {
+    checkEditable(draw);
+    const nombre = name.trim().replace(/\s+/g, ' ');
+    if (!nombre || nombre.length > 120) throw new Error('Escribe un nombre de 1 a 120 caracteres.');
+    if (draw.tickets.some(function (ticket) { return nameKey(ticket.nombre) === nameKey(nombre); })) {
+      throw new Error('Ese nombre ya está en la lista. Si son personas distintas, agrega otro nombre o apellido.');
+    }
+    const number = 'MAN-' + String(draw.nextNumber).padStart(4, '0');
+    const ticket = { number, person: number, nombre };
+    return save({ ...draw, tickets: [...draw.tickets, ticket], nextNumber: draw.nextNumber + 1 });
+  }
+
+  function removeParticipant(draw, number) {
+    checkEditable(draw);
+    if (!draw.tickets.some(function (ticket) { return ticket.number === number; })) return draw;
+    if (draw.history.some(function (entry) { return entry.number === number && entry.estado === 'entregado'; })) {
+      throw new Error('Este participante ya recibió un premio.');
+    }
+    return save({
+      ...draw,
+      tickets: draw.tickets.filter(function (ticket) { return ticket.number !== number; }),
+      excluded: draw.excluded.filter(function (person) { return person !== number; })
+    });
   }
 
   function eligible(draw) {
     if (!draw) return [];
     const excluded = new Set(draw.excluded);
     draw.history.forEach(function (result) { if (result.estado === 'entregado') excluded.add(result.person); });
-    return draw.snapshot.tickets.filter(function (ticket) { return !excluded.has(ticket.person); });
+    const tickets = draw.source === 'manual' ? draw.tickets : draw.snapshot.tickets;
+    return tickets.filter(function (ticket) { return !excluded.has(ticket.person); });
   }
 
   function wheelLayout(pool, index) {
@@ -126,5 +189,8 @@
       history: [...draw.history, record], excluded: delivered ? [] : [...draw.excluded, record.person], retry: !delivered });
   }
 
-  window.CIYA_DRAW = { validate, load, install, eligible, start, reveal, finish, wheel, maxWheelSlices, spinDurationMs };
+  window.CIYA_DRAW = {
+    validate, load, loadManual, install, addParticipant, removeParticipant,
+    eligible, start, reveal, finish, wheel, maxWheelSlices, spinDurationMs
+  };
 })();

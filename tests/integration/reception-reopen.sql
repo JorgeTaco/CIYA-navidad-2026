@@ -1,0 +1,74 @@
+\set ON_ERROR_STOP on
+begin;
+
+do $$
+declare
+  staff uuid := gen_random_uuid();
+  other_account uuid := gen_random_uuid();
+  attendee_id uuid;
+  original_tickets jsonb;
+  first_seal timestamptz;
+  latest_seal timestamptz;
+  download jsonb;
+  donation jsonb := '{"cedula":"0920260030","tipo":"juguete","cantidad":1,"carrera":"sistemas","confirmed":true}';
+begin
+  if has_function_privilege('anon','public.ciya_reopen_reception(timestamptz)','EXECUTE') then
+    raise exception 'Un anónimo puede llamar la reapertura.';
+  end if;
+  insert into auth.users(id,email) values
+    (staff,'recepcion-reapertura@example.invalid'), (other_account,'admin-reapertura@example.invalid');
+  insert into ciya.roles values (staff,'recepcion'), (staff,'escenario'), (other_account,'admin');
+  perform set_config('request.jwt.claim.sub',staff::text,true);
+
+  perform public.ciya_write('checkin','{"cedula":"0920260030","nombre":"Ana Pérez","email":"ana-reapertura@example.invalid",
+    "carrera":"sistemas","ciclo":"ciclo2","confirmed":true,"wall":"Buen equipo"}',gen_random_uuid());
+  select id into strict attendee_id from ciya.attendees where cedula='0920260030';
+  original_tickets := ciya.ticket_list(attendee_id);
+  perform public.ciya_write('seal','{}',gen_random_uuid());
+  first_seal := (public.ciya_read('recepcion')->>'sealedAt')::timestamptz;
+  if first_seal is null then raise exception 'Recepción no recibió el identificador del cierre.'; end if;
+
+  perform set_config('request.jwt.claim.sub',other_account::text,true);
+  begin
+    perform public.ciya_reopen_reception(first_seal);
+    raise exception 'Se permitió reabrir sin el rol de Recepción.';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claim.sub',staff::text,true);
+
+  begin
+    perform public.ciya_write('donate',donation,gen_random_uuid());
+    raise exception 'Se recibió una donación antes de reabrir.';
+  exception when raise_exception then
+    if sqlerrm <> 'Recepción sellada. El registro está cerrado.' then raise; end if;
+  end;
+
+  if public.ciya_reopen_reception(first_seal) <> '{"sealed":false}'::jsonb
+    or public.ciya_reopen_reception(first_seal) <> '{"sealed":false}'::jsonb then
+    raise exception 'La reapertura no admitió un reintento.';
+  end if;
+  if public.ciya_read('recepcion')->'sealed' <> 'false'::jsonb
+    or public.ciya_read('recepcion')->'sealedAt' <> 'null'::jsonb
+    or public.ciya_read('escenario')->'snapshot' <> 'null'::jsonb
+    or ciya.ticket_list(attendee_id) is distinct from original_tickets then
+    raise exception 'La reapertura perdió los boletos o mantuvo el respaldo anterior.';
+  end if;
+  perform public.ciya_write('donate',donation,gen_random_uuid());
+  perform public.ciya_write('seal','{}',gen_random_uuid());
+  latest_seal := (public.ciya_read('recepcion')->>'sealedAt')::timestamptz;
+  download := public.ciya_read('escenario')->'snapshot';
+  if latest_seal is null or latest_seal <= first_seal or jsonb_array_length(download->'tickets') <> 3 then
+    raise exception 'El nuevo cierre no incluyó todos los boletos.';
+  end if;
+  begin
+    perform public.ciya_reopen_reception(first_seal);
+    raise exception 'Una solicitud obsoleta cambió un cierre más reciente.';
+  exception when raise_exception then
+    if sqlerrm not like 'El cierre cambió en otra mesa.%' then raise; end if;
+  end;
+  if public.ciya_read('escenario')->'snapshot' is distinct from download then
+    raise exception 'Un intento obsoleto cambió el respaldo.';
+  end if;
+end $$;
+
+rollback;

@@ -36,7 +36,12 @@
     value: 0, db: null, phase: 0, request: null, stream: null, context: null, analyser: null, spectrum: null, frame: null
   };
   const rotacion = { timer: null, index: 0 };
-  let draw = null;
+  const draws = { recepcion: null, manual: null };
+  const prizeDrafts = { recepcion: '', manual: '' };
+  const drawPreferenceKey = 'ciya2026:ruleta:fuente';
+  const prizeDraftKey = 'ciya2026:ruleta:premio:';
+  let drawSource = 'recepcion';
+  let drawTimer = null;
   let lastDrawFrame = '';
   let lastTick = 0;
 
@@ -112,7 +117,30 @@
 
             <section class="card tab-panel" id="panel-ruleta" data-panel="ruleta" role="tabpanel" aria-labelledby="tab-ruleta" hidden>
               <h2>Gran Ruleta Digital</h2>
-              <p class="muted">Los boletos elegibles del respaldo sellado participan. Un estudiante solo puede ganar un premio.</p>
+              <div class="field">
+                <label for="ruleta-fuente">Origen de los participantes</label>
+                <select id="ruleta-fuente">
+                  <option value="recepcion">Boletos de Recepción</option>
+                  <option value="manual">Lista manual</option>
+                </select>
+              </div>
+              <div id="ruleta-recepcion">
+                <p class="hint" id="ruleta-recepcion-ayuda"></p>
+                ${localMode ? '<button type="button" class="btn ghost small" id="ruleta-abrir-respaldo">Ir a cargar respaldo</button>' :
+                  '<div class="row"><button type="button" class="btn ghost small" id="ruleta-descargar">Descargar respaldo</button>' +
+                  '<a class="btn ghost small" href="http://127.0.0.1:8080/escenario.html?modo=local">Abrir consola local</a></div>'}
+              </div>
+              <div id="ruleta-manual" hidden>
+                <form id="ruleta-participante">
+                  <div class="field">
+                    <label for="ruleta-nombre">Nombre del participante</label>
+                    <input id="ruleta-nombre" required maxlength="120" autocomplete="off" aria-describedby="ruleta-nombre-error">
+                  </div>
+                  <button class="btn small" id="ruleta-agregar" type="submit">Agregar participante</button>
+                  <p class="pin-error" id="ruleta-nombre-error" role="alert" hidden></p>
+                </form>
+                <ul class="wheel-participants" id="ruleta-lista" aria-label="Participantes de la lista manual"></ul>
+              </div>
               <div class="row between"><span>Boletos válidos</span><strong id="ruleta-boletos">0</strong></div>
               <div class="row between"><span>Participantes</span><strong id="ruleta-personas">0</strong></div>
               <div class="row between"><span>Premios entregados</span><strong id="ruleta-entregados">0</strong></div>
@@ -141,11 +169,12 @@
   }
 
   function wishes() {
-    return draw ? (draw.snapshot.wishes || []) : Store.get().deseos.filter(function (wish) { return wish.aprobado; });
+    const official = draws.recepcion;
+    return official ? (official.snapshot.wishes || []) : Store.get().deseos.filter(function (wish) { return wish.aprobado; });
   }
 
   function ranking() {
-    return draw ? draw.snapshot.ranking : Store.ranking();
+    return draws.recepcion ? draws.recepcion.snapshot.ranking : Store.ranking();
   }
 
   function activeGroup() {
@@ -366,11 +395,12 @@
         screen.innerHTML = projectHeading('CIYA Navidad 2026', 'Gran Ruleta Digital', 'favorite') +
           '<div class="stage-wheel-projection"></div>';
       }
-      Wheel.render(screen.querySelector('.stage-wheel-projection'), draw, spin,
+      screen.querySelector('.stage-eyebrow').textContent = drawSource === 'manual' ? 'Lista manual' : 'CIYA Navidad 2026';
+      Wheel.render(screen.querySelector('.stage-wheel-projection'), draws[drawSource], spin,
         !document.getElementById('ruleta-girar').disabled);
     } else {
       screen.innerHTML = projectHeading('Respaldo local', 'Modo contingencia', 'dashboard') + bow +
-        '<p class="stage-backup-note">' + (draw ? 'Respaldo cargado. Ranking y sorteo disponibles sin red.' :
+        '<p class="stage-backup-note">' + (draws.recepcion ? 'Respaldo cargado. Ranking y sorteo disponibles sin red.' :
           'Descarga el JSON cuando Recepción selle los datos.') + '</p>';
     }
   }
@@ -526,6 +556,7 @@
   }
 
   function updateDraw() {
+    let draw = draws[drawSource];
     if (!draw) return;
     const now = Date.now();
     if (!document.hidden && activeTab === 'ruleta') draw = Draw.reveal(draw, now);
@@ -533,6 +564,7 @@
       draw = Draw.finish(draw, 'sin comparecencia', now);
     }
     if (draw.retry) draw = Draw.start(draw, now);
+    draws[drawSource] = draw;
     const pending = draw.current;
     const spinning = pending && pending.expiresAt === null;
     const frame = pending ? pending.number + ':' + (spinning ? 'spin' : Math.ceil((pending.expiresAt - now) / 1000)) :
@@ -560,50 +592,187 @@
     return true;
   }
 
+  function ensureDrawTimer() {
+    if (drawTimer !== null) return;
+    drawTimer = setInterval(function () {
+      if (!drawSafely(updateDraw)) {
+        clearInterval(drawTimer);
+        drawTimer = null;
+      }
+    }, 250);
+  }
+
+  function selectDrawSource(source) {
+    drawSource = source;
+    try { sessionStorage.setItem(drawPreferenceKey, source); } catch {}
+    lastDrawFrame = '';
+    ensureDrawTimer();
+    renderRuleta();
+    if (activeTab === 'ruleta') renderStage();
+  }
+
+  function officialSnapshot() {
+    return draws.recepcion?.snapshot || Store.get().snapshot;
+  }
+
+  function downloadOfficialSnapshot() {
+    const snapshot = officialSnapshot();
+    if (!snapshot) return UI.toast('Recepción debe sellar los datos para generar el respaldo.', 'warn');
+    UI.download('ciya2026-escenario-v2.json', JSON.stringify(snapshot, null, 2));
+  }
+
+  function renderOfficialInstructions(draw) {
+    const hint = document.getElementById('ruleta-recepcion-ayuda');
+    if (localMode) {
+      hint.textContent = draw ? 'Boletos del respaldo sellado cargados.' :
+        'Importa el JSON sellado de Recepción para cargar los boletos del sorteo oficial.';
+    } else {
+      const snapshot = officialSnapshot();
+      document.getElementById('ruleta-descargar').disabled = !snapshot;
+      hint.textContent = snapshot ? 'Descarga los boletos sellados. Importa el respaldo y prepara el premio en la consola local.' :
+        'Al sellar Recepción podrás descargar los boletos oficiales para la consola local.';
+    }
+  }
+
+  function renderManualParticipants(draw, busy) {
+    document.getElementById('ruleta-nombre').disabled = busy;
+    document.getElementById('ruleta-agregar').disabled = busy;
+    const tickets = draw?.tickets || [];
+    const winners = (draw?.history || []).filter(function (result) { return result.estado === 'entregado'; })
+      .map(function (result) { return result.number; });
+    UI.renderWhenChanged('ruleta-lista', [tickets, winners, busy], function (list) {
+      const awarded = new Set(winners);
+      list.innerHTML = tickets.map(function (ticket) {
+        const action = awarded.has(ticket.number) ? '<span class="badge ok">Premio entregado</span>' :
+          '<button type="button" class="btn ghost small" data-remove-participant="' + esc(ticket.number) +
+          '" aria-label="Quitar a ' + esc(ticket.nombre) + '"' + (busy ? ' disabled' : '') + '>Quitar</button>';
+        return '<li><span>' + esc(ticket.nombre) + '</span>' + action + '</li>';
+      }).join('');
+    });
+  }
+
+  function setupDrawControls() {
+    const source = document.getElementById('ruleta-fuente');
+    source.addEventListener('change', function () {
+      if (draws[drawSource]?.current || draws[drawSource]?.retry) {
+        source.value = drawSource;
+        return;
+      }
+      selectDrawSource(source.value);
+    });
+
+    const prize = document.getElementById('ruleta-premio');
+    prize.addEventListener('input', function () {
+      if (prize.disabled) return;
+      prizeDrafts[drawSource] = prize.value;
+      try { sessionStorage.setItem(prizeDraftKey + drawSource, prize.value); } catch {}
+    });
+
+    const form = document.getElementById('ruleta-participante');
+    const name = document.getElementById('ruleta-nombre');
+    const nameError = document.getElementById('ruleta-nombre-error');
+    name.addEventListener('input', function () { nameError.hidden = true; });
+    function updateParticipants(action) {
+      if (drawSource !== 'manual') return;
+      try {
+        draws.manual = action();
+        nameError.hidden = true;
+        renderRuleta();
+        if (activeTab === 'ruleta') renderStage();
+      } catch (error) {
+        nameError.textContent = error.message;
+        nameError.hidden = false;
+      }
+      name.focus();
+    }
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      updateParticipants(function () {
+        const draw = Draw.addParticipant(draws.manual, name.value);
+        form.reset();
+        return draw;
+      });
+    });
+    document.getElementById('ruleta-lista').addEventListener('click', function (event) {
+      const button = event.target.closest('[data-remove-participant]');
+      if (button) updateParticipants(function () { return Draw.removeParticipant(draws.manual, button.dataset.removeParticipant); });
+    });
+
+    if (localMode) {
+      document.getElementById('ruleta-abrir-respaldo').addEventListener('click', function () {
+        document.getElementById('tab-respaldo').click();
+        document.getElementById('backup-file').focus();
+      });
+    } else {
+      document.getElementById('ruleta-descargar').addEventListener('click', downloadOfficialSnapshot);
+    }
+    document.getElementById('ruleta-girar').addEventListener('click', spin);
+  }
+
   function spin() {
+    const draw = draws[drawSource];
     if (!draw || draw.current || document.getElementById('ruleta-girar').disabled) return;
     if (!Draw.eligible(draw).length) return UI.toast('No quedan boletos elegibles.', 'warn');
     Sound.enable();
     drawSafely(function () {
       const prize = document.getElementById('ruleta-premio').value.trim();
-      draw = Draw.start(draw, Date.now(), prize);
+      draws[drawSource] = Draw.start(draw, Date.now(), prize);
+      ensureDrawTimer();
       updateDraw();
     });
   }
 
   function renderRuleta() {
+    const draw = draws[drawSource];
     const eligible = Draw.eligible(draw);
     const pending = draw && draw.current;
     const spinning = pending && pending.expiresAt === null;
     const history = draw ? draw.history : [];
     const prize = document.getElementById('ruleta-premio');
-    prize.disabled = !draw || Boolean(pending);
-    if (pending) prize.value = pending.premio || '';
-    document.getElementById('ruleta-girar').disabled = !draw || Boolean(pending) || !eligible.length;
+    const busy = Boolean(pending || draw?.retry);
+    const manual = drawSource === 'manual';
+    const source = document.getElementById('ruleta-fuente');
+    source.value = drawSource;
+    source.disabled = busy;
+    document.getElementById('ruleta-recepcion').hidden = manual;
+    document.getElementById('ruleta-manual').hidden = !manual;
+    prize.disabled = busy;
+    const prizeValue = pending ? pending.premio : prizeDrafts[drawSource];
+    if (prize.value !== prizeValue) prize.value = prizeValue;
+    document.getElementById('ruleta-girar').disabled = !draw || busy || !eligible.length;
+    if (manual) renderManualParticipants(draw, busy);
+    else renderOfficialInstructions(draw);
     document.getElementById('ruleta-boletos').textContent = eligible.length;
     document.getElementById('ruleta-personas').textContent = new Set(eligible.map(function (ticket) { return ticket.person; })).size;
     document.getElementById('ruleta-entregados').textContent = history.filter(function (record) { return record.estado === 'entregado'; }).length;
-    const result = document.getElementById('ruleta-resultado');
     if (pending && !spinning) {
-      result.innerHTML = '<p><strong>' + esc(pending.nombre) + '</strong> · ' + esc(pending.number) + '</p>' +
-        '<p>' + Math.max(0, Math.ceil((pending.expiresAt - Date.now()) / 1000)) + ' segundos para presentarse</p>' +
-        '<div class="row"><button class="btn primary small" id="premio-entregado">Premio entregado</button>' +
-        '<button class="btn danger small" id="premio-ausente">Ausente · volver a girar</button></div>';
-      [['premio-entregado', 'entregado'], ['premio-ausente', 'ausente']].forEach(function ([id, status]) {
-        document.getElementById(id).onclick = function () {
-          drawSafely(function () {
-            draw = Draw.finish(draw, status, Date.now());
-            updateDraw();
-          });
-        };
+      UI.renderWhenChanged('ruleta-resultado', [drawSource, pending.number, pending.revealAt], function (result) {
+        result.innerHTML = '<p><strong>' + esc(pending.nombre) + '</strong> · ' + esc(pending.number) + '</p>' +
+          '<p>Premio en juego · ' + esc(pending.premio) + '</p><p id="ruleta-comparecencia"></p>' +
+          '<div class="row"><button class="btn primary small" id="premio-entregado">Premio entregado</button>' +
+          '<button class="btn danger small" id="premio-ausente">Ausente · volver a girar</button></div>';
+        [['premio-entregado', 'entregado'], ['premio-ausente', 'ausente']].forEach(function ([id, status]) {
+          document.getElementById(id).onclick = function () {
+            drawSafely(function () {
+              draws[drawSource] = Draw.finish(draws[drawSource], status, Date.now());
+              updateDraw();
+            });
+          };
+        });
       });
+      const seconds = Math.max(0, Math.ceil((pending.expiresAt - Date.now()) / 1000));
+      document.getElementById('ruleta-comparecencia').textContent = seconds + ' segundos para presentarse';
     } else {
-      result.textContent = !draw ? 'Carga el respaldo sellado en la consola local.' :
+      const message = manual && !draw?.tickets.length ? 'Agrega un participante para habilitar el giro.' :
+        !draw ? '' :
         spinning ? 'Girando…' : eligible.length ? 'Listo para girar.' : 'No quedan boletos elegibles.';
+      UI.renderWhenChanged('ruleta-resultado', message, function (result) { result.textContent = message; });
     }
-    document.getElementById('ruleta-historial').innerHTML = UI.table(['Estudiante', 'Boleto', 'Premio', 'Estado', 'Fecha'], history.map(function (record) {
-      return [esc(record.nombre), esc(record.number), esc(record.premio), esc(record.estado), esc(UI.dateTime(record.creado))];
-    }));
+    UI.renderWhenChanged('ruleta-historial', history, function (target) {
+      target.innerHTML = UI.table(['Participante', 'Boleto', 'Premio', 'Estado', 'Fecha'], history.map(function (record) {
+        return [esc(record.nombre), esc(record.number), esc(record.premio), esc(record.estado), esc(UI.dateTime(record.creado))];
+      }));
+    });
   }
 
   function render(state) {
@@ -623,7 +792,7 @@
     document.getElementById('deseos-lista').innerHTML = wishes().map(function (wish) {
       return '<blockquote>“' + esc(wish.frase) + '” — ' + esc(wish.nombre) + '</blockquote>';
     }).join('') || '<p class="empty">Sin frases aprobadas.</p>';
-    document.getElementById('backup-download').disabled = !state.snapshot && !draw;
+    document.getElementById('backup-download').disabled = !state.snapshot && !draws.recepcion;
 
     renderRuleta();
     Ignite.renderSequence();
@@ -716,18 +885,14 @@
         UI.toast('Usa el modo de pantalla completa del navegador.', 'warn');
       }
     };
-    document.getElementById('ruleta-girar').addEventListener('click', spin);
-
-    document.getElementById('backup-download').onclick = function () {
-      const snapshot = (draw && draw.snapshot) || Store.get().snapshot;
-      if (!snapshot) return UI.toast('Recepción debe sellar los datos para generar el respaldo.', 'warn');
-      UI.download('ciya2026-escenario-v2.json', JSON.stringify(snapshot, null, 2));
-    };
+    setupDrawControls();
+    document.getElementById('backup-download').onclick = downloadOfficialSnapshot;
     document.getElementById('backup-load').onclick = async function () {
       const file = document.getElementById('backup-file').files[0];
       if (!file) return UI.toast('Selecciona un archivo JSON.', 'warn');
       try {
-        draw = Draw.install(JSON.parse(await file.text()), draw);
+        draws.recepcion = Draw.install(JSON.parse(await file.text()), draws.recepcion);
+        if (!draws[drawSource]?.current && !draws[drawSource]?.retry) selectDrawSource('recepcion');
         render(Store.get());
         updateDraw();
         UI.toast('Respaldo validado. Ranking y sorteo disponibles sin red.');
@@ -767,18 +932,23 @@
     document.getElementById('backup-file').disabled = !localMode;
     document.getElementById('sync-status').textContent = localMode ? 'Escenario local' : 'Conectando';
     UI.initNav('escenario', { local: localMode });
+    try {
+      if (sessionStorage.getItem(drawPreferenceKey) === 'manual') drawSource = 'manual';
+      for (const source of Object.keys(prizeDrafts)) {
+        prizeDrafts[source] = (sessionStorage.getItem(prizeDraftKey + source) || '').slice(0, 120);
+      }
+    } catch {}
+    drawSafely(function () { draws.manual = Draw.loadManual(); });
     if (localMode) {
       const form = document.getElementById('form-score');
       form.querySelector('[type=submit]').disabled = true;
-      drawSafely(function () { draw = Draw.load(); });
-      const timer = setInterval(function () {
-        if (!drawSafely(updateDraw)) clearInterval(timer);
-      }, 250);
+      drawSafely(function () { draws.recepcion = Draw.load(); });
     } else {
       await Store.init('escenario');
     }
     setup();
     Store.subscribe(render);
+    ensureDrawTimer();
   }
 
   window.CIYA_STAGE_RENDER = renderStage;

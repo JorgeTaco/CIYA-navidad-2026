@@ -4,11 +4,12 @@ const { join } = require('node:path');
 const { test } = require('node:test');
 const { createContext, runInContext } = require('node:vm');
 
-function fixture({ storage = new Map(), random = [] } = {}) {
+function fixture({ storage = new Map(), tabStorage = new Map(), random = [] } = {}) {
   let randomCalls = 0;
   const context = createContext({
     window: {},
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
+    sessionStorage: { getItem: key => tabStorage.get(key) ?? null, setItem: (key, value) => tabStorage.set(key, value) },
     crypto: { getRandomValues: values => { values[0] = random[randomCalls++] ?? 0; return values; } }
   });
   const files = [
@@ -25,6 +26,7 @@ function fixture({ storage = new Map(), random = [] } = {}) {
   return {
     draw: context.window.CIYA_DRAW,
     storage,
+    tabStorage,
     randomCalls: () => randomCalls,
     snapshot: {
       version: 2, event: 'ciya-navidad-2026', sealedAt: '2026-12-04T17:45:00-05:00',
@@ -35,6 +37,43 @@ function fixture({ storage = new Map(), random = [] } = {}) {
     personB
   };
 }
+
+test('la lista manual permite agregar y quitar nombres y se conserva en la pestaña', () => {
+  const { draw, snapshot, storage, tabStorage } = fixture();
+  draw.install(snapshot);
+  let manual = draw.addParticipant(draw.loadManual(), '  Ana   Solís  ');
+  assert.equal(manual.tickets[0].nombre, 'Ana Solís');
+  assert.throws(() => draw.addParticipant(manual, 'ANA SOLÍS'), /ya está en la lista/);
+  assert.throws(() => draw.addParticipant(manual, '   '), /1 a 120/);
+
+  manual = draw.addParticipant(manual, 'Juan Paredes');
+  manual = draw.removeParticipant(manual, manual.tickets[1].number);
+  const opened = fixture({ storage, tabStorage }).draw;
+  assert.equal(opened.loadManual().tickets.length, 1);
+  assert.equal(opened.load().snapshot.tickets.length, 3);
+  assert.equal(fixture({ storage }).draw.loadManual().tickets.length, 0);
+});
+
+test('el premio manual se conserva al volver a girar y el ganador queda fuera de esa lista', () => {
+  const { draw, storage, tabStorage } = fixture({ random: [0, 0] });
+  let manual = draw.addParticipant(draw.loadManual(), 'Ana');
+  manual = draw.addParticipant(manual, 'Beto');
+  const drawTime = 10000;
+  const pending = draw.start(manual, drawTime, 'Audífonos');
+  assert.equal(pending.current.premio, 'Audífonos');
+  assert.throws(() => draw.addParticipant(pending, 'Caro'), /Termina el giro/);
+  const shown = draw.reveal(pending, drawTime + draw.spinDurationMs);
+  const absence = draw.finish(shown, 'ausente', drawTime + 5000);
+  const next = draw.start(absence, drawTime + 5000);
+  assert.equal(next.current.nombre, 'Beto');
+  assert.equal(next.current.premio, 'Audífonos');
+  const finished = draw.finish(draw.reveal(next, drawTime + 9500), 'entregado', drawTime + 10000);
+  assert.equal(finished.lastWinner.nombre, 'Beto');
+  const opened = fixture({ storage, tabStorage }).draw;
+  assert.equal(opened.load(), null);
+  assert.deepEqual(Array.from(opened.eligible(opened.loadManual()), ticket => ticket.nombre), ['Ana']);
+  assert.throws(() => draw.removeParticipant(finished, finished.lastWinner.number), /ya recibió/);
+});
 
 test('recupera el resultado y gira de nuevo al vencer los 45 segundos', () => {
   const { draw, snapshot, personA, personB } = fixture();
@@ -183,6 +222,22 @@ test('reimportar el mismo respaldo conserva el giro y otro respaldo no lo sobres
   assert.equal(draw.install(snapshot, pending), pending);
   assert.throws(() => draw.install({ ...snapshot, sealedAt: '2026-12-04T17:46:00-05:00' }, pending), /otro respaldo/);
   assert.equal(draw.load().current.number, pending.current.number);
+});
+
+test('un respaldo de un nuevo cierre conserva los premios previos y admite nuevos boletos entre giros', () => {
+  const { draw, snapshot, personA } = fixture();
+  const pending = draw.start(draw.install(snapshot), 0, 'Chocolate');
+  const finished = draw.finish(draw.reveal(pending, 4100), 'entregado', 5000);
+  const updated = { ...snapshot, sealedAt: '2026-12-04T17:47:00-05:00', tickets: [
+    ...snapshot.tickets,
+    { number: 'CIYA-0000000000000000004', person: personA, nombre: 'Ana' },
+    { number: 'CIYA-0000000000000000005', person: '33333333-3333-4333-8333-333333333333', nombre: 'Caro' }
+  ] };
+  const installed = draw.install(updated, finished);
+  assert.equal(installed.history.length, 1);
+  assert.equal(installed.lastWinner.premio, 'Chocolate');
+  assert.deepEqual(Array.from(draw.eligible(installed), ticket => ticket.nombre), ['Beto', 'Caro']);
+  assert.throws(() => draw.install(snapshot, installed), /cierre más reciente/);
 });
 
 for (const [label, mutate, message] of [

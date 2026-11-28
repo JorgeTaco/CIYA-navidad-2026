@@ -1,3 +1,24 @@
+.wheel-participants {
+  display: grid;
+  max-height: 13rem;
+  margin: .65rem 0;
+  padding: 0;
+  gap: .35rem;
+  overflow: auto;
+  list-style: none;
+}
+.wheel-participants li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem;
+  padding: .35rem .55rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+}
+.wheel-participants li > span:first-child { overflow-wrap: anywhere; }
+#ruleta-recepcion { margin-bottom: .65rem; }
+
 .stage-wheel-projection {
   display: grid;
   width: min(100%, 75rem);
@@ -103,6 +124,12 @@
   color: var(--muted);
   font-size: clamp(.62rem, min(1.55cqw, 2.65cqh), 1.15rem);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.stage-wheel-prize {
+  color: var(--green);
+  font-size: clamp(.64rem, min(1.7cqw, 2.8cqh), 1.18rem);
   overflow-wrap: anywhere;
 }
 
