@@ -122,18 +122,40 @@ test('la rueda recupera los boletos del giro ganador después de entregar el pre
   assert.deepEqual(Array.from(reloaded.wheel(saved).names), ['Ana', 'Ana', 'Beto']);
 });
 
-test('la rueda con muchos boletos guarda su cantidad y posición sin duplicar el listado', () => {
+test('la rueda con muchos boletos muestra páginas de titulares e incluye al ganador', () => {
   const { draw, snapshot } = fixture({ random: [24] });
   snapshot.tickets = Array.from({ length: 27 }, (_, index) => ({
     ...snapshot.tickets[index % snapshot.tickets.length],
-    number: 'CIYA-' + String(index + 1).padStart(19, '0')
+    number: 'CIYA-' + String(index + 1).padStart(19, '0'),
+    nombre: 'Estudiante ' + (index + 1)
   }));
-  const pending = draw.start(draw.install(snapshot), 1000);
+  const installed = draw.install(snapshot);
+  assert.equal(draw.wheel(installed, 0).names[0], 'Estudiante 1');
+  assert.equal(draw.wheel(installed, 1).names[0], 'Estudiante 13');
+  assert.equal(draw.wheel(installed, 2).names.length, 3);
+  const projected = draw.fullWheel(installed);
+  assert.equal(projected.index, -1);
+  assert.deepEqual(Array.from(projected.names), snapshot.tickets.map((ticket) => ticket.nombre));
+
+  const pending = draw.start(installed, 1000);
   const layout = draw.wheel(pending);
   assert.equal(layout.total, 27);
   assert.equal(layout.index, 24);
-  assert.equal(layout.names.length, 0);
+  assert.equal(layout.names.length, 12);
+  assert.equal(layout.names[layout.index - layout.offset], 'Estudiante 25');
   assert.equal(pending.current.number, snapshot.tickets[24].number);
+
+  const legacy = { ...pending, wheel: { total: 27, index: 24, names: [] } };
+  assert.deepEqual(draw.wheel(legacy), layout);
+  assert.equal(draw.fullWheel(legacy).index, 24);
+  assert.deepEqual(draw.fullWheel(legacy).names, projected.names);
+  const revealed = draw.reveal(legacy, 1000 + draw.spinDurationMs);
+  const delivered = draw.finish(revealed, 'entregado', 2000 + draw.spinDurationMs);
+  const restored = draw.wheel(delivered);
+  assert.equal(restored.names[restored.index - restored.offset], 'Estudiante 25');
+  const fullResult = draw.fullWheel(delivered);
+  assert.equal(fullResult.names[fullResult.index], 'Estudiante 25');
+  assert.deepEqual(fullResult.names, projected.names);
 });
 
 test('rechaza un respaldo con un boleto duplicado', () => {

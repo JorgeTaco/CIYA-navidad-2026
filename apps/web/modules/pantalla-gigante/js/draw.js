@@ -143,24 +143,56 @@
     return tickets.filter(function (ticket) { return !excluded.has(ticket.person); });
   }
 
-  function wheelLayout(pool, index) {
+  function wheelLayout(pool, index, page = 0) {
+    const total = pool.length;
+    const pageCount = Math.ceil(total / maxWheelSlices);
+    const offset = index < 0
+      ? Math.max(0, Math.min(page, pageCount - 1)) * maxWheelSlices
+      : Math.min(Math.floor(index / maxWheelSlices) * maxWheelSlices, Math.max(0, total - maxWheelSlices));
     return {
-      total: pool.length,
+      total,
       index: index,
-      names: pool.length <= maxWheelSlices ? pool.map(function (ticket) { return ticket.nombre; }) : []
+      offset,
+      names: pool.slice(offset, offset + maxWheelSlices).map(function (ticket) { return ticket.nombre; })
     };
   }
 
-  function wheel(draw) {
-    const saved = draw?.wheel;
-    if ((draw?.current || draw?.lastWinner) && saved && Number.isSafeInteger(saved.total) && saved.total > 0 &&
-        Number.isInteger(saved.index) && saved.index >= 0 && saved.index < saved.total && Array.isArray(saved.names) &&
-        saved.names.length === (saved.total <= maxWheelSlices ? saved.total : 0) &&
-        saved.names.every(function (name) { return typeof name === 'string'; })) return saved;
+  function wheelPool(draw) {
+    const winner = draw?.current || draw?.lastWinner;
+    // Restore the delivered winner's tickets when opening the result again.
+    const history = draw?.history || [];
+    const last = history.at(-1);
+    const pool = eligible(draw?.lastWinner && !draw.current && last?.estado === 'entregado' &&
+      last.number === winner.number ? { ...draw, history: history.slice(0, -1) } : draw);
+    if (!winner) return { pool, index: -1 };
 
-    const pool = eligible(draw);
-    const index = draw?.current ? pool.findIndex(function (ticket) { return ticket.number === draw.current.number; }) : -1;
-    return wheelLayout(pool, index);
+    const index = pool.findIndex(function (ticket) { return ticket.number === winner.number; });
+    if (index !== -1 || draw.current?.expiresAt === null) return { pool, index };
+
+    // An older result can refer to a ticket missing from a replacement snapshot.
+    const savedIndex = draw.wheel?.index;
+    const position = Math.min(Number.isInteger(savedIndex) && savedIndex >= 0 ? savedIndex : pool.length, pool.length);
+    pool.splice(position, 0, winner);
+    return { pool, index: position };
+  }
+
+  function fullWheel(draw) {
+    const { pool, index } = wheelPool(draw);
+    return { total: pool.length, index, offset: 0, names: pool.map(function (ticket) { return ticket.nombre; }) };
+  }
+
+  function wheel(draw, page = 0) {
+    const saved = draw?.wheel;
+    const winner = draw?.current || draw?.lastWinner;
+    const offset = saved?.offset ?? 0;
+    if (winner && saved && Number.isSafeInteger(saved.total) && saved.total > 0 &&
+        Number.isInteger(offset) && offset >= 0 && Array.isArray(saved.names) &&
+        saved.names.length === Math.min(saved.total, maxWheelSlices) && offset + saved.names.length <= saved.total &&
+        Number.isInteger(saved.index) && saved.index >= offset && saved.index < offset + saved.names.length &&
+        saved.names.every(function (name) { return typeof name === 'string' && name.trim(); })) return { ...saved, offset };
+
+    const { pool, index } = wheelPool(draw);
+    return wheelLayout(pool, index, page);
   }
 
   function randomIndex(size) {
@@ -199,6 +231,6 @@
 
   window.CIYA_DRAW = {
     validate, load, loadManual, install, addParticipant, removeParticipant,
-    eligible, start, reveal, finish, wheel, maxWheelSlices, spinDurationMs
+    eligible, start, reveal, finish, wheel, fullWheel, maxWheelSlices, spinDurationMs
   };
 })();

@@ -51,13 +51,14 @@
   }
 
   function toast(message, kind) {
+    const host = document.fullscreenElement || document.body;
     let box = document.getElementById('ciya-toast');
     if (!box) {
       box = document.createElement('div');
       box.id = 'ciya-toast';
       box.className = 'toast-box';
-      document.body.appendChild(box);
     }
+    if (box.parentElement !== host) host.appendChild(box);
     const item = document.createElement('div');
     item.className = 'toast-item ' + (kind || 'ok');
     item.setAttribute('role', kind === 'bad' ? 'alert' : 'status');

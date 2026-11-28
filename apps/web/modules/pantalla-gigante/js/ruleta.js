@@ -103,17 +103,13 @@
     return ((angle % 360) + 360) % 360;
   }
 
-  function slicesFor(total, names) {
-    const count = Math.min(total || Draw.maxWheelSlices, Draw.maxWheelSlices);
-    const units = total || count;
+  function slicesFor(names) {
+    const count = names.length || Draw.maxWheelSlices;
     return Array.from({ length: count }, function (_, index) {
-      const from = Math.floor(index * units / count);
-      const to = Math.floor((index + 1) * units / count);
-      const label = names[index] || (total ? (to === from + 1 ? String(to) : (from + 1) + '–' + to) : '');
       return {
-        from, to, label, isName: Boolean(names[index]),
-        start: startAngle + from * 360 / units,
-        end: startAngle + to * 360 / units
+        label: names[index] || '',
+        start: startAngle + index * 360 / count,
+        end: startAngle + (index + 1) * 360 / count
       };
     });
   }
@@ -122,7 +118,7 @@
     return (slice.start + slice.end) / 2;
   }
 
-  function createProjection(container, spin) {
+  function createProjection(container, spin, finishPrize) {
     container.innerHTML = '<div class="stage-wheel-figure">' + wheelArt +
       '<button type="button" class="stage-wheel-trigger" aria-label="Girar ruleta" disabled></button></div>' +
       '<div class="stage-wheel-side">' +
@@ -130,27 +126,45 @@
       '<h3 class="stage-wheel-winner" hidden></h3><p class="stage-wheel-ticket" hidden></p>' +
       '<p class="stage-wheel-prize" hidden></p></div>' +
       '<p class="stage-wheel-deadline" role="timer" hidden></p>' +
-      '<p class="stage-wheel-ranges" hidden>Los rangos indican la posición de los boletos en el sorteo.</p></div>';
-    const button = container.querySelector('.stage-wheel-trigger');
-    button.addEventListener('click', spin);
+      '<div class="stage-wheel-actions" hidden>' +
+      '<button type="button" class="btn primary stage-wheel-spin">Girar ruleta</button>' +
+      '<button type="button" class="btn primary stage-wheel-delivered">Premio entregado</button>' +
+      '<button type="button" class="btn danger stage-wheel-absent">Ausente · volver a girar</button></div>' +
+      '<p class="stage-wheel-visible" hidden></p>' +
+      '<button type="button" class="btn ghost small stage-wheel-more" hidden>Siguiente grupo de nombres</button></div>';
     const lights = container.querySelector('#wheel-lights');
     for (let index = 0; index < 24; index++) {
       const [cx, cy] = point(-92 + index * 15, 301);
       lights.append(svg('circle', { cx, cy, r: 11, fill: '#df9472' }),
         svg('circle', { cx, cy, r: 8, fill: '#fffdf8' }));
     }
-    return {
+    const state = {
       disc: container.querySelector('#wheel-disc'),
       slices: container.querySelector('#wheel-slices'),
-      button,
+      trigger: container.querySelector('.stage-wheel-trigger'),
       status: container.querySelector('.stage-wheel-status'),
       winner: container.querySelector('.stage-wheel-winner'),
       ticket: container.querySelector('.stage-wheel-ticket'),
       prize: container.querySelector('.stage-wheel-prize'),
       deadline: container.querySelector('.stage-wheel-deadline'),
-      ranges: container.querySelector('.stage-wheel-ranges'),
-      angle: 0
+      actions: container.querySelector('.stage-wheel-actions'),
+      spin: container.querySelector('.stage-wheel-spin'),
+      delivered: container.querySelector('.stage-wheel-delivered'),
+      absent: container.querySelector('.stage-wheel-absent'),
+      visible: container.querySelector('.stage-wheel-visible'),
+      more: container.querySelector('.stage-wheel-more'),
+      angle: 0,
+      page: 0
     };
+    state.trigger.addEventListener('click', spin);
+    state.spin.addEventListener('click', spin);
+    state.delivered.addEventListener('click', function () { finishPrize('entregado', state.draw?.current); });
+    state.absent.addEventListener('click', function () { finishPrize('ausente', state.draw?.current); });
+    state.more.addEventListener('click', function () {
+      state.page = (state.page + 1) % state.pageCount;
+      displayWheel(state, state.draw, false);
+    });
+    return state;
   }
 
   function fitText(row, value) {
@@ -171,15 +185,14 @@
   function addLabel(group, slice, rotation, fill) {
     if (!slice.label) return;
     const words = slice.label.trim().split(/\s+/);
-    const lines = slice.isName && words.length > 1
-      ? [words[0], words.at(-1)] : [slice.label];
+    const lines = words.length > 1 ? [words[0], words.at(-1)] : [slice.label];
     const middle = midpoint(slice);
     const orientation = normalize(middle + rotation);
     const flip = orientation > 90 && orientation < 270 ? 180 : 0;
     const [x, y] = point(middle, 181);
     const halfWidth = Math.min(Math.PI / 3, (slice.end - slice.start) * Math.PI / 360);
     const clearHeight = 2 * 128 * Math.tan(halfWidth) * .84;
-    const size = Math.min(slice.isName ? 23 : 25, Math.floor(clearHeight / (lines.length * 1.15)));
+    const size = Math.max(.6, Math.min(23, Math.floor(clearHeight / (lines.length * 1.15))));
     const text = svg('text', {
       transform: 'translate(' + x + ' ' + y + ') rotate(' + (middle + flip) + ')',
       fill, 'font-size': size, 'font-weight': 700,
@@ -220,6 +233,56 @@
     });
   }
 
+  function paintFullWheel(state, slices, rotation, selected) {
+    const width = 760;
+    const height = 680;
+    const scale = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+    const canvas = document.createElement('canvas');
+    canvas.className = 'stage-wheel-canvas';
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const context = canvas.getContext('2d');
+    if (!context) return false;
+
+    context.scale(canvas.width / width, canvas.height / height);
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    const red = context.createLinearGradient(0, center - radius, 0, center + radius);
+    red.addColorStop(0, '#f94c40');
+    red.addColorStop(1, '#f44036');
+    const radians = Math.PI / 180;
+    const fontSize = Math.max(.7, Math.min(21, 720 / slices.length));
+    context.font = '700 ' + fontSize + 'px Arial, sans-serif';
+
+    slices.forEach(function (slice, index) {
+      const winning = slice === selected;
+      const redSlice = index % 2 === 1;
+      context.beginPath();
+      context.moveTo(center, center);
+      context.arc(center, center, radius, slice.start * radians, slice.end * radians);
+      context.closePath();
+      context.fillStyle = winning ? '#ffe4a9' : redSlice ? red : '#fffdf9';
+      context.fill();
+
+      if (!slice.label) return;
+      const middle = midpoint(slice);
+      const orientation = normalize(middle + rotation);
+      const flip = orientation > 90 && orientation < 270 ? 180 : 0;
+      const [x, y] = point(middle, 182);
+      context.save();
+      context.translate(x, y);
+      context.rotate((middle + flip) * radians);
+      context.fillStyle = redSlice && !winning ? '#fff8ed' : '#153c2c';
+      context.fillText(slice.label, 0, 0, 116);
+      context.restore();
+    });
+
+    const layer = svg('foreignObject', { width, height });
+    layer.append(canvas);
+    state.slices.replaceChildren(layer);
+    return true;
+  }
+
   function turnWheel(state, current, spinning, angle) {
     const spinKey = spinning ? current.number + ':' + current.revealAt : '';
     if (state.spinKey === spinKey && state.angle === angle) return;
@@ -241,30 +304,76 @@
     if (element.textContent !== text) element.textContent = text;
   }
 
-  function render(container, draw, spin, canSpin, officialMessage) {
+  function displayWheel(state, draw, fullscreen) {
+    state.draw = draw;
+    const current = draw?.current;
+    const spinning = current?.expiresAt === null;
+    const result = current || draw?.lastWinner;
+    const round = result ? result.number + ':' + result.revealAt : '';
+    if (round !== state.round) {
+      state.round = round;
+      state.roundLayout = null;
+      state.fullRoundLayout = null;
+      state.roundDraw = null;
+    }
+
+    if (!state.roundDraw && current && (draw.snapshot || draw.tickets)) state.roundDraw = draw;
+    const drawForLayout = state.roundDraw || draw;
+    let layout = fullscreen
+      ? state.fullRoundLayout || Draw.fullWheel(drawForLayout)
+      : state.roundLayout || Draw.wheel(drawForLayout, state.page);
+    if (round && !spinning && layout.index < 0 && drawForLayout !== draw) {
+      layout = fullscreen ? Draw.fullWheel(draw) : Draw.wheel(draw, state.page);
+    }
+    if (round && layout.index >= 0) {
+      if (fullscreen) state.fullRoundLayout = layout;
+      else state.roundLayout = layout;
+    }
+    const index = layout.index < 0 ? -1 : layout.index - layout.offset;
+    const angle = index < 0 ? 0 : normalize(-(startAngle + (index + .5) * 360 / layout.names.length));
+    const picture = fullscreen + ':' + angle + ':' + (index >= 0 && !spinning);
+    const previous = state.paintedNames;
+    if (picture !== state.picture || (previous !== layout.names &&
+      (previous?.length !== layout.names.length || layout.names.some(function (name, index) { return name !== previous[index]; })))) {
+      const slices = slicesFor(layout.names);
+      const highlight = spinning || index < 0 ? null : slices[index];
+      if (!fullscreen || !paintFullWheel(state, slices, angle, highlight)) paintSlices(state, slices, angle, highlight);
+      state.picture = picture;
+      state.paintedNames = layout.names;
+    }
+    turnWheel(state, current, spinning, angle);
+
+    state.pageCount = Math.ceil(layout.total / Draw.maxWheelSlices);
+    state.more.hidden = fullscreen || Boolean(result) || state.pageCount < 2;
+    if (!fullscreen && !result) state.page = Math.floor(layout.offset / Draw.maxWheelSlices);
+    state.visible.hidden = fullscreen || layout.total <= Draw.maxWheelSlices;
+    showText(state.visible, !state.visible.hidden ?
+      'Boletos visibles ' + (layout.offset + 1) + ' a ' + (layout.offset + layout.names.length) +
+        ' de ' + layout.total + (result ? ' en este giro.' : '. Todos participan.') : '');
+    return layout;
+  }
+
+  function render(container, draw, { spin, finishPrize, canSpin, canFinishPrize, officialMessage }) {
     let state = projections.get(container);
     if (!state) {
-      state = createProjection(container, spin);
+      state = createProjection(container, spin, finishPrize);
       projections.set(container, state);
     }
 
     const current = draw?.current;
     const spinning = current?.expiresAt === null;
     const winner = spinning ? null : current || draw?.lastWinner;
-    const layout = Draw.wheel(draw);
-    const slices = slicesFor(layout.total, layout.names);
-    const selected = slices.find(function (slice) { return layout.index >= slice.from && layout.index < slice.to; });
-    const angle = selected ? normalize(-midpoint(selected)) : 0;
-    const picture = JSON.stringify([layout.total, layout.names, angle, Boolean(winner)]);
-    if (picture !== state.picture) {
-      paintSlices(state, slices, angle, winner ? selected : null);
-      state.picture = picture;
-    }
-    turnWheel(state, current, spinning, angle);
+    const fullscreen = document.fullscreenElement?.contains(container) === true;
+    const layout = displayWheel(state, draw, fullscreen);
     container.classList.toggle('is-spinning', spinning);
     container.classList.toggle('has-winner', Boolean(winner));
-    state.button.disabled = !canSpin;
-    state.ranges.hidden = layout.total <= Draw.maxWheelSlices;
+    state.trigger.tabIndex = fullscreen ? -1 : 0;
+    state.trigger.disabled = state.spin.disabled = !canSpin;
+    const deciding = Boolean(current && !spinning);
+    state.actions.hidden = !fullscreen;
+    state.spin.hidden = deciding;
+    state.delivered.hidden = state.absent.hidden = !deciding;
+    state.delivered.disabled = state.absent.disabled = !canFinishPrize;
     showText(state.status, winner ? 'Ganador' : spinning ? 'Girando…' :
       (!draw || (!draw.snapshot && draw.source !== 'manual')) ? (officialMessage || 'Carga el respaldo sellado para comenzar.') :
         layout.total ? 'Listo para girar' : draw.source === 'manual' && !draw.tickets.length ?

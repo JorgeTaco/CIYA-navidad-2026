@@ -115,17 +115,23 @@ el backend es el proyecto Supabase de `supabase/`.
   de las cinco carreras con audio local. El control de la cuenta vive en
   `pantalla-gigante` y también funciona en la consola sin red.
 - La **Gran Ruleta Digital** usa el marco rojo iluminado, el lazo y el
-  puntero verde de `preview.html`. Con hasta 12 boletos, se muestra una versión
-  abreviada de cada nombre, ajustada a su sector. Con más boletos, se
-  muestran hasta 12 rangos numerados según su posición, con sectores
-  proporcionales a la cantidad de boletos de cada rango. Cada boleto
-  conserva su oportunidad de ganar.
+  puntero verde de `preview.html`. La rueda muestra los nombres abreviados
+  de hasta 12 titulares a la vez para que se lean dentro de sus sectores.
+  Al preparar el sorteo, **Siguiente grupo de nombres** permite ver más
+  boletos. En **Proyección a pantalla completa**, la rueda se amplía y
+  dibuja el nombre completo de cada titular en su sector, incluso cuando
+  la cantidad de boletos reduce el tamaño del texto. La selección incluye
+  todos los boletos elegibles.
 - El puntero se detiene en el sector del boleto sorteado y se muestra el
   nombre completo en un panel a la derecha de la rueda. En pantallas
   verticales, el panel baja para aprovechar el ancho. El lazo también
   permite iniciar el sorteo. Los giros oficiales conectados se guardan en
   Supabase y se recuperan al recargar Escenario o iniciar sesión en otra
   pestaña.
+- En pantalla completa, **Girar ruleta** aparece junto a la rueda. Cuando
+  se revela el ganador, ahí aparecen **Premio entregado** y **Ausente ·
+  volver a girar**. Los controles operan el mismo sorteo que la consola y
+  los avisos de error también se muestran dentro de la proyección.
 - El meme de Cheems de la **Ruta QR** muestra la coordinación del
   Encendido 5 en 1. Se conserva el enlace de los QR impresos.
 

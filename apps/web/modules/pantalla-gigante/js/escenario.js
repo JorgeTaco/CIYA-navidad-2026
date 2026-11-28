@@ -397,9 +397,14 @@
           '<div class="stage-wheel-projection"></div>';
       }
       screen.querySelector('.stage-eyebrow').textContent = drawSource === 'manual' ? 'Lista manual' : 'CIYA Navidad 2026';
-      Wheel.render(screen.querySelector('.stage-wheel-projection'), draws[drawSource], spin,
-        !document.getElementById('ruleta-girar').disabled, connectedOfficial() ?
-          document.getElementById('ruleta-recepcion-ayuda').textContent : null);
+      const draw = draws[drawSource];
+      Wheel.render(screen.querySelector('.stage-wheel-projection'), draw, {
+        spin,
+        finishPrize,
+        canSpin: !document.getElementById('ruleta-girar').disabled,
+        canFinishPrize: canFinishPrize(draw?.current),
+        officialMessage: connectedOfficial() ? document.getElementById('ruleta-recepcion-ayuda').textContent : null
+      });
     } else {
       screen.innerHTML = projectHeading('Respaldo local', 'Modo contingencia', 'dashboard') + bow +
         '<p class="stage-backup-note">' + (localMode && draws.recepcion ? 'Respaldo cargado. Ranking y sorteo disponibles sin red.' :
@@ -626,7 +631,9 @@
     try { action(); }
     catch (error) {
       document.getElementById('ruleta-girar').disabled = true;
-      document.querySelector('.stage-wheel-trigger')?.setAttribute('disabled', '');
+      document.querySelectorAll('.stage-wheel-trigger, .stage-wheel-spin').forEach(function (button) {
+        button.disabled = true;
+      });
       UI.toast('Sorteo detenido: ' + error.message, 'bad');
       return false;
     }
@@ -777,6 +784,24 @@
     });
   }
 
+  function canFinishPrize(pending) {
+    return Boolean(pending && pending.expiresAt !== null && (!connectedOfficial() || (!officialRequest && Store.isRemote())));
+  }
+
+  function finishPrize(status, pending) {
+    const draw = draws[drawSource];
+    const current = draw?.current;
+    if (!pending || !canFinishPrize(current) || current.number !== pending.number || current.revealAt !== pending.revealAt) return;
+    if (connectedOfficial()) {
+      requestOfficialDraw(status === 'entregado' ? 'delivered' : 'absent');
+      return;
+    }
+    drawSafely(function () {
+      draws[drawSource] = Draw.finish(draw, status, Date.now());
+      updateDraw();
+    });
+  }
+
   function renderRuleta() {
     const draw = draws[drawSource];
     const eligible = Draw.eligible(draw);
@@ -809,26 +834,14 @@
           '<div class="row"><button class="btn primary small" id="premio-entregado">Premio entregado</button>' +
           '<button class="btn danger small" id="premio-ausente">Ausente · volver a girar</button></div>';
         [['premio-entregado', 'entregado'], ['premio-ausente', 'ausente']].forEach(function ([id, status]) {
-          document.getElementById(id).onclick = function () {
-            if (connectedOfficial()) {
-              const current = draws.recepcion.current;
-              if (current?.number !== pending.number || current.revealAt !== pending.revealAt) return;
-              requestOfficialDraw(status === 'entregado' ? 'delivered' : 'absent');
-              return;
-            }
-            drawSafely(function () {
-              draws[drawSource] = Draw.finish(draws[drawSource], status, Date.now());
-              updateDraw();
-            });
-          };
+          document.getElementById(id).onclick = function () { finishPrize(status, pending); };
         });
       });
       const seconds = Math.max(0, Math.ceil((pending.expiresAt - Date.now()) / 1000));
       document.getElementById('ruleta-comparecencia').textContent = seconds + ' segundos para presentarse';
-      if (connectedOfficial()) {
-        document.getElementById('premio-entregado').disabled = officialRequest || !Store.isRemote();
-        document.getElementById('premio-ausente').disabled = officialRequest || !Store.isRemote();
-      }
+      const canFinish = canFinishPrize(pending);
+      document.getElementById('premio-entregado').disabled = !canFinish;
+      document.getElementById('premio-ausente').disabled = !canFinish;
     } else {
       const message = manual && !draw?.tickets.length ? 'Agrega un participante para habilitar el giro.' :
         !draw || (connectedOfficial() && !draw.snapshot && !pending) ? '' :
@@ -942,6 +955,9 @@
     document.getElementById('deseos-play').addEventListener('click', startRotation);
     document.getElementById('deseos-stop').addEventListener('click', stopRotation);
     Ignite.setup();
+    document.addEventListener('fullscreenchange', function () {
+      if (activeTab === 'ruleta') renderStage();
+    });
     document.getElementById('project-fullscreen').onclick = async function () {
       const screen = document.getElementById('stage-screen');
       try {
