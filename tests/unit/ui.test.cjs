@@ -1,10 +1,11 @@
 const assert = require('node:assert/strict');
+const { webcrypto } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { test } = require('node:test');
 const { createContext, runInContext } = require('node:vm');
 
-function loadShared({ configured = true, storedSession = null, storedRoles = null, pageSearch = '' } = {}) {
+function loadShared({ configured = true, storedSession = null, storedRoles = null, pageSearch = '', respond = null } = {}) {
   const storage = new Map();
   if (storedSession) storage.set('ciya2026:session:v2', JSON.stringify(storedSession));
   if (storedRoles) storage.set('ciya2026:roles:v1', JSON.stringify(storedRoles));
@@ -27,6 +28,9 @@ function loadShared({ configured = true, storedSession = null, storedRoles = nul
   const redirects = [];
   const context = createContext({
     window: {},
+    AbortSignal,
+    TextEncoder,
+    crypto: webcrypto,
     URLSearchParams,
     location: { search: pageSearch, replace: url => redirects.push(url) },
     sessionStorage: {
@@ -45,7 +49,11 @@ function loadShared({ configured = true, storedSession = null, storedRoles = nul
       getElementById: id => (id === 'sync-status' ? statusEl : null),
       addEventListener: (type, fn) => docListeners.push({ type, fn })
     },
-    fetch: async (...args) => { network.push(args); throw new Error('Red desconectada'); },
+    fetch: async (...args) => {
+      network.push(args);
+      if (respond) return respond(...args);
+      throw new Error('Red desconectada');
+    },
     setInterval: fn => { timers.push(fn); return timers.length; },
     clearInterval: () => {}
   });
@@ -259,4 +267,23 @@ test('el acceso de escenario offline no consulta Supabase ni crea tareas de sinc
     assert.deepEqual(timers, []);
     assert.deepEqual(docListeners, []);
   }
+});
+
+test('un canje revocado descarta la clave de reintento y la próxima solicitud usa otra', async () => {
+  const ids = [];
+  const { store } = loadShared({
+    storedSession: { access_token: 'token', expires_at: 4102444800 },
+    respond(url, options) {
+      if (url.endsWith('/ciya_write')) {
+        ids.push(JSON.parse(options.body).request_id);
+        return Response.json(ids.length === 1 ? { revoked: true, tickets: [] } : { tickets: ['nuevo'] });
+      }
+      return Response.json({});
+    }
+  });
+  const payload = { cedula: '0000000111', code: 'CIYA-ORO-01', confirmed: true };
+  await assert.rejects(() => store.action('redeem', payload, true), /canje de prueba fue reiniciado/);
+  assert.deepEqual(await store.action('redeem', payload, true), { tickets: ['nuevo'] });
+  assert.equal(ids.length, 2);
+  assert.notEqual(ids[0], ids[1]);
 });

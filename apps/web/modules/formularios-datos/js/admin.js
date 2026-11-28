@@ -51,6 +51,20 @@
             ${goldTestResetUi ? '<button class="btn ghost" id="reset-gold-tests" type="button" aria-describedby="gold-test-reset-status" disabled>Reiniciar escaneos de QR Dorados (pruebas)</button>' : ''}
           </div>
           ${goldTestResetUi ? '<p class="hint" id="gold-test-reset-status" role="status">Comprobando si el reinicio está habilitado en la base conectada…</p>' : ''}
+          ${goldTestResetUi ? `
+            <dialog class="card gold-reset-dialog" id="gold-reset-dialog" aria-labelledby="gold-reset-title">
+              <h2 id="gold-reset-title">Reiniciar un QR Dorado de prueba</h2>
+              <div class="field">
+                <label for="gold-reset-slot">QR Dorado</label>
+                <select id="gold-reset-slot" aria-describedby="gold-reset-impact" autofocus></select>
+              </div>
+              <p class="muted" id="gold-reset-impact" aria-live="polite"></p>
+              <p class="pin-error" id="gold-reset-error" role="alert" hidden></p>
+              <div class="row end">
+                <button class="btn ghost" id="gold-reset-cancel" type="button">Cancelar</button>
+                <button class="btn danger" id="gold-reset-confirm" type="button" disabled>Confirmar reinicio</button>
+              </div>
+            </dialog>` : ''}
           <div class="grid auto gold-print-grid" id="gold-links"></div>
         </section>
         <section class="section card" id="admin-import" aria-labelledby="legacy-import-title">
@@ -233,32 +247,128 @@
   async function setupGoldTestReset() {
     const button = document.getElementById('reset-gold-tests');
     const status = document.getElementById('gold-test-reset-status');
-    try {
-      const capability = await Store.goldTestReset(false);
-      if (capability.enabled !== true) {
-        status.textContent = Store.get().sealed
-          ? 'Recepción está sellada. El reinicio está disponible mientras la recepción siga abierta.'
-          : 'Activa gold_test_reset_enabled en la base de desarrollo para usar este botón.';
+    const dialog = document.getElementById('gold-reset-dialog');
+    const select = document.getElementById('gold-reset-slot');
+    const impact = document.getElementById('gold-reset-impact');
+    const errorBox = document.getElementById('gold-reset-error');
+    const confirmButton = document.getElementById('gold-reset-confirm');
+    const cancelButton = document.getElementById('gold-reset-cancel');
+    const labels = { available: 'Disponible', reserved: 'Reservado', claimed: 'Canjeado' };
+    let slots = [];
+    let enabled = false;
+    let legacy = false;
+
+    function selectedQr() {
+      return slots.find(function (qr) { return String(qr.slot) === select.value; });
+    }
+
+    function showImpact() {
+      const qr = selectedQr();
+      confirmButton.disabled = cancelButton.disabled || !enabled || !qr || qr.status === 'available';
+      if (!qr) {
+        impact.textContent = 'Selecciona un QR reservado o canjeado.';
         return;
       }
-    } catch (error) {
-      status.textContent = 'No se pudo comprobar si el reinicio está habilitado. ' + error.message;
-      return;
+      impact.textContent = 'QR Dorado ' + qr.slot + '. Se retirarán ' + qr.ticket_count +
+        ' boletos de ese QR. Después tendrás que volver a escanear el QR impreso.';
     }
-    button.disabled = false;
-    status.hidden = true;
-    status.textContent = '';
+
+    function showCapability(capability) {
+      enabled = capability.enabled === true;
+      button.disabled = !enabled;
+      if (!enabled) {
+        status.textContent = capability.sealed || Store.get().sealed
+          ? 'Recepción está sellada. El reinicio está disponible mientras siga abierta.'
+          : 'Activa gold_test_reset_enabled en la base de desarrollo para usar este botón.';
+      } else {
+        status.textContent = legacy
+          ? 'Esta base permite liberar reservas pendientes. Aplica la migración 0014 para reiniciar un canje individual.'
+          : 'Selecciona un QR para liberar su reserva o deshacer su canje de prueba.';
+      }
+      slots = capability.slots || [];
+      select.innerHTML = '<option value="">Elige un QR Dorado</option>' + slots.map(function (qr) {
+        return '<option value="' + esc(qr.slot) + '"' + (qr.status === 'available' ? ' disabled' : '') + '>QR Dorado ' +
+          esc(qr.slot) + ' · ' + esc(labels[qr.status]) + '</option>';
+      }).join('');
+      select.disabled = !enabled;
+      showImpact();
+    }
+
+    async function refreshCapability() {
+      try {
+        const capability = await Store.goldTestResetSlot();
+        legacy = false;
+        showCapability(capability);
+        button.textContent = 'Reiniciar QR Dorado de prueba';
+      } catch (error) {
+        if (error.code !== 'PGRST202') throw error;
+        legacy = true;
+        showCapability(await Store.goldTestReset(false));
+      }
+    }
+
     button.addEventListener('click', async function () {
       button.disabled = true;
       try {
-        const result = await Store.goldTestReset(true);
-        UI.toast(result.reset ? 'Los QR Dorados pendientes se pueden volver a escanear.' : 'No hay escaneos pendientes que reiniciar.');
+        await refreshCapability();
+        if (!enabled) return;
+        if (legacy) {
+          button.disabled = true;
+          const result = await Store.goldTestReset(true);
+          status.textContent = result.reset
+            ? 'Reservas liberadas: ' + result.reset + '. Ya puedes volver a escanear esos QR.'
+            : 'No hay reservas pendientes. Aplica la migración 0014 para reiniciar un canje individual.';
+        } else {
+          errorBox.hidden = true;
+          dialog.showModal();
+        }
       } catch (error) {
-        UI.toast(error.message, 'bad');
-      } finally {
+        status.textContent = error.message;
         button.disabled = false;
+      } finally {
+        if (enabled) button.disabled = false;
       }
     });
+    select.addEventListener('change', function () {
+      errorBox.hidden = true;
+      showImpact();
+    });
+    cancelButton.addEventListener('click', function () { dialog.close(); });
+    dialog.addEventListener('cancel', function (event) {
+      if (cancelButton.disabled) event.preventDefault();
+    });
+    confirmButton.addEventListener('click', async function () {
+      const qr = selectedQr();
+      if (confirmButton.disabled || !qr) return;
+      confirmButton.disabled = true;
+      cancelButton.disabled = true;
+      select.disabled = true;
+      errorBox.hidden = true;
+      try {
+        const result = await Store.goldTestResetSlot(qr.slot, qr.revision);
+        showCapability(result);
+        dialog.close();
+        const message = 'QR Dorado ' + result.reset_slot + ' reiniciado. Se retiraron ' +
+          result.tickets_removed + ' boletos. Vuelve a escanear el QR impreso.';
+        status.textContent = message;
+        UI.toast(message);
+      } catch (error) {
+        try { await refreshCapability(); } catch {}
+        errorBox.textContent = error.message;
+        errorBox.hidden = false;
+      } finally {
+        cancelButton.disabled = false;
+        select.disabled = !enabled;
+        showImpact();
+      }
+    });
+
+    try {
+      await refreshCapability();
+    } catch (error) {
+      status.textContent = 'No se pudo comprobar el reinicio. ' + error.message;
+      button.disabled = false;
+    }
   }
 
   function setup() {

@@ -2,18 +2,18 @@
 .gold-print-card { min-width: 0; text-align: center; }
 .gold-print-card .qr-svg { display: block; width: min(10rem, 100%); height: auto; margin-inline: auto; }
 
-.discard-wish-dialog {
+:is(.discard-wish-dialog, .gold-reset-dialog) {
   width: min(26rem, calc(100% - 2rem));
   background: var(--surface-gradient);
   color: var(--text);
 }
-.discard-wish-dialog h2 { margin: 0 0 .5rem; }
-.discard-wish-dialog::backdrop { background: #061b2ac4; }
+:is(.discard-wish-dialog, .gold-reset-dialog) h2 { margin: 0 0 .5rem; }
+:is(.discard-wish-dialog, .gold-reset-dialog)::backdrop { background: #061b2ac4; }
 
 @media print {
   body.print-gold header, body.print-gold footer, body.print-gold main > :not(#panel),
   body.print-gold #panel > :not(#admin-gold), body.print-gold button,
-  body.print-gold #gold-test-reset-status { display: none !important; }
+  body.print-gold #gold-test-reset-status, body.print-gold .gold-reset-dialog { display: none !important; }
   body.print-gold .gold-print-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .gold-print-card { break-inside: avoid; }
 }

@@ -151,7 +151,8 @@ CIYA-navidad-2026/
 │  │  ├─ 0010_qr_dorados_codigo_fijo.sql # códigos fijos emitidos al escanear el QR oficial
 │  │  ├─ 0011_qr_dorados_primer_escaneo.sql # reserva por primer navegador
 │  │  ├─ 0012_qr_dorados_reinicio_pruebas.sql # reinicio de reservas para desarrollo
-│  │  └─ 0013_operacion_sin_fecha.sql # cierre manual en cualquier fecha
+│  │  ├─ 0013_operacion_sin_fecha.sql # cierre manual en cualquier fecha
+│  │  └─ 0014_qr_dorados_reinicio_individual.sql # reinicio por QR de prueba
 │  └─ functions/ciya-receipts/     # Edge Function → Brevo
 ├─ tests/
 │  └─ unit/                        # draw, ui, lantern-matrix, ignition, sound y local-stage
@@ -250,6 +251,7 @@ query** y ejecutarlo **uno por uno**, en este orden exacto:
 0011_qr_dorados_primer_escaneo.sql reserva cada QR para el primer navegador
 0012_qr_dorados_reinicio_pruebas.sql agrega el reinicio de escaneos para desarrollo
 0013_operacion_sin_fecha.sql habilita el sellado manual en cualquier fecha
+0014_qr_dorados_reinicio_individual.sql reinicia un QR de prueba y retira sus boletos
 ```
 
 No pegar todas las migraciones juntas. Si una marca error, detenerse y corregir antes de
@@ -364,6 +366,7 @@ supabase functions deploy ciya-receipts
 | `0011_qr_dorados_primer_escaneo.sql` | Reserva del código para el primer navegador y aviso en escaneos posteriores |
 | `0012_qr_dorados_reinicio_pruebas.sql` | Botón de reinicio para administradores en una base habilitada para pruebas |
 | `0013_operacion_sin_fecha.sql` | Sellado manual en cualquier fecha y estado de cierre basado en el respaldo sellado |
+| `0014_qr_dorados_reinicio_individual.sql` | Reinicio de un QR de prueba con revocación de sus boletos |
 
 Si las migraciones ya están aplicadas, omitir `supabase db push`. Si falta
 alguna, no editar los archivos anteriores: agregar una migración nueva.
@@ -466,20 +469,23 @@ documentos fuente prevalece el cronograma de las bases oficiales.
 
 ## Verificación
 
-### Reiniciar escaneos de QR Dorados en desarrollo
+### Reiniciar un QR Dorado en desarrollo
 
 En la base de desarrollo, aplica la migración
-`0012_qr_dorados_reinicio_pruebas.sql` y habilita el botón desde el SQL Editor:
+`0014_qr_dorados_reinicio_individual.sql` tras las anteriores. Habilita el botón
+desde el SQL Editor:
 
 ```sql
 update ciya.event set gold_test_reset_enabled = true where singleton;
 ```
 
 Inicia sesión en la portada con tu cuenta administradora y abre
-**Administración → Impresión privada de los QR Dorados → Reiniciar escaneos
-de QR Dorados (pruebas)**. El botón libera las reservas y las claves
-emitidas de los QR pendientes de canje para que los mismos impresos se puedan
-escanear desde otro navegador. Se conservan los canjes y los boletos emitidos.
+**Administración → Impresión privada de los QR Dorados → Reiniciar QR Dorado
+de prueba**. Elige el QR y revisa cuántos boletos se retirarán antes de confirmar.
+Recepción mostrará el QR como **Sin canjear** al sincronizar. Vuelve a escanear
+el mismo QR impreso para habilitar el siguiente canje. Si un comprobante
+afectado se está enviando, espera a que termine y vuelve a abrir el selector.
+La RPC de `0012` sigue disponible para el reinicio de reservas pendientes.
 Durante el desarrollo, `goldTestResetUi: true` en
 `apps/web/shared/js/config.js` muestra el botón tras iniciar sesión como
 administrador en cualquier dirección de la app. El botón indica el estado
@@ -487,6 +493,8 @@ de la base mientras se comprueba el permiso. Supabase habilita la acción
 solo si la base está configurada para pruebas y la recepción sigue abierta.
 Al terminar, establece `goldTestResetUi: false` para retirar el botón y
 `gold_test_reset_enabled = false` para desactivar el reinicio en la base.
+El guion `tests/integration/qr-gold-reset.sql` comprueba el recorrido en una
+base de ensayo recién migrada y revierte sus datos ficticios al terminar.
 
 ### Comprobaciones del proyecto
 

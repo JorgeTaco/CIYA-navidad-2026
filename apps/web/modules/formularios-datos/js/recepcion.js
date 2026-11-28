@@ -21,6 +21,7 @@
     uncertain: 'Envío sin confirmación. Revisa el registro de Brevo y usa el comprobante en pantalla.'
   };
   let displayedReceipt;
+  let displayedGoldSlot;
 
   function selectOptions(items) {
     return items.map(function (item) {
@@ -216,6 +217,7 @@
         return;
       }
       UI.submit(event, action, data, true, function (result) {
+        displayedGoldSlot = action === 'redeem' ? Number(data.code.slice(-2)) : null;
         showReceipt(result);
         form.reset();
         if (reset) reset();
@@ -253,6 +255,11 @@
       byId('estado-dorados').innerHTML = state.qrClaims.map(function (gold) {
         return '<span class="badge ' + (gold.canjeado ? 'warn' : 'ok') + '">QR ' + gold.slot + ' · ' + (gold.canjeado ? 'Canjeado' : 'Sin canjear') + '</span>';
       }).join('');
+      if (state.qrClaims.some(function (gold) { return gold.slot === displayedGoldSlot && !gold.canjeado; })) {
+        displayedGoldSlot = null;
+        displayedReceipt = null;
+        byId('chk-result').textContent = 'Este canje de prueba se reinició. Sus boletos de QR fueron retirados.';
+      }
     }
     paintMailStatus(state);
   }

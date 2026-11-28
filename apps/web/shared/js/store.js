@@ -85,7 +85,11 @@
       throw new Error('Sin conexión con el servidor. Puedes reintentar la misma operación.');
     }
     const result = await response.json().catch(function () { throw new Error('El servidor devolvió una respuesta inesperada.'); });
-    if (!response.ok) throw new Error(result.message || result.msg || 'La operación no se pudo completar.');
+    if (!response.ok) {
+      const error = new Error(result.message || result.msg || 'La operación no se pudo completar.');
+      error.code = result.code;
+      throw error;
+    }
     return result;
   }
 
@@ -238,6 +242,9 @@
           sessionStorage.removeItem(storageKey);
           if (readPromise) await readPromise;
           await load();
+          if (result.revoked === true) {
+            throw new Error('Este canje de prueba fue reiniciado. Escanea de nuevo el QR Dorado antes de canjearlo.');
+          }
           return result;
         }).finally(function () { pending.delete(key); });
       pending.set(key, entry);
@@ -254,6 +261,9 @@
     },
     goldTestReset: function (applyReset) {
       return rpc('ciya_gold_test_reset', { apply_reset: applyReset }, true);
+    },
+    goldTestResetSlot: function (slot = null, revision = null) {
+      return rpc('ciya_gold_test_reset_slot', { target_slot: slot, expected_revision: revision }, true);
     },
     groupDetails: function (id) {
       return rpc('ciya_group_details', { group_id: id }, false);
