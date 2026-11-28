@@ -256,6 +256,12 @@
       return result;
     },
     newRequestId: uuid,
+    searchAccreditedDonors: function (term) {
+      return rpc('ciya_reception_search', { term }, true);
+    },
+    donationHistory: function (cedula) {
+      return rpc('ciya_reception_donation_history', { document_number: cedula }, true);
+    },
     gold: function (secret) {
       return rpc('ciya_gold', { secret, scan_token: goldScanToken(secret) }, false);
     },

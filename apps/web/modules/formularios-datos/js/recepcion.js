@@ -13,6 +13,9 @@
   ];
   const mode = new URLSearchParams(location.search).get('modo');
   const operation = operations.find(function (item) { return item.id === mode; });
+  const prefillKey = 'ciya:recepcion:prefill';
+  const documentPattern = /^[0-9]{10}$/;
+  const donationTypes = { juguete: 'Juguete funcional', caramelos: 'Funda de caramelos' };
   const receiptStatus = {
     pending: 'Correo pendiente',
     sending: 'Correo en proceso',
@@ -39,21 +42,13 @@
           <div class="grow field"><label for="chk-cedula">Cédula</label><input id="chk-cedula" required inputmode="numeric" pattern="[0-9]{10}"></div>
           <div class="grow field"><label for="chk-carrera">Carrera</label><select id="chk-carrera" required>${careers}</select></div>
         </div>
+        <div class="donor-history" id="chk-donation-history" aria-live="polite" hidden></div>
         <div class="form-row">
           <div class="grow field"><label for="chk-ciclo">Ciclo</label><select id="chk-ciclo" required>${selectOptions(Data.ciclos)}</select></div>
           <div class="grow field"><label for="chk-email">Correo para el comprobante</label><input id="chk-email" type="email" maxlength="254" required></div>
         </div>
         <div class="field"><label for="chk-muro">Mensaje verificado en el Muro de la Empatía</label><input id="chk-muro" maxlength="140"></div>
         <label><input id="chk-confirm" type="checkbox" required> Identidad y elegibilidad verificadas en persona</label>
-        <details>
-          <summary>Agregar una donación a este registro</summary>
-          <div class="field"><label for="chk-don-tipo">Tipo</label><select id="chk-don-tipo"><option value="">Sin donación</option><option value="juguete">Juguete funcional</option><option value="caramelos">Funda de caramelos</option></select></div>
-          <fieldset id="chk-donation-fields" disabled hidden>
-            <div class="field"><label for="chk-don-cantidad">Cantidad</label><input id="chk-don-cantidad" type="number" min="1" max="1000" value="1" required></div>
-            <div class="field"><label for="chk-don-carrera">Carrera beneficiada</label><select id="chk-don-carrera" required>${careers}</select></div>
-            <label><input id="chk-don-confirm" type="checkbox" required> Aporte válido con mensaje de empatía</label>
-          </fieldset>
-        </details>
         <button class="btn primary wide" type="submit">Acreditar y emitir comprobante</button>
       </form>
       <details class="card wall-confirmation">
@@ -69,16 +64,39 @@
   function donationTemplate() {
     return `
       <form class="card" id="form-donation" aria-labelledby="reception-title">
-        <p class="hint">Juguete funcional y completo o funda industrial sellada de al menos 200 g. Cada aporte debe llevar un mensaje de empatía.</p>
-        <div class="field"><label for="don-cedula">Cédula del donante</label><input id="don-cedula" required inputmode="numeric" pattern="[0-9]{10}"></div>
-        <div class="form-row">
-          <div class="grow field"><label for="don-tipo">Tipo</label><select id="don-tipo"><option value="juguete">Juguete funcional</option><option value="caramelos">Funda de caramelos</option></select></div>
-          <div class="grow field"><label for="don-cantidad">Cantidad</label><input id="don-cantidad" type="number" min="1" max="1000" value="1" required></div>
+        <div id="don-lookup">
+          <div class="field">
+            <label for="don-search">Cédula o nombre del estudiante</label>
+            <input id="don-search" type="search" maxlength="120" autocomplete="off" aria-describedby="don-search-hint">
+            <p class="hint" id="don-search-hint">Escribe al menos 3 caracteres y elige a un estudiante acreditado.</p>
+          </div>
+          <p class="hint donor-search-status" id="don-search-status" role="status"></p>
+          <ul class="donor-search-results" id="don-search-results" aria-label="Estudiantes encontrados" hidden></ul>
+          <button class="btn ghost" id="don-missing" type="button" hidden>Persona sin acreditar</button>
         </div>
-        <div class="field"><label for="don-carrera">Carrera beneficiada</label><select id="don-carrera">${selectOptions(Data.carreras)}</select></div>
-        <label><input id="don-confirm" type="checkbox" required> Aporte válido con mensaje de empatía</label>
-        <button class="btn primary wide" type="submit">Contabilizar donación</button>
-      </form>`;
+        <div class="donor-selected" id="don-selected" hidden>
+          <div class="donor-identity" id="don-identity"></div>
+          <button class="btn ghost" id="don-change" type="button">Cambiar estudiante</button>
+        </div>
+        <fieldset id="don-fields" disabled hidden>
+          <p class="hint">Juguete funcional y completo o funda industrial sellada de al menos 200 g. Cada aporte debe llevar un mensaje de empatía.</p>
+          <div class="form-row">
+            <div class="grow field"><label for="don-tipo">Tipo</label><select id="don-tipo"><option value="juguete">Juguete funcional</option><option value="caramelos">Funda de caramelos</option></select></div>
+            <div class="grow field"><label for="don-cantidad">Cantidad</label><input id="don-cantidad" type="number" min="1" max="1000" value="1" required></div>
+          </div>
+          <div class="field"><label for="don-carrera">Carrera beneficiada</label><select id="don-carrera" required><option value="">Selecciona una carrera</option>${selectOptions(Data.carreras)}</select></div>
+          <label><input id="don-confirm" type="checkbox" required> Aporte válido con mensaje de empatía</label>
+          <button class="btn primary wide" type="submit">Contabilizar donación</button>
+        </fieldset>
+      </form>
+      <dialog class="card donor-dialog" id="don-register" aria-labelledby="don-register-title" aria-describedby="don-register-help">
+        <h2 id="don-register-title">Primero hay que acreditar al estudiante</h2>
+        <p id="don-register-help">Registra el ingreso en Acreditar. Después podrás buscar al estudiante y contabilizar su donación.</p>
+        <div class="donor-dialog-actions">
+          <button class="btn primary" id="don-accredit" type="button">Ir a Acreditar</button>
+          <button class="btn ghost" id="don-back" type="button" autofocus>Volver a la búsqueda</button>
+        </div>
+      </dialog>`;
   }
 
   function goldTemplate() {
@@ -201,29 +219,42 @@
     paintMailStatus(Store.get());
   }
 
-  function donation(prefix) {
-    return {
-      tipo: value(prefix + 'tipo'), cantidad: Number(value(prefix + 'cantidad')),
-      carrera: value(prefix + 'carrera'), confirmed: checked(prefix + 'confirm')
-    };
+  function openOperation(nextMode, cedula) {
+    if (documentPattern.test(cedula)) {
+      try { sessionStorage.setItem(prefillKey, JSON.stringify({ mode: nextMode, cedula })); } catch {}
+    }
+    location.assign('recepcion.html?modo=' + nextMode);
   }
 
-  function bind(id, action, payload, reset) {
+  function takePrefill() {
+    try {
+      const prefill = JSON.parse(sessionStorage.getItem(prefillKey));
+      if (prefill?.mode === mode) {
+        sessionStorage.removeItem(prefillKey);
+        if (documentPattern.test(prefill.cedula)) return prefill.cedula;
+      }
+    } catch {}
+    return '';
+  }
+
+  function bind(id, action, payload, completed, busyControl) {
     const form = byId(id);
-    form.addEventListener('submit', function (event) {
+    form.addEventListener('submit', async function (event) {
       const data = payload();
       if (!data) {
         event.preventDefault();
         return;
       }
-      UI.submit(event, action, data, true, function (result) {
+      if (busyControl) busyControl.disabled = true;
+      await UI.submit(event, action, data, true, function (result) {
         displayedGoldSlot = action === 'redeem' ? Number(data.code.slice(-2)) : null;
         showReceipt(result);
         form.reset();
-        if (reset) reset();
+        if (completed) completed(data);
         if (form.getClientRects().length) byId('chk-result').focus();
         UI.toast('Operación registrada.');
       });
+      if (busyControl) busyControl.disabled = false;
     });
   }
 
@@ -251,6 +282,8 @@
     const sealed = state.sealed === true;
     byId('reception-workspace').hidden = sealed;
     byId('reception-sealed').hidden = !sealed;
+    const registerDialog = byId('don-register');
+    if (sealed && registerDialog?.open) registerDialog.close();
     if (operation.id === 'canjear') {
       byId('estado-dorados').innerHTML = state.qrClaims.map(function (gold) {
         return '<span class="badge ' + (gold.canjeado ? 'warn' : 'ok') + '">QR ' + gold.slot + ' · ' + (gold.canjeado ? 'Canjeado' : 'Sin canjear') + '</span>';
@@ -265,28 +298,184 @@
   }
 
   function setupCheckin() {
-    byId('chk-carrera').onchange = function () { byId('chk-don-carrera').value = value('chk-carrera'); };
-    const checkinDonation = byId('chk-donation-fields');
-    function revealCheckinDonation() {
-      checkinDonation.disabled = !value('chk-don-tipo');
-      checkinDonation.hidden = checkinDonation.disabled;
+    const input = byId('chk-cedula');
+    const history = byId('chk-donation-history');
+    let historyRequest = 0;
+    async function showDonationHistory() {
+      const request = ++historyRequest;
+      const cedula = input.value.trim();
+      history.hidden = true;
+      history.replaceChildren();
+      if (!documentPattern.test(cedula)) return;
+      try {
+        const donations = await Store.donationHistory(cedula);
+        if (request !== historyRequest || !donations.length) return;
+        history.innerHTML = '<strong>Donaciones ya registradas</strong><ul>' + donations.map(function (item) {
+          return '<li>' + esc(donationTypes[item.tipo]) + ' · ' + esc(Store.carrera(item.carrera).nombre) +
+            ' · Cantidad ' + esc(item.cantidad) + '</li>';
+        }).join('') + '</ul>';
+      } catch {
+        if (request !== historyRequest) return;
+        history.textContent = 'No se pudieron consultar las donaciones previas.';
+      }
+      history.hidden = false;
     }
-    byId('chk-don-tipo').onchange = revealCheckinDonation;
+    input.addEventListener('input', showDonationHistory);
+    input.value = takePrefill();
+    showDonationHistory();
     bind('form-checkin', 'checkin', function () {
       return { cedula: value('chk-cedula'), nombre: value('chk-nombre'), email: value('chk-email'),
-        carrera: value('chk-carrera'), ciclo: value('chk-ciclo'), wall: value('chk-muro'), confirmed: checked('chk-confirm'),
-        donation: value('chk-don-tipo') ? donation('chk-don-') : null };
-    }, function () {
-      checkinDonation.closest('details').open = false;
-      revealCheckinDonation();
+        carrera: value('chk-carrera'), ciclo: value('chk-ciclo'), wall: value('chk-muro'), confirmed: checked('chk-confirm') };
+    }, function (data) {
+      showDonationHistory();
+      const donateButton = document.createElement('button');
+      donateButton.className = 'btn ghost small';
+      donateButton.type = 'button';
+      donateButton.textContent = 'Registrar donación';
+      donateButton.onclick = function () { openOperation('donar', data.cedula); };
+      byId('chk-result').append(donateButton);
     });
     bind('form-wall', 'checkin', function () {
       return { cedula: value('wall-cedula'), wall: value('wall-mensaje'), confirmOnly: true };
     });
   }
 
+  function donorTerm(raw) {
+    const term = raw.trim();
+    return /^[0-9\s-]+$/.test(term) ? term.replace(/[\s-]/g, '') : term.replace(/\s+/g, ' ');
+  }
+
+  function donorIdentity(person) {
+    const details = [person.cedula, Store.carrera(person.carrera).nombre, Store.cicloNombre(person.ciclo)];
+    return '<strong>' + esc(person.nombre || 'Estudiante') + '</strong><small>' + esc(details.filter(Boolean).join(' · ')) + '</small>';
+  }
+
   function setupDonation() {
-    bind('form-donation', 'donate', function () { return { ...donation('don-'), cedula: value('don-cedula') }; });
+    const input = byId('don-search');
+    const results = byId('don-search-results');
+    const status = byId('don-search-status');
+    const missing = byId('don-missing');
+    const fields = byId('don-fields');
+    const change = byId('don-change');
+    const dialog = byId('don-register');
+    let selected;
+    let timer;
+    let searchRequest = 0;
+
+    function resetSearch() {
+      clearTimeout(timer);
+      ++searchRequest;
+      results.replaceChildren();
+      results.hidden = true;
+      status.textContent = '';
+      missing.hidden = true;
+    }
+
+    function selectDonor(person, focus) {
+      selected = person;
+      resetSearch();
+      byId('don-identity').innerHTML = donorIdentity(person);
+      byId('don-lookup').hidden = true;
+      byId('don-selected').hidden = false;
+      fields.hidden = fields.disabled = false;
+      byId('don-carrera').value = person.carrera || '';
+      if (focus) byId('don-tipo').focus();
+    }
+
+    function clearDonor() {
+      selected = null;
+      resetSearch();
+      byId('don-identity').replaceChildren();
+      byId('don-selected').hidden = true;
+      byId('don-lookup').hidden = false;
+      fields.hidden = fields.disabled = true;
+    }
+
+    function showRegistration() {
+      if (!dialog.open && !byId('reception-workspace').hidden) dialog.showModal();
+    }
+
+    async function search(term, request, prefill) {
+      try {
+        const people = await Store.searchAccreditedDonors(term);
+        if (request !== searchRequest || term !== donorTerm(input.value)) return;
+        if (!people.length) {
+          status.textContent = 'No se encontraron estudiantes acreditados.';
+          missing.hidden = false;
+          if (documentPattern.test(term)) showRegistration();
+          return;
+        }
+        if (prefill && people.length === 1 && people[0].cedula === term) {
+          selectDonor(people[0], false);
+          return;
+        }
+        status.textContent = people.length === 1 ? '1 estudiante encontrado.' : people.length + ' estudiantes encontrados.';
+        if (people.length === 8) status.textContent = 'Mostrando hasta 8 coincidencias. Escribe más para precisar la búsqueda.';
+        people.forEach(function (person) {
+          const item = document.createElement('li');
+          const button = document.createElement('button');
+          button.className = 'donor-identity';
+          button.type = 'button';
+          button.innerHTML = donorIdentity(person);
+          button.onclick = function () { selectDonor(person, true); };
+          item.append(button);
+          results.append(item);
+        });
+        results.hidden = false;
+      } catch {
+        if (request !== searchRequest) return;
+        status.textContent = 'No se pudo consultar la acreditación. Revisa la conexión y vuelve a intentar.';
+      }
+    }
+
+    function queueSearch(event) {
+      resetSearch();
+      const term = donorTerm(input.value);
+      if (event.isComposing || term.length < 3) return;
+      if (/^[0-9]+$/.test(term) && term.length > 10) {
+        status.textContent = 'La cédula debe tener 10 dígitos.';
+        return;
+      }
+      status.textContent = 'Buscando estudiantes acreditados…';
+      const request = searchRequest;
+      timer = setTimeout(function () { search(term, request, false); }, 250);
+    }
+
+    input.addEventListener('input', queueSearch);
+    input.addEventListener('compositionend', queueSearch);
+    input.addEventListener('keydown', function (event) {
+      if (event.isComposing) return;
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (results.hidden) queueSearch(event);
+      }
+      if (event.key === 'ArrowDown' && !results.hidden) {
+        event.preventDefault();
+        results.querySelector('button').focus();
+      }
+    });
+    missing.onclick = showRegistration;
+    byId('don-accredit').onclick = function () { openOperation('acreditar', donorTerm(input.value)); };
+    byId('don-back').onclick = function () { dialog.close(); };
+    dialog.addEventListener('close', function () {
+      if (!byId('reception-workspace').hidden) input.focus();
+    });
+    change.onclick = function () {
+      byId('form-donation').reset();
+      clearDonor();
+      input.focus();
+    };
+    bind('form-donation', 'donate', function () {
+      if (!selected) return null;
+      return { cedula: selected.cedula, tipo: value('don-tipo'), cantidad: Number(value('don-cantidad')),
+        carrera: value('don-carrera'), confirmed: checked('don-confirm') };
+    }, clearDonor, change);
+
+    input.value = takePrefill();
+    if (input.value) {
+      status.textContent = 'Buscando estudiante acreditado…';
+      search(input.value, searchRequest, true);
+    }
   }
 
   function normalizeGoldCode(raw) {
