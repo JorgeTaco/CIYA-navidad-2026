@@ -38,6 +38,9 @@ agrega el ciclo (Nivelación a 8vo) a acreditaciones y grupos inscritos.
   `CIYA_STORE.loginAccount()` y muestra los paneles asignados al rol. El portal y
   la ruta QR admiten acceso directo. `CIYA_UI.initNav()` adapta el menú al rol y
   permite navegar entre las páginas públicas sin sesión.
+  Las cuentas de organización conservan la sesión y los roles en `localStorage`
+  para compartirlos entre pestañas. El acceso de visitante y las claves de
+  reintento duran lo que dura cada pestaña.
 - `CIYA_PORTAL.mount()` crea además `#inscripciones-root` y `#buzon-root`, donde
   `CIYA_INSCRIPCIONES.init()` y `CIYA_BUZON.init()` colocan sus formularios.
 - `CIYA_RECEPCION.mount()` y `CIYA_ADMIN.mount()` renderizan sus paneles antes de
@@ -52,9 +55,11 @@ agrega el ciclo (Nivelación a 8vo) a acreditaciones y grupos inscritos.
 ## Orden de carga
 
 Sin build, el orden de `<link>` y `<script>` en cada HTML define la cascada y la
-disponibilidad de los objetos globales: `shared/` primero, después los módulos y
-al final `shared/css/responsive.css`. Dos órdenes son obligatorios por los puntos
-de montaje:
+disponibilidad de los objetos globales. Los scripts clásicos cargan
+`config.js`, `data.js`, `store.js` y `ui.js` en ese orden, antes de los módulos.
+La portada de acceso usa `config.js`, `store.js` y `ui.js`. La última hoja de
+estilos es `shared/css/responsive.css`. `tools/check-structure.py` comprueba
+estos requisitos y las dependencias de los puntos de montaje.
 
 - `portal.html`: `lantern-matrix.js` antes de `portal.js` para dibujar el letrero.
   `portal.js` se carga antes que `inscripciones.js` y `buzon.js`, para que
@@ -63,3 +68,5 @@ de montaje:
 - `escenario.html`: `encendido.js` antes que `escenario.js`, para que exista
   `CIYA_IGNITE` cuando `CIYA_STAGE.mount()` llame a `CIYA_IGNITE.mount()` y luego
   a `CIYA_IGNITE.setup()`.
+
+La migración gradual a módulos ES queda para después del evento.

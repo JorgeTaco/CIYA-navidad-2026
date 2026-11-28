@@ -48,12 +48,12 @@
           <p>Imprime los tres QR oficiales para colocarlos en la facultad. El primer escaneo reserva el código de canje. Mantén privado este listado.</p>
           <div class="row">
             <button class="btn" id="print-gold" type="button">Imprimir listado privado</button>
-            ${goldTestResetUi ? '<button class="btn ghost" id="reset-gold-tests" type="button" aria-describedby="gold-test-reset-status" disabled>Reiniciar escaneos de QR Dorados (pruebas)</button>' : ''}
+            ${goldTestResetUi ? '<button class="btn ghost" id="reset-gold-tests" type="button" aria-describedby="gold-test-reset-status" disabled>Reiniciar un QR Dorado</button>' : ''}
           </div>
           ${goldTestResetUi ? '<p class="hint" id="gold-test-reset-status" role="status">Comprobando si el reinicio está habilitado en la base conectada…</p>' : ''}
           ${goldTestResetUi ? `
             <dialog class="card gold-reset-dialog" id="gold-reset-dialog" aria-labelledby="gold-reset-title">
-              <h2 id="gold-reset-title">Reiniciar un QR Dorado de prueba</h2>
+              <h2 id="gold-reset-title">Reiniciar un QR Dorado</h2>
               <div class="field">
                 <label for="gold-reset-slot">QR Dorado</label>
                 <select id="gold-reset-slot" aria-describedby="gold-reset-impact" autofocus></select>
@@ -279,11 +279,11 @@
       if (!enabled) {
         status.textContent = capability.sealed || Store.get().sealed
           ? 'Recepción está sellada. El reinicio está disponible mientras siga abierta.'
-          : 'Activa gold_test_reset_enabled en la base de desarrollo para usar este botón.';
+          : 'El reinicio está desactivado en la base conectada. Verifica que se haya aplicado la migración 0017.';
       } else {
         status.textContent = legacy
           ? 'Esta base permite liberar reservas pendientes. Aplica la migración 0014 para reiniciar un canje individual.'
-          : 'Selecciona un QR para liberar su reserva o deshacer su canje de prueba.';
+          : 'Selecciona un QR para liberar su reserva o corregir un canje.';
       }
       slots = capability.slots || [];
       select.innerHTML = '<option value="">Elige un QR Dorado</option>' + slots.map(function (qr) {
@@ -299,11 +299,12 @@
         const capability = await Store.goldTestResetSlot();
         legacy = false;
         showCapability(capability);
-        button.textContent = 'Reiniciar QR Dorado de prueba';
+        button.textContent = 'Reiniciar un QR Dorado';
       } catch (error) {
         if (error.code !== 'PGRST202') throw error;
         legacy = true;
         showCapability(await Store.goldTestReset(false));
+        button.textContent = 'Liberar reservas pendientes';
       }
     }
 
@@ -404,6 +405,12 @@
     window.addEventListener('afterprint', function () { document.body.classList.remove('print-gold'); });
     setupImport();
     setupDiscardDialog();
+    document.getElementById('lista-deseos').addEventListener('click', function (event) {
+      const button = event.target.closest('[data-moderate="approve"]');
+      if (!button) return;
+      UI.submit(event, 'moderate', { id: button.dataset.id, decision: 'approve' }, true,
+        function () { UI.toast('Decisión guardada.'); }, button);
+    });
     if (goldTestResetUi) setupGoldTestReset();
 
     document.getElementById('export-aprobados').addEventListener('click', function () { exportDeseos(true); });
@@ -411,8 +418,11 @@
     Store.subscribe(render);
   }
 
-  function render(state) {
-    document.getElementById('lista-deseos').innerHTML = state.deseos.length ? state.deseos.slice().reverse().map(function (d) {
+  function renderWishes(list, wishes) {
+    const focused = list.contains(document.activeElement) ? document.activeElement : null;
+    const top = focused?.getBoundingClientRect().top;
+    const scroll = list.scrollTop;
+    list.innerHTML = wishes.length ? wishes.slice().reverse().map(function (d) {
       return '<div class="timeline-step" style="align-items:flex-start"><div class="grow"><strong>' + esc(d.nombre) + '</strong> <span class="badge">' + esc(d.rol) + '</span> ' +
         '<span class="badge">' + esc(d.carrera) + '</span> <span class="badge ' + (d.aprobado ? 'ok' : 'warn') + '">' + (d.aprobado ? 'Aprobado' : 'Pendiente') + '</span>' +
         '<p style="margin:0.4rem 0 0">“' + esc(d.frase) + '”</p><small>' + esc(UI.dateTime(d.creado)) + '</small></div>' +
@@ -420,14 +430,20 @@
         '<button class="btn small danger" data-moderate="discard" data-id="' + esc(d.id) + '">Descartar</button></div></div>';
     }).join('') : '<p class="empty">Aún no hay frases enviadas.</p>';
 
-    document.querySelectorAll('[data-moderate="approve"]').forEach(function (button) {
-      button.addEventListener('click', function (event) {
-        UI.submit(event, 'moderate', { id: button.dataset.id, decision: 'approve' }, true,
-          function () { UI.toast('Decisión guardada.'); });
-      });
+    list.scrollTop = scroll;
+    if (!focused) return;
+    const restored = Array.from(list.querySelectorAll('[data-moderate]')).find(function (button) {
+      return button.dataset.id === focused.dataset.id && button.dataset.moderate === focused.dataset.moderate;
     });
+    (restored || document.getElementById('admin-wishes-title')).focus({ preventScroll: Boolean(restored) });
+    if (restored && top >= 0 && top < window.innerHeight) {
+      const shift = restored.getBoundingClientRect().top - top;
+      if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    }
+  }
 
-    document.getElementById('gold-links').innerHTML = (state.goldLinks || []).map(function (gold) {
+  function renderGold(container, links) {
+    container.innerHTML = links.map(function (gold) {
       const url = new URL('qr.html#dorado=' + gold.secret, location.href).href;
       const title = 'QR Dorado ' + gold.slot;
       let qr = '<p class="muted">No se pudo generar este QR.</p>';
@@ -439,21 +455,31 @@
         ${qr}
       </article>`;
     }).join('');
+  }
 
-    const puestos = state.puertas.slice().sort(function (a, b) { return b.total - a.total; });
-    document.getElementById('ranking-puertas').innerHTML = puestos.length ? puestos.map(function (p, index) {
+  function renderDoors(container, doors) {
+    const puestos = doors.slice().sort(function (a, b) { return b.total - a.total; });
+    container.innerHTML = puestos.length ? puestos.map(function (p, index) {
       const carrera = Store.carrera(p.carrera);
       return '<div class="ranking-row"><div class="ranking-head"><span>' + (index + 1) + '. ' + esc(carrera.nombre) + '</span><strong>' + Number(p.total) + '/100</strong></div>' +
         '<div class="bar"><span style="width:' + Number(p.total) + '%;--bar-color:' + carrera.color + '"></span></div>' +
         (p.observaciones ? '<small>' + esc(p.observaciones) + '</small>' : '') + '</div>';
     }).join('') : '<p class="empty">Sin evaluaciones registradas.</p>';
+  }
 
-    document.getElementById('lista-scores').innerHTML = UI.table(['Grupo', 'Creatividad', 'Musical', 'Escena', 'Aplauso', 'Total'],
-      state.scores.map(function (s) {
-        const group = state.groups.find(function (g) { return g.id === s.grupoId; });
-        return [esc(group ? group.nombre : 'Grupo'), Number((s.criterios && s.criterios.creatividad) || 0), Number((s.criterios && s.criterios.musical) || 0), Number((s.criterios && s.criterios.escena) || 0), Number(s.aplauso || 0), Number(s.total) + '/100'];
-      })
-    );
+  function render(state) {
+    UI.renderWhenChanged('lista-deseos', state.deseos, function (element) { renderWishes(element, state.deseos); });
+    const goldLinks = state.goldLinks || [];
+    UI.renderWhenChanged('gold-links', goldLinks, function (element) { renderGold(element, goldLinks); });
+    UI.renderWhenChanged('ranking-puertas', state.puertas, function (element) { renderDoors(element, state.puertas); });
+    const groups = new Map(state.groups.map(function (g) { return [g.id, g.nombre]; }));
+    const rows = state.scores.map(function (s) {
+      return [esc(groups.get(s.grupoId) || 'Grupo'), Number(s.criterios?.creatividad || 0), Number(s.criterios?.musical || 0),
+        Number(s.criterios?.escena || 0), Number(s.aplauso || 0), Number(s.total) + '/100'];
+    });
+    UI.renderWhenChanged('lista-scores', rows, function (element) {
+      element.innerHTML = UI.table(['Grupo', 'Creatividad', 'Musical', 'Escena', 'Aplauso', 'Total'], rows);
+    });
   }
 
   async function init() {

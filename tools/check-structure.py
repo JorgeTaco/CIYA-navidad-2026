@@ -1,11 +1,27 @@
 #!/usr/bin/env python3
+import ast
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
-import ast
 
 ROOT = Path(__file__).resolve().parent.parent / "apps" / "web"
-LOCAL = {".css", ".js", ".html", ".png", ".svg", ".ico"}
+LOCAL = {".css", ".js", ".html", ".png", ".svg", ".ico", ".webp", ".woff2"}
+SHARED = ("shared/js/config.js", "shared/js/data.js", "shared/js/store.js", "shared/js/ui.js")
+ENTRY_POINTS = {
+    "index.html": ("modules/formularios-datos/js/acceso.js",),
+    "admin.html": ("modules/portal-linterna/js/qr-code.js", "modules/formularios-datos/js/admin.js"),
+    "recepcion.html": ("modules/formularios-datos/js/recepcion.js",),
+    "escenario.html": (
+        "shared/js/sound.js", "modules/pantalla-gigante/js/draw.js",
+        "modules/hardware-encendido/js/encendido.js", "modules/pantalla-gigante/js/escenario.js",
+    ),
+    "portal.html": (
+        "modules/portal-linterna/js/lantern-matrix.js", "modules/portal-linterna/js/portal.js",
+        "modules/formularios-datos/js/inscripciones.js", "modules/formularios-datos/js/buzon.js",
+    ),
+    "qr.html": ("shared/js/sound.js", "modules/portal-linterna/js/qr-code.js", "modules/portal-linterna/js/qr.js"),
+    "cronograma.html": ("modules/cronograma/js/cronograma.js",),
+}
 
 
 class Inspector(HTMLParser):
@@ -15,6 +31,7 @@ class Inspector(HTMLParser):
         self.assets = []
         self.stylesheets = []
         self.scripts = []
+        self.unordered_scripts = []
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
@@ -30,6 +47,10 @@ class Inspector(HTMLParser):
                 self.stylesheets.append(parts.path)
             elif tag == "script" and key == "src":
                 self.scripts.append(parts.path)
+                if any(attr in values for attr in ("async", "defer", "nomodule")) or values.get("type") not in (
+                    None, "", "text/javascript", "application/javascript"
+                ):
+                    self.unordered_scripts.append(parts.path)
 
 
 def local_stage_files(path: Path) -> set[str]:
@@ -58,31 +79,16 @@ def main():
                 errors.append(f"{page.name}: falta {asset}")
         if inspector.stylesheets and inspector.stylesheets[-1] != "shared/css/responsive.css":
             errors.append(f"{page.name}: shared/css/responsive.css debe cargarse al final")
-        if page.name == "index.html":
-            if "modules/formularios-datos/js/acceso.js" not in inspector.scripts:
-                errors.append("index.html: falta modules/formularios-datos/js/acceso.js")
-        if page.name == "portal.html":
-            try:
-                portal_idx = inspector.scripts.index("modules/portal-linterna/js/portal.js")
-                matrix_idx = inspector.scripts.index("modules/portal-linterna/js/lantern-matrix.js")
-                if matrix_idx > portal_idx:
-                    errors.append("portal.html: lantern-matrix.js debe cargarse antes que portal.js")
-                for child in (
-                    "modules/formularios-datos/js/inscripciones.js",
-                    "modules/formularios-datos/js/buzon.js",
-                ):
-                    if inspector.scripts.index(child) < portal_idx:
-                        errors.append(f"portal.html: portal.js debe cargarse antes que {child}")
-            except ValueError as exc:
-                errors.append(f"portal.html: falta script esperado ({exc})")
+        if page.name in ENTRY_POINTS:
+            shared = SHARED
+            if page.name == "index.html" and SHARED[1] not in inspector.scripts:
+                shared = (SHARED[0], *SHARED[2:])
+            expected = ("shared/js/appearance.js", *shared, *ENTRY_POINTS[page.name])
+            if tuple(script for script in inspector.scripts if script in expected) != expected:
+                errors.append(f"{page.name}: los scripts requeridos deben cargarse una vez y en este orden: {' → '.join(expected)}")
+            if set(expected) & set(inspector.unordered_scripts):
+                errors.append(f"{page.name}: los scripts requeridos deben ser clásicos y ejecutarse en orden")
         if page.name == "escenario.html":
-            try:
-                ignite_idx = inspector.scripts.index("modules/hardware-encendido/js/encendido.js")
-                stage_idx = inspector.scripts.index("modules/pantalla-gigante/js/escenario.js")
-                if stage_idx < ignite_idx:
-                    errors.append("escenario.html: encendido.js debe cargarse antes que escenario.js")
-            except ValueError as exc:
-                errors.append(f"escenario.html: falta script esperado ({exc})")
             stage_assets = {"/" + a.lstrip("/") for a in inspector.stylesheets + inspector.scripts}
     if stage_assets is not None:
         listed = local_stage_files(ROOT.parent.parent / "tools" / "local-stage.py")

@@ -5,8 +5,14 @@ const { join } = require('node:path');
 const { test } = require('node:test');
 const { createContext, runInContext } = require('node:vm');
 
-function loadShared({ configured = true, storedSession = null, storedRoles = null, pageSearch = '', respond = null } = {}) {
+function loadShared({ configured = true, storedSession = null, storedRoles = null, pageSearch = '', respond = null,
+  persistent = new Map(), locks = null } = {}) {
   const storage = new Map();
+  const browserStorage = values => ({
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, val) => values.set(key, String(val)),
+    removeItem: key => values.delete(key)
+  });
   if (storedSession) storage.set('ciya2026:session:v2', JSON.stringify(storedSession));
   if (storedRoles) storage.set('ciya2026:roles:v1', JSON.stringify(storedRoles));
   const statusEl = {
@@ -33,11 +39,10 @@ function loadShared({ configured = true, storedSession = null, storedRoles = nul
     crypto: webcrypto,
     URLSearchParams,
     location: { search: pageSearch, replace: url => redirects.push(url) },
-    sessionStorage: {
-      getItem: key => (storage.has(key) ? storage.get(key) : null),
-      setItem: (key, val) => storage.set(key, String(val)),
-      removeItem: key => storage.delete(key)
-    },
+    navigator: { locks },
+    addEventListener() {},
+    localStorage: browserStorage(persistent),
+    sessionStorage: browserStorage(storage),
     document: {
       hidden: false,
       querySelectorAll: sel => {
@@ -79,7 +84,9 @@ function loadShared({ configured = true, storedSession = null, storedRoles = nul
     timers,
     docListeners,
     network,
-    redirects
+    redirects,
+    storage,
+    persistent
   };
 }
 
@@ -269,6 +276,101 @@ test('el acceso de escenario offline no consulta Supabase ni crea tareas de sinc
   }
 });
 
+test('una sesión de organización se comparte entre pestañas y el cierre impide volver a migrar una sesión anterior', async () => {
+  const credentials = { access_token: 'token', refresh_token: 'refresh', expires_at: 4102444800 };
+  const roles = { email: 'organizacion@example.test', roles: ['recepcion', 'admin'], mode: 'staff' };
+  const original = loadShared({ storedSession: credentials, storedRoles: roles });
+  const other = loadShared({ persistent: original.persistent });
+  assert.equal(original.storage.size, 0);
+  assert.equal(other.store.hasSession(), true);
+  assert.deepEqual(Array.from(other.store.sessionRoles()), roles.roles);
+
+  await original.store.logout();
+  assert.equal(other.store.hasSession(), false);
+  assert.equal(original.persistent.has('ciya2026:session:v2'), false);
+  assert.equal(original.persistent.has('ciya2026:roles:v1'), false);
+  const oldTab = loadShared({ persistent: original.persistent, storedSession: credentials, storedRoles: roles });
+  assert.equal(oldTab.store.hasSession(), false);
+  assert.deepEqual(Array.from(oldTab.store.sessionRoles()), []);
+});
+
+test('una cuenta con roles se guarda tras validarla y el acceso de visitante sigue en su pestaña', async () => {
+  const user = { id: 'auth-user', email: 'organizacion@example.test' };
+  const respond = (url, options) => {
+    if (url.includes('grant_type=password')) {
+      return Response.json({ access_token: 'token', refresh_token: 'refresh', expires_at: 4102444800, user });
+    }
+    if (url.endsWith('/ciya_my_roles')) {
+      assert.equal(options.headers.Authorization, 'Bearer token');
+      return Response.json({ email: user.email, roles: ['recepcion', 'escenario'] });
+    }
+    return Response.json({});
+  };
+  const first = loadShared({ respond });
+  first.store.enterAsistente();
+  assert.equal(loadShared({ persistent: first.persistent }).store.hasAccessSession(), false);
+  await first.store.loginAccount(user.email, 'test-password');
+  const second = loadShared({ persistent: first.persistent });
+  second.ui.initNav('recepcion');
+  assert.match(second.roleLinksEl.innerHTML, /index\.html#acceso-panels/);
+  assert.deepEqual(Array.from(second.store.sessionRoles()), ['recepcion', 'escenario']);
+});
+
+test('un fallo de red durante la renovación conserva la sesión y una revocación borra las credenciales', async () => {
+  let invalid = false;
+  const { store, ui, persistent } = loadShared({
+    storedSession: { access_token: 'expired', refresh_token: 'refresh', expires_at: 1 },
+    storedRoles: { roles: ['recepcion'], mode: 'staff' },
+    respond() {
+      if (!invalid) throw new Error('Red desconectada');
+      return Response.json({ error_code: 'refresh_token_not_found', msg: 'Sesión revocada' }, { status: 400 });
+    }
+  });
+  assert.equal(await ui.requireAccount('recepcion', 'Panel de recepción'), false);
+  assert.equal(store.hasSession(), true);
+  invalid = true;
+  await assert.rejects(() => store.authorize('recepcion'), /Sesión revocada/);
+  assert.equal(store.hasSession(), false);
+  assert.equal(persistent.has('ciya2026:roles:v1'), false);
+});
+
+test('dos pestañas coordinan la renovación y una respuesta tardía nunca restaura una sesión cerrada', async () => {
+  let releaseRefresh;
+  let refreshCalls = 0;
+  let held = Promise.resolve();
+  const locks = { request(name, callback) {
+    const next = held.then(callback);
+    held = next.catch(() => {});
+    return next;
+  } };
+  const expired = { access_token: 'expired', refresh_token: 'refresh', expires_at: 1, user: { id: 'staff' } };
+  const fresh = { ...expired, access_token: 'fresh', refresh_token: 'rotated', expires_at: 4102444800 };
+  const respond = url => {
+    if (url.includes('grant_type=refresh_token')) {
+      refreshCalls++;
+      return new Promise(resolve => { releaseRefresh = () => resolve(Response.json(fresh)); });
+    }
+    return Response.json({});
+  };
+
+  const first = loadShared({ storedSession: expired, respond, locks });
+  const second = loadShared({ persistent: first.persistent, respond, locks });
+  const pending = [first.store.authorize('recepcion'), second.store.authorize('recepcion')];
+  await Promise.resolve();
+  releaseRefresh();
+  await Promise.all(pending);
+  assert.equal(refreshCalls, 1);
+  assert.equal(JSON.parse(first.persistent.get('ciya2026:session:v2')).access_token, 'fresh');
+
+  first.persistent.set('ciya2026:session:v2', JSON.stringify(expired));
+  const newRefresh = first.store.authorize('recepcion');
+  await Promise.resolve();
+  await second.store.logout();
+  releaseRefresh();
+  await assert.rejects(newRefresh, /La sesión cambió/);
+  assert.equal(first.store.hasSession(), false);
+});
+
 test('un canje revocado descarta la clave de reintento y la próxima solicitud usa otra', async () => {
   const ids = [];
   const { store } = loadShared({
@@ -282,7 +384,7 @@ test('un canje revocado descarta la clave de reintento y la próxima solicitud u
     }
   });
   const payload = { cedula: '0000000111', code: 'CIYA-ORO-01', confirmed: true };
-  await assert.rejects(() => store.action('redeem', payload, true), /canje de prueba fue reiniciado/);
+  await assert.rejects(() => store.action('redeem', payload, true), /canje fue reiniciado/);
   assert.deepEqual(await store.action('redeem', payload, true), { tickets: ['nuevo'] });
   assert.equal(ids.length, 2);
   assert.notEqual(ids[0], ids[1]);

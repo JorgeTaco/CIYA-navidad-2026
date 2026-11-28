@@ -106,6 +106,7 @@
   }
 
   function showAuthorized(info) {
+    Store.onAccountChange(function () { location.replace('index.html'); });
     UI.initNav('acceso');
     byId('acceso-config').hidden = true;
     byId('acceso-grid').hidden = true;
@@ -192,8 +193,11 @@
           return;
         }
         await Store.logout();
-      } catch {
-        await Store.logout();
+      } catch (error) {
+        if (Store.hasSession()) {
+          byId('acceso-error').textContent = error.message;
+          byId('acceso-error').hidden = false;
+        }
       }
     } else if (mode !== 'acceso' && Store.sessionRoles().includes('asistente')) {
       location.replace('portal.html');

@@ -42,6 +42,7 @@
   const sessionReturnLabel = 'Volver a Sesión activa';
   let lastNavActive = '';
   let lastNavOptions = null;
+  const renderedSections = new WeakMap();
 
   function escapeHtml(value) {
     return String(value == null ? '' : value).replace(/[&<>'"]/g, function (char) {
@@ -79,6 +80,8 @@
       try {
         await Store.authorize(scope);
         await Store.myRoles().catch(function () {});
+        if (!Store.hasSession()) return redirectToLogin(scope);
+        Store.onAccountChange(function () { redirectToLogin(scope); });
         initNav(lastNavActive || scope, lastNavOptions);
         return true;
       } catch {
@@ -86,7 +89,7 @@
         if (info && info.roles.length) {
           return showRoleRestricted(scope, title, info);
         }
-        await Store.logout();
+        if (info) await Store.logout();
       }
     }
     return redirectToLogin(scope);
@@ -145,10 +148,10 @@
 
   let syncPaintTimer = null;
 
-  async function submit(event, action, payload, privateCall, onSuccess) {
+  async function submit(event, action, payload, privateCall, onSuccess, submitButton) {
     event.preventDefault();
     const target = event.currentTarget;
-    const button = event.submitter || (target && target.tagName === 'BUTTON'
+    const button = submitButton || event.submitter || (target && target.tagName === 'BUTTON'
       ? target
       : target && target.querySelector && target.querySelector('[type=submit]'));
     if (button) button.disabled = true;
@@ -160,6 +163,14 @@
     } finally {
       if (button) button.disabled = false;
     }
+  }
+
+  function renderWhenChanged(id, data, render) {
+    const element = document.getElementById(id);
+    const key = JSON.stringify(data);
+    if (renderedSections.get(element) === key) return;
+    render(element);
+    renderedSections.set(element, key);
   }
 
   function download(filename, content, mime) {
@@ -343,6 +354,7 @@
   }
 
   window.CIYA_UI = {
+    renderWhenChanged,
     panels: PANELS,
     icon: icon,
     escapeHtml: escapeHtml,

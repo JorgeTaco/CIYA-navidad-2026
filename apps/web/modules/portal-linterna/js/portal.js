@@ -67,6 +67,7 @@
             <div class="lantern-controls">
               <button class="btn primary" type="button" id="lantern-fullscreen">Pantalla completa</button>
             </div>
+            <p class="hint" id="lantern-offline-note" role="status">Si pierdes conexión, mantén abierta esta pestaña y evita recargarla.</p>
           </div>
           <div class="lantern-setup">
             <fieldset class="field">
@@ -497,6 +498,15 @@
     mount(mode);
     if (mode === 'linterna') {
       setupLantern();
+      const offlineNote = document.getElementById('lantern-offline-note');
+      const updateConnectionNote = function () {
+        offlineNote.textContent = navigator.onLine
+          ? 'Si pierdes conexión, mantén abierta esta pestaña y evita recargarla.'
+          : 'Sin conexión. La linterna sigue funcionando. Evita recargar esta pestaña.';
+      };
+      window.addEventListener('online', updateConnectionNote);
+      window.addEventListener('offline', updateConnectionNote);
+      updateConnectionNote();
       document.body.classList.add('lantern-page');
       document.title = 'Mar de Linternas | CIYA Navidad 2026';
       document.getElementById('sync-status').hidden = true;

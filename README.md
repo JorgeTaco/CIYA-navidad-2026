@@ -155,7 +155,8 @@ CIYA-navidad-2026/
 │  │  ├─ 0013_operacion_sin_fecha.sql # cierre manual en cualquier fecha
 │  │  ├─ 0014_qr_dorados_reinicio_individual.sql # reinicio por QR de prueba
 │  │  ├─ 0015_donaciones_con_acreditacion.sql # búsqueda y acreditación previa para donar
-│  │  └─ 0016_edicion_muro_empatia.sql # consulta y edición de mensajes por Recepción
+│  │  ├─ 0016_edicion_muro_empatia.sql # consulta y edición de mensajes por Recepción
+│  │  └─ 0017_habilitar_reinicio_qr_operacion.sql # corrección de canjes por Administración
 │  └─ functions/ciya-receipts/     # Edge Function → Brevo
 ├─ tests/
 │  └─ unit/                        # draw, ui, lantern-matrix, ignition, sound y local-stage
@@ -355,6 +356,7 @@ El historial de `supabase/migrations/` incluye estas versiones.
 | `0014_qr_dorados_reinicio_individual.sql` | Reinicio de un QR de prueba con revocación de sus boletos |
 | `0015_donaciones_con_acreditacion.sql` | Búsqueda por cédula o nombre, consulta de aportes previos y acreditación obligatoria en Donar |
 | `0016_edicion_muro_empatia.sql` | Consulta y edición del mensaje del Muro para acreditados, con asignación única del boleto base |
+| `0017_habilitar_reinicio_qr_operacion.sql` | Habilita la corrección de canjes de QR Dorados para Administración |
 
 Para cambios posteriores del esquema, agrega una migración nueva y aplica las
 pendientes con `bash scripts/migrate.sh --apply`.
@@ -427,30 +429,17 @@ documentos fuente prevalece el cronograma de las bases oficiales.
 
 ## Verificación
 
-### Reiniciar un QR Dorado en desarrollo
+### Corregir un canje de QR Dorado
 
-En la base de desarrollo, aplica la migración
-`0014_qr_dorados_reinicio_individual.sql` tras las anteriores. Habilita el botón
-desde el SQL Editor:
-
-```sql
-update ciya.event set gold_test_reset_enabled = true where singleton;
-```
-
-Inicia sesión en la portada con tu cuenta administradora y abre
-**Administración → Impresión privada de los QR Dorados → Reiniciar QR Dorado
-de prueba**. Elige el QR y revisa cuántos boletos se retirarán antes de confirmar.
+La migración `0017` habilita la corrección para las cuentas con rol `admin`
+mientras Recepción siga abierta. La opción está disponible en pruebas y durante
+el evento. Entra en **Administración → Impresión privada de los QR Dorados →
+Reiniciar un QR Dorado**. Elige el QR y revisa cuántos boletos se retirarán antes
+de confirmar.
 Recepción mostrará el QR como **Sin canjear** al sincronizar. Vuelve a escanear
-el mismo QR impreso para habilitar el siguiente canje. Si un comprobante
-afectado se está enviando, espera a que termine y vuelve a abrir el selector.
-La RPC de `0012` sigue disponible para el reinicio de reservas pendientes.
-Durante el desarrollo, `goldTestResetUi: true` en
-`apps/web/shared/js/config.js` muestra el botón tras iniciar sesión como
-administrador en cualquier dirección de la app. El botón indica el estado
-de la base mientras se comprueba el permiso. Supabase habilita la acción
-solo si la base está configurada para pruebas y la recepción sigue abierta.
-Al terminar, establece `goldTestResetUi: false` para retirar el botón y
-`gold_test_reset_enabled = false` para desactivar el reinicio en la base.
+el mismo QR impreso para habilitar el siguiente canje y valida la identidad del
+estudiante en Recepción. Si un comprobante afectado se está enviando, espera a
+que termine y vuelve a abrir el selector.
 El guion `tests/integration/qr-gold-reset.sql` comprueba el recorrido en una
 base de ensayo recién migrada y revierte sus datos ficticios al terminar.
 

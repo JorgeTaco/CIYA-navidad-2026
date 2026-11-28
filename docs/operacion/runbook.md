@@ -3,6 +3,8 @@
 ## Antes del evento
 
 1. Aplicar las migraciones pendientes con `bash scripts/migrate.sh --apply`.
+   La `0017` habilita el reinicio individual de QR Dorados. Verificar con una
+   cuenta de Administración que aparezca **Reiniciar un QR Dorado**.
 2. Crear cuentas y asignar `recepcion`, `escenario` o `admin` en `ciya.roles`.
 3. Configurar `supabaseUrl` y `supabaseAnonKey` en `apps/web/shared/js/config.js`.
 4. Desplegar `ciya-receipts`, secretos de Brevo y el trabajo de `pg_cron`.
@@ -15,6 +17,10 @@ hall. El sistema permite registrar y sellar en cualquier fecha.
 
 - 08:00–17:45: donaciones y canjes.
 - 17:00–17:45: acreditación con carrera y ciclo (Nivelación a 8vo).
+- Si hay un canje incorrecto, una cuenta administradora puede abrir
+  **Reiniciar un QR Dorado**, elegir el QR afectado y confirmar la cantidad de
+  boletos a retirar. Luego se vuelve a escanear el QR impreso y se realiza el
+  canje correcto en Recepción. Resolver los canjes pendientes antes del sellado.
 - Al terminar la atención, confirmar el cierre de recepción y descargar el
   respaldo sellado desde Escenario.
 - Escenario sin red: `python3 tools/local-stage.py` y abrir
@@ -39,6 +45,7 @@ laptop de escenario.
    ganador salga de los sorteos posteriores.
 4. Probar la proyección 16:9, el audio y el encendido con la placa y el relé del
    evento. Confirmar la cuenta de diez segundos con sensor y con barra espaciadora.
-5. Abrir el QR en Android y iPhone. Con la página abierta, cortar Wi-Fi y datos
-   móviles y comprobar el giro del celular, los colores, el cambio de mensaje y
-   la pantalla completa.
+5. En el ensayo del 3 de diciembre, abrir `portal.html?modo=linterna#linterna`
+   desde el QR en Chrome Android y Safari iOS. Activar Modo Avión con la página
+   cargada y comprobar cambio de carrera, frase, brillo, orientación y pantalla
+   completa en la misma pestaña.

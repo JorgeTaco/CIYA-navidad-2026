@@ -21,7 +21,7 @@ declare
 begin
   if exists (select 1 from ciya.attendees)
     or exists (select 1 from ciya.gold_keys)
-    or exists (select 1 from ciya.event where snapshot is not null or gold_test_reset_enabled) then
+    or exists (select 1 from ciya.event where snapshot is not null) then
     raise exception 'La prueba requiere una base de ensayo recién migrada.';
   end if;
 
@@ -39,8 +39,8 @@ begin
   end;
 
   perform set_config('request.jwt.claim.sub',staff_id::text,true);
-  if (public.ciya_gold_test_reset_slot(null,null)->>'enabled')::boolean is distinct from false then
-    raise exception 'El reinicio debe estar deshabilitado al migrar.';
+  if (public.ciya_gold_test_reset_slot(null,null)->>'enabled')::boolean is distinct from true then
+    raise exception 'La migración 0017 debe habilitar la corrección de canjes.';
   end if;
   perform public.ciya_write('checkin',
     '{"cedula":"0000000111","nombre":"Ensayo A","email":"a@example.invalid","carrera":"sistemas","ciclo":"ciclo4","wall":"Ensayo","confirmed":true}',gen_random_uuid());
@@ -54,9 +54,10 @@ begin
   response_b := public.ciya_write('redeem',jsonb_build_object('cedula','0000000222','confirmed',true,
     'code',public.ciya_gold(secret_b,scan_b)->>'code'),gen_random_uuid());
   revision_a := public.ciya_gold_test_reset_slot(null,null) #>> '{slots,0,revision}';
+  update ciya.event set gold_test_reset_enabled=false where singleton;
   begin
     perform public.ciya_gold_test_reset_slot(1,revision_a);
-    raise exception 'El reinicio se ejecutó sin habilitar pruebas.';
+    raise exception 'El reinicio se ejecutó con la corrección de canjes desactivada.';
   exception when raise_exception then
     if sqlerrm not like '%solo se habilita%' then raise; end if;
   end;

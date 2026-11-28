@@ -25,6 +25,7 @@
   };
   let displayedReceipt;
   let displayedGoldSlot;
+  let sealingReception = false;
 
   function selectOptions(items) {
     return items.map(function (item) {
@@ -276,23 +277,34 @@
   }
 
   function renderOverview(state) {
-    if (state.ranking.length) UI.renderRanking('ranking-recepcion', Store.ranking());
-    else byId('ranking-recepcion').textContent = 'Marcador aún no disponible.';
-    byId('count-asistentes').textContent = state.counts.attendees == null ? '—' : state.counts.attendees;
-    byId('count-donaciones').textContent = state.counts.donations == null ? '—' : state.counts.donations;
-    byId('lista-asistentes').innerHTML = UI.table(['Estudiante', 'Cédula', 'Carrera', 'Ciclo', 'Acreditación'],
-      state.attendees.filter(function (person) { return person.checked_in_at; }).map(function (person) {
+    UI.renderWhenChanged('ranking-recepcion', state.ranking, function (element) {
+      if (state.ranking.length) UI.renderRanking('ranking-recepcion', Store.ranking());
+      else element.textContent = 'Marcador aún no disponible.';
+    });
+    const attendees = state.attendees.filter(function (person) { return person.checked_in_at; });
+    UI.renderWhenChanged('lista-asistentes', attendees, function (element) {
+      element.innerHTML = UI.table(['Estudiante', 'Cédula', 'Carrera', 'Ciclo', 'Acreditación'], attendees.map(function (person) {
         return [esc(person.nombre), esc(person.cedula), esc(Store.carrera(person.carrera).nombre),
           esc(Store.cicloNombre(person.ciclo) || '—'), esc(UI.dateTime(person.checked_in_at))];
       }), true);
-    byId('lista-donaciones').innerHTML = UI.table(['Donante', 'Carrera', 'Tipo', 'Cantidad', 'Puntos'],
-      state.donations.map(function (item) {
+    });
+    UI.renderWhenChanged('lista-donaciones', state.donations, function (element) {
+      element.innerHTML = UI.table(['Donante', 'Carrera', 'Tipo', 'Cantidad', 'Puntos'], state.donations.map(function (item) {
         return [esc(item.nombre || item.cedula), esc(Store.carrera(item.carrera).nombre), esc(item.tipo), item.cantidad, item.puntos];
       }), true);
+    });
+    UI.renderWhenChanged('count-asistentes', state.counts.attendees ?? null, function (element) {
+      element.textContent = state.counts.attendees ?? '—';
+    });
+    UI.renderWhenChanged('count-donaciones', state.counts.donations ?? null, function (element) {
+      element.textContent = state.counts.donations ?? '—';
+    });
     const sealed = state.sealed === true;
-    byId('estado-cierre').textContent = sealed ? 'Datos sellados. El respaldo está disponible en escenario.' :
-      'Recepción está abierta. Puedes registrar información o confirmar el cierre en cualquier fecha.';
-    byId('btn-cerrar').disabled = sealed;
+    UI.renderWhenChanged('estado-cierre', sealed, function (element) {
+      element.textContent = sealed ? 'Datos sellados. El respaldo está disponible en escenario.' :
+        'Recepción está abierta. Puedes registrar información o confirmar el cierre en cualquier fecha.';
+    });
+    byId('btn-cerrar').disabled = sealed || sealingReception;
   }
 
   function renderOperation(state) {
@@ -308,7 +320,7 @@
       if (state.qrClaims.some(function (gold) { return gold.slot === displayedGoldSlot && !gold.canjeado; })) {
         displayedGoldSlot = null;
         displayedReceipt = null;
-        byId('chk-result').textContent = 'Este canje de prueba se reinició. Sus boletos de QR fueron retirados.';
+        byId('chk-result').textContent = 'Este canje se reinició. Sus boletos de QR fueron retirados.';
       }
     }
     paintMailStatus(state);
@@ -633,8 +645,13 @@
   function setupOverview() {
     byId('btn-cerrar').onclick = async function (event) {
       if (!confirm('¿Sellar la recepción? Se cerrará el registro y se generará el respaldo final de Escenario.')) return;
-      await UI.submit(event, 'seal', {}, true, function () { UI.toast('Recepción sellada.'); });
-      renderOverview(Store.get());
+      sealingReception = true;
+      try {
+        await UI.submit(event, 'seal', {}, true, function () { UI.toast('Recepción sellada.'); });
+      } finally {
+        sealingReception = false;
+        renderOverview(Store.get());
+      }
     };
     byId('export-ranking').onclick = function () {
       const rows = Store.ranking().map(function (r) { return [r.puesto, r.nombre, r.puntos, r.juguetes, r.caramelos, r.total, r.donantes]; });
