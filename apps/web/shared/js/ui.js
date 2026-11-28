@@ -173,6 +173,35 @@
     renderedSections.set(element, key);
   }
 
+  function bindCounter(inputEl, counterEl, max) {
+    function update() {
+      const length = inputEl.value.length;
+      counterEl.textContent = length + ' / ' + max;
+      counterEl.classList.toggle('is-limit', length > max * 0.9);
+    }
+
+    inputEl.addEventListener('input', update);
+    inputEl.form?.addEventListener('reset', function () { setTimeout(update, 0); });
+    update();
+    return update;
+  }
+
+  function bindIntegerInput(input) {
+    input.addEventListener('beforeinput', function (event) {
+      if (!event.isComposing && event.data && /\D/.test(event.data)) event.preventDefault();
+    });
+    input.addEventListener('paste', function (event) {
+      if (/\D/.test(event.clipboardData?.getData('text/plain') || '')) event.preventDefault();
+    });
+
+    function clearInvalid(event) {
+      if (!event.isComposing && (input.validity.badInput || /\D/.test(input.value))) input.value = '';
+    }
+
+    input.addEventListener('input', clearInvalid);
+    input.addEventListener('compositionend', clearInvalid);
+  }
+
   function download(filename, content, mime) {
     const blob = new Blob([content], { type: mime || 'application/json;charset=utf-8' });
     const link = document.createElement('a');
@@ -355,6 +384,8 @@
 
   window.CIYA_UI = {
     renderWhenChanged,
+    bindCounter,
+    bindIntegerInput,
     panels: PANELS,
     icon: icon,
     escapeHtml: escapeHtml,

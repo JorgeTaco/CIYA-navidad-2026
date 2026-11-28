@@ -78,7 +78,8 @@
               <legend>Mensaje navideño</legend>
               <div class="chips" id="linterna-frases"></div>
               <label class="custom-message" for="linterna-custom">Mensaje propio (hasta 60 caracteres)</label>
-              <input id="linterna-custom" maxlength="60" placeholder="Tu mensaje navideño" aria-describedby="linterna-feedback">
+              <input id="linterna-custom" maxlength="60" placeholder="Tu mensaje navideño" aria-describedby="linterna-custom-counter linterna-feedback">
+              <p class="hint character-counter" id="linterna-custom-counter"></p>
               <p class="hint" id="linterna-feedback" role="status" hidden></p>
             </fieldset>
           </div>
@@ -270,12 +271,6 @@
     applyLantern();
   }
 
-  function chooseLanternFrase(frase) {
-    linterna.frase = frase;
-    document.getElementById('linterna-custom').value = '';
-    applyLantern();
-  }
-
   function setupLantern() {
     try {
       const saved = JSON.parse(localStorage.getItem('ciya2026:linterna') || 'null');
@@ -286,15 +281,22 @@
       }
     } catch (error) { console.warn(error); }
 
+    const customMessage = document.getElementById('linterna-custom');
+    if (!Data.frasesLinterna.includes(linterna.frase)) customMessage.value = linterna.frase;
+    const updateCounter = UI.bindCounter(customMessage, document.getElementById('linterna-custom-counter'), 60);
+
     renderChips('linterna-carreras', Data.carreras.map(function (career) {
       return { ...career, ...lanternStyles[career.id] };
     }), chooseLanternCarrera);
     renderChips('linterna-frases', Data.frasesLinterna.map(function (phrase) {
       return { id: phrase, nombre: phrase };
-    }), chooseLanternFrase);
+    }), function (phrase) {
+      linterna.frase = phrase;
+      customMessage.value = '';
+      updateCounter();
+      applyLantern();
+    });
 
-    const customMessage = document.getElementById('linterna-custom');
-    if (!Data.frasesLinterna.includes(linterna.frase)) customMessage.value = linterna.frase;
     customMessage.addEventListener('input', function (event) {
       linterna.frase = event.target.value.trim() || Data.frasesLinterna[0];
       applyLantern();

@@ -138,6 +138,8 @@ textarea { min-height: 90px; resize: vertical; }
 input[type="checkbox"] { width: auto; accent-color: var(--primary); }
 
 .hint { font-size: 0.78rem; color: var(--muted); margin-top: 0.3rem; }
+.character-counter { text-align: end; font-variant-numeric: tabular-nums; }
+.character-counter.is-limit { color: var(--gold); font-weight: 700; }
 
 .chips { display: flex; gap: 0.45rem; flex-wrap: wrap; }
 

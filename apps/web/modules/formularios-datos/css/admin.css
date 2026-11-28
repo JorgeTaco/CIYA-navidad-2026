@@ -2,6 +2,9 @@
 .gold-print-card { min-width: 0; text-align: center; }
 .gold-print-card .qr-svg { display: block; width: min(10rem, 100%); height: auto; margin-inline: auto; }
 
+.wish-filters { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.wish-search { flex: 1 1 13rem; max-width: 23rem; }
+
 :is(.discard-wish-dialog, .gold-reset-dialog) {
   width: min(26rem, calc(100% - 2rem));
   background: var(--surface-gradient);

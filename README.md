@@ -35,10 +35,9 @@ el backend es el proyecto Supabase de `supabase/`.
   enlaces antiguos de prueba remiten a los QR Dorados impresos en la
   facultad.
 - **Recepción Solidaria → Canjear** admite `CIYA-ORO-01`, `CIYA-ORO-02`
-  y `CIYA-ORO-03`. El formulario ajusta mayúsculas y separadores al enviar.
-  El operador verifica la captura y la credencial. El primer canje de cada
-  QR registra al ganador y asigna tres boletos, con un máximo de un QR por
-  estudiante.
+  y `CIYA-ORO-03`. El operador verifica la captura y la credencial. El
+  primer canje de cada QR registra al ganador y asigna tres boletos, con un
+  máximo de un QR por estudiante.
 - En el **Resumen** de Recepción Solidaria, las tarjetas desplegables de
   **Asistentes registrados** y **Donaciones registradas** destacan sus
   totales con iconos y colores. Los registros se leen en tablas de ancho
@@ -53,6 +52,44 @@ el backend es el proyecto Supabase de `supabase/`.
   oscuro** en teléfonos, independientemente del tema del sistema operativo.
   El selector de tema guarda la elección en el navegador y la aplica en las
   siguientes visitas.
+
+### Mejoras de uso durante el evento
+
+- En **Recepción → Acreditar** y **Canjear**, la cédula conserva solo dígitos
+  al escribir o pegar, incluidos los ceros iniciales. Rechaza entradas que
+  superen los 10 dígitos e indica cuántos faltan. El campo se marca como
+  inválido al salir de él o al intentar enviar si la cédula está incompleta.
+  **Registrar donación de este estudiante**, en el comprobante, abre **Donar**
+  con el estudiante seleccionado.
+- El código de canje de QR Dorado conserva letras, números y guiones y
+  convierte las letras a mayúsculas. Las cantidades de **Donar** y las
+  calificaciones de Puertas y Villancicos admiten solo dígitos, con los
+  rangos de cada formulario.
+- Los dos campos del Muro de la Empatía muestran el conteo hasta 140
+  caracteres, y las observaciones de Puertas Decoradas hasta 400. Los
+  contadores se actualizan al editar, cargar o limpiar el contenido y se
+  resaltan al superar el 90 %.
+- **Administración → Compilando Deseos 2027** abre en **Pendientes** con el
+  total de la cola y permite filtrar por **Aprobados** o **Todos** y buscar
+  por nombre o frase. La selección se conserva durante la sincronización.
+  Cada mensaje muestra su estado y solo los pendientes ofrecen **Aprobar**.
+  Los CSV se generan con el conjunto completo de registros que corresponda.
+- Al cerrar el diálogo de descarte de un deseo o de reinicio de un QR Dorado,
+  el foco vuelve al botón que lo abrió o al encabezado de la sección si el
+  botón ya no está disponible.
+- El **Buzón 2027** muestra el conteo de la frase hasta 280 caracteres y lo
+  restablece al enviarla. **Mar de Linternas** muestra el conteo del mensaje
+  propio hasta 60 caracteres, incluso al recuperar un mensaje guardado o
+  elegir una frase predefinida.
+- En **Escenario**, las flechas izquierda y derecha activan las pestañas
+  anterior y siguiente con retorno entre extremos. **Inicio** y **Fin**
+  llevan a la primera y a la última. Cada pestaña se identifica con su panel
+  para lectores de pantalla.
+- En la proyección de **Deseos 2027**, cada frase y su autor entran con una
+  transición breve al cambiar durante la rotación de 8 segundos. Un sondeo
+  que mantiene la misma frase conserva su presentación. La transición
+  respeta la preferencia de movimiento reducido y funciona con el respaldo
+  de la consola local.
 
 ### Portada de acceso
 

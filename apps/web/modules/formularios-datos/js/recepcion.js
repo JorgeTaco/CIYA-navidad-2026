@@ -40,7 +40,11 @@
         <p class="hint">Verifica la identidad y matrícula del estudiante.</p>
         <div class="field"><label for="chk-nombre">Nombre completo</label><input id="chk-nombre" maxlength="120" required autocomplete="name"></div>
         <div class="form-row">
-          <div class="grow field"><label for="chk-cedula">Cédula</label><input id="chk-cedula" required inputmode="numeric" pattern="[0-9]{10}"></div>
+          <div class="grow field">
+            <label for="chk-cedula">Cédula</label>
+            <input id="chk-cedula" required inputmode="numeric" pattern="[0-9]{10}" aria-describedby="chk-cedula-hint">
+            <p class="hint" id="chk-cedula-hint"></p>
+          </div>
           <div class="grow field"><label for="chk-carrera">Carrera</label><select id="chk-carrera" required>${careers}</select></div>
         </div>
         <div class="donor-history" id="chk-donation-history" aria-live="polite" hidden></div>
@@ -50,8 +54,9 @@
         </div>
         <div class="field">
           <label for="chk-muro">Mensaje verificado en el Muro de la Empatía (opcional)</label>
-          <textarea class="wall-message" id="chk-muro" rows="5" maxlength="140" aria-describedby="chk-muro-hint"></textarea>
+          <textarea class="wall-message" id="chk-muro" rows="5" maxlength="140" aria-describedby="chk-muro-hint chk-muro-counter"></textarea>
           <p class="hint" id="chk-muro-hint">Hasta 140 caracteres. El mensaje verificado otorga el boleto base.</p>
+          <p class="hint character-counter" id="chk-muro-counter"></p>
         </div>
         <label><input id="chk-confirm" type="checkbox" required> Identidad y elegibilidad verificadas en persona</label>
         <button class="btn primary wide" type="submit">Acreditar y emitir comprobante</button>
@@ -65,8 +70,9 @@
           <fieldset class="reception-fields" id="wall-fields" disabled hidden>
             <div class="field">
               <label for="wall-mensaje">Mensaje verificado</label>
-              <textarea class="wall-message" id="wall-mensaje" rows="5" maxlength="140" required aria-describedby="wall-hint"></textarea>
+              <textarea class="wall-message" id="wall-mensaje" rows="5" maxlength="140" required aria-describedby="wall-hint wall-mensaje-counter"></textarea>
               <p class="hint" id="wall-hint"></p>
+              <p class="hint character-counter" id="wall-mensaje-counter"></p>
             </div>
             <button class="btn primary wide" id="wall-save" type="submit" disabled>Guardar mensaje</button>
           </fieldset>
@@ -100,7 +106,7 @@
           <p class="hint">Juguete funcional y completo o funda industrial sellada de al menos 200 g. Cada aporte debe llevar un mensaje de empatía.</p>
           <div class="form-row">
             <div class="grow field"><label for="don-tipo">Tipo</label><select id="don-tipo"><option value="juguete">Juguete funcional</option><option value="caramelos">Funda de caramelos</option></select></div>
-            <div class="grow field"><label for="don-cantidad">Cantidad</label><input id="don-cantidad" type="number" min="1" max="1000" value="1" required></div>
+            <div class="grow field"><label for="don-cantidad">Cantidad</label><input id="don-cantidad" type="number" inputmode="numeric" min="1" max="1000" value="1" required></div>
           </div>
           <div class="field"><label for="don-carrera">Carrera beneficiada</label><select id="don-carrera" required><option value="">Selecciona una carrera</option>${selectOptions(Data.carreras)}</select></div>
           <label><input id="don-confirm" type="checkbox" required> Aporte válido con mensaje de empatía</label>
@@ -128,7 +134,11 @@
           <p class="hint" id="oro-codigo-ayuda">Ingresa el código de la captura, por ejemplo CIYA-ORO-01.</p>
           <p class="pin-error" id="oro-codigo-error" role="alert" hidden></p>
         </div>
-        <div class="field"><label for="oro-cedula">Cédula del estudiante</label><input id="oro-cedula" inputmode="numeric" pattern="[0-9]{10}" required></div>
+        <div class="field">
+          <label for="oro-cedula">Cédula del estudiante</label>
+          <input id="oro-cedula" inputmode="numeric" pattern="[0-9]{10}" required aria-describedby="oro-cedula-hint">
+          <p class="hint" id="oro-cedula-hint"></p>
+        </div>
         <label><input id="oro-declaracion" type="checkbox" required> Captura del QR Dorado, credencial estudiantil y juego limpio verificados</label>
         <button class="btn primary wide" type="submit">Validar y asignar 3 boletos</button>
       </form>
@@ -232,7 +242,7 @@
     const text = result.nombre + ' · ' + summary + '\n' + result.tickets.join('\n');
     byId('chk-result').innerHTML = '<p><strong>' + esc(result.nombre) + '</strong> · ' + summary +
       '</p><p class="ticket-list">' + result.tickets.map(esc).join('<br>') +
-      '</p><p id="receipt-status"></p><button class="btn small" id="copy-receipt">Copiar comprobante</button>';
+      '</p><p id="receipt-status"></p><div class="receipt-actions"><button class="btn small" id="copy-receipt" type="button">Copiar comprobante</button></div>';
     byId('copy-receipt').onclick = function () { UI.copy(text); };
     paintMailStatus(Store.get());
   }
@@ -326,11 +336,84 @@
     paintMailStatus(state);
   }
 
+  function bindFilteredText(input, normalize, max = Infinity) {
+    let previousValue = '';
+
+    input.addEventListener('beforeinput', function (event) {
+      if (event.isComposing || !event.inputType.startsWith('insert')) return;
+      const data = event.data ?? event.dataTransfer?.getData('text/plain');
+      if (!data) return;
+      const insertion = normalize(data);
+      const selectionLength = input.selectionEnd - input.selectionStart;
+      if (!insertion || input.value.length - selectionLength + insertion.length > max) event.preventDefault();
+    });
+
+    function normalizeValue(event) {
+      if (event?.isComposing) return;
+      const { value: raw, selectionStart, selectionEnd, selectionDirection } = input;
+      const filtered = normalize(raw);
+      const next = filtered.length <= max ? filtered : previousValue;
+      if (next !== raw) {
+        input.value = next;
+        input.setSelectionRange(
+          normalize(raw.slice(0, selectionStart)).length,
+          normalize(raw.slice(0, selectionEnd)).length,
+          selectionDirection
+        );
+      }
+      previousValue = next;
+    }
+
+    input.addEventListener('input', normalizeValue);
+    input.addEventListener('compositionend', normalizeValue);
+    input.form.addEventListener('reset', function () { setTimeout(normalizeValue, 0); });
+    normalizeValue();
+  }
+
+  function setupStudentDocument(input, hint) {
+    bindFilteredText(input, function (raw) { return raw.replace(/\D/g, ''); }, 10);
+    let checkedFormat = false;
+
+    function update(event) {
+      if (event?.isComposing) return;
+      const digits = input.value;
+      const valid = documentPattern.test(digits);
+      if (checkedFormat && !valid) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+
+      const missing = 10 - digits.length;
+      if (valid) hint.textContent = '10 dígitos válidos';
+      else if (!digits || missing <= 0) hint.textContent = 'Escribe exactamente 10 dígitos.';
+      else hint.textContent = missing === 1 ? 'Falta 1 dígito' : 'Faltan ' + missing + ' dígitos';
+    }
+
+    function validate() {
+      checkedFormat = true;
+      update();
+    }
+
+    input.addEventListener('input', update);
+    input.addEventListener('compositionend', update);
+    input.addEventListener('blur', validate);
+    input.addEventListener('invalid', validate);
+    input.form.addEventListener('reset', function () {
+      setTimeout(function () {
+        checkedFormat = false;
+        update();
+      }, 0);
+    });
+    update();
+  }
+
   function setupCheckin() {
     const input = byId('chk-cedula');
     const history = byId('chk-donation-history');
+    input.value = takePrefill();
+    setupStudentDocument(input, byId('chk-cedula-hint'));
+    UI.bindCounter(byId('chk-muro'), byId('chk-muro-counter'), 140);
     let historyRequest = 0;
-    async function showDonationHistory() {
+    async function showDonationHistory(event) {
+      if (event?.isComposing) return;
       const request = ++historyRequest;
       const cedula = input.value.trim();
       history.hidden = true;
@@ -350,19 +433,21 @@
       history.hidden = false;
     }
     input.addEventListener('input', showDonationHistory);
-    input.value = takePrefill();
+    input.addEventListener('compositionend', showDonationHistory);
+    input.form.addEventListener('reset', function () { setTimeout(showDonationHistory, 0); });
     showDonationHistory();
     bind('form-checkin', 'checkin', function () {
       return { cedula: value('chk-cedula'), nombre: value('chk-nombre'), email: value('chk-email'),
         carrera: value('chk-carrera'), ciclo: value('chk-ciclo'), wall: value('chk-muro'), confirmed: checked('chk-confirm') };
     }, function (data) {
-      showDonationHistory();
+      const actions = byId('chk-result').querySelector('.receipt-actions');
+      if (!actions) return;
       const donateButton = document.createElement('button');
-      donateButton.className = 'btn ghost small';
+      donateButton.className = 'btn ghost';
       donateButton.type = 'button';
-      donateButton.textContent = 'Registrar donación';
+      donateButton.textContent = 'Registrar donación de este estudiante';
       donateButton.onclick = function () { openOperation('donar', data.cedula); };
-      byId('chk-result').append(donateButton);
+      actions.append(donateButton);
     });
     setupWallEditor();
   }
@@ -495,11 +580,13 @@
     const status = byId('wall-status');
     const retry = byId('wall-retry');
     const save = byId('wall-save');
+    const updateCounter = UI.bindCounter(message, byId('wall-mensaje-counter'), 140);
     let selected;
     let savedMessage;
 
     function showSavedMessage() {
       message.value = savedMessage || '';
+      updateCounter();
       byId('wall-hint').textContent = savedMessage ? 'Hasta 140 caracteres.' :
         'Aún no hay un mensaje registrado. Al guardarlo se asignará el boleto base.';
       fields.hidden = fields.disabled = false;
@@ -538,6 +625,7 @@
         selected = null;
         savedMessage = null;
         message.value = '';
+        updateCounter();
         status.textContent = '';
         retry.hidden = true;
         fields.hidden = fields.disabled = true;
@@ -573,6 +661,7 @@
   function setupDonation() {
     const fields = byId('don-fields');
     const dialog = byId('don-register');
+    UI.bindIntegerInput(byId('don-cantidad'));
     let selected;
     const lookup = setupStudentLookup('don', {
       onSelect: function (person, focus) {
@@ -603,29 +692,21 @@
   }
 
   function normalizeGoldCode(raw) {
-    return raw.replace(/\s/g, '').toUpperCase();
+    return raw.replace(/\p{Dash_Punctuation}/gu, '-').replace(/[^a-zA-Z0-9-]/g, '').toUpperCase();
   }
 
   function setupGold() {
     const codeInput = byId('oro-codigo');
     const error = byId('oro-codigo-error');
-    function normalizeCodeInput(event) {
+    setupStudentDocument(byId('oro-cedula'), byId('oro-cedula-hint'));
+    bindFilteredText(codeInput, normalizeGoldCode);
+    function clearCodeError(event) {
       if (event.isComposing) return;
-      const { value: raw, selectionStart, selectionEnd, selectionDirection } = codeInput;
-      const code = normalizeGoldCode(raw);
-      if (code !== raw) {
-        codeInput.value = code;
-        codeInput.setSelectionRange(
-          normalizeGoldCode(raw.slice(0, selectionStart)).length,
-          normalizeGoldCode(raw.slice(0, selectionEnd)).length,
-          selectionDirection
-        );
-      }
       codeInput.removeAttribute('aria-invalid');
       error.hidden = true;
     }
-    codeInput.addEventListener('input', normalizeCodeInput);
-    codeInput.addEventListener('compositionend', normalizeCodeInput);
+    codeInput.addEventListener('input', clearCodeError);
+    codeInput.addEventListener('compositionend', clearCodeError);
     bind('form-gold', 'redeem', function () {
       const code = normalizeGoldCode(codeInput.value).replace(/-/g, '');
       const match = /^CIYAORO(0[1-3])$/.exec(code);

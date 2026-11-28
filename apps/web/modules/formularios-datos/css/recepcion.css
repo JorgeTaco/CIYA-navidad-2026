@@ -13,13 +13,16 @@
 }
 .reception-nav .btn { padding-inline: .35rem; }
 .reception-nav .ghost { border-color: transparent; }
+:is(#chk-cedula, #oro-cedula)[aria-invalid="true"] { border-color: var(--red); }
+:is(#chk-cedula, #oro-cedula)[aria-invalid="true"] + .hint { color: var(--red); }
 .wall-confirmation, .receipt-card, .gold-availability { margin: .75rem 0 0; }
 .wall-confirmation form { margin-top: 1rem; }
 .gold-availability { display: flex; flex-wrap: wrap; gap: .4rem; }
 .receipt-card { border-color: #8abeb1; overflow-wrap: anywhere; }
 .receipt-card h2 { font-size: 1.25rem; }
 .ticket-list { max-height: 12rem; overflow: auto; font-variant-numeric: tabular-nums; }
-#chk-result .btn + .btn { margin-inline-start: .4rem; }
+.receipt-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.receipt-actions .btn { min-height: 44px; }
 .reception-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .reception-fields > .btn { margin-top: .5rem; }
 .wall-message { min-height: 8rem; }
@@ -147,4 +150,5 @@ button.student-identity:is(:hover, :focus-visible) { border-color: var(--primary
 
 @media (max-width: 480px) {
   .reception-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .receipt-actions .btn { width: 100%; }
 }

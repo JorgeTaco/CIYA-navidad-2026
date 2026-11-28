@@ -8,6 +8,14 @@
   const Ignite = window.CIYA_IGNITE;
   const localMode = location.origin === 'http://127.0.0.1:8080' &&
     new URLSearchParams(location.search).get('modo') === 'local';
+  const stageTabs = [
+    { id: 'villancicos', label: 'Villancicos' },
+    { id: 'ranking', label: 'Ranking' },
+    { id: 'deseos', label: 'Deseos 2027' },
+    { id: 'encendido', label: 'Encendido 5 en 1' },
+    { id: 'ruleta', label: 'Gran Ruleta' },
+    { id: 'respaldo', label: 'Respaldo local' }
+  ];
 
   let activeTab = 'villancicos';
   const cron = { remaining: 180, running: false, timer: null };
@@ -26,13 +34,13 @@
       <div id="locked" hidden><p class="empty">Esta consola requiere una cuenta de escenario.</p></div>
 
       <div id="panel" hidden>
-        <div class="stage-tabs" role="tablist">
-          <button class="btn small active" data-tab="villancicos">Villancicos</button>
-          <button class="btn small" data-tab="ranking">Ranking</button>
-          <button class="btn small" data-tab="deseos">Deseos 2027</button>
-          <button class="btn small" data-tab="encendido">Encendido 5 en 1</button>
-          <button class="btn small" data-tab="ruleta">Gran Ruleta</button>
-          <button class="btn small" data-tab="respaldo">Respaldo local</button>
+        <div class="stage-tabs" role="tablist" aria-label="Actividades de Escenario">
+          ${stageTabs.map(function (tab) {
+            const active = tab.id === activeTab;
+            return '<button class="btn small' + (active ? ' active' : '') + '" type="button" role="tab" id="tab-' + tab.id +
+              '" data-tab="' + tab.id + '" aria-controls="panel-' + tab.id + '" aria-selected="' + active +
+              '" tabindex="' + (active ? 0 : -1) + '">' + tab.label + '</button>';
+          }).join('')}
         </div>
 
         <div class="stage-grid">
@@ -41,7 +49,7 @@
             <p class="hint" style="margin-top:0.6rem">Vista optimizada para proyector HD/Full HD. Mantén esta pestaña visible; el contenido se actualiza en tiempo real.</p>
           </div>
           <div>
-            <section class="card tab-panel" data-panel="villancicos">
+            <section class="card tab-panel" id="panel-villancicos" data-panel="villancicos" role="tabpanel" aria-labelledby="tab-villancicos">
               <h2>Gestor de Villancicos</h2>
               <div class="field"><label for="vil-grupo-activo">Grupo en escenario</label><select id="vil-grupo-activo"></select></div>
               <div class="row"><button class="btn primary" id="cronometro-start">Iniciar 3:00</button><button class="btn" id="cronometro-pause">Pausar</button><button class="btn ghost" id="cronometro-reset">Reiniciar</button></div>
@@ -58,24 +66,24 @@
               <div id="scores-list" style="margin-top:1rem"></div>
             </section>
 
-            <section class="card tab-panel" data-panel="ranking" hidden>
+            <section class="card tab-panel" id="panel-ranking" data-panel="ranking" role="tabpanel" aria-labelledby="tab-ranking" hidden>
               <h2>Ranking en vivo</h2>
               <div id="ranking-detalle"></div>
               <p class="hint">Puntuación: juguete 5 pts, funda de caramelos 2 pts. Desempate: juguetes operativos y donantes únicos.</p>
             </section>
 
-            <section class="card tab-panel" data-panel="deseos" hidden>
+            <section class="card tab-panel" id="panel-deseos" data-panel="deseos" role="tabpanel" aria-labelledby="tab-deseos" hidden>
               <h2>Frases aprobadas</h2>
               <p class="muted">Al iniciar la rotación, se muestra una frase nueva cada 8 segundos.</p>
               <div class="row"><button class="btn small" id="deseos-play">Iniciar rotación</button><button class="btn small ghost" id="deseos-stop">Detener</button></div>
               <div id="deseos-lista" style="margin-top:1rem"></div>
             </section>
 
-            <section class="card tab-panel" data-panel="encendido" hidden>
+            <section class="card tab-panel" id="panel-encendido" data-panel="encendido" role="tabpanel" aria-labelledby="tab-encendido" hidden>
               <div id="encendido-root"></div>
             </section>
 
-            <section class="card tab-panel" data-panel="ruleta" hidden>
+            <section class="card tab-panel" id="panel-ruleta" data-panel="ruleta" role="tabpanel" aria-labelledby="tab-ruleta" hidden>
               <h2>Gran Ruleta Digital</h2>
               <p class="muted">Los boletos elegibles del respaldo sellado participan. Un estudiante solo puede ganar un premio.</p>
               <div class="row between"><span>Boletos válidos</span><strong id="ruleta-boletos">0</strong></div>
@@ -87,7 +95,7 @@
               <div id="ruleta-historial" style="margin-top:1rem"></div>
             </section>
 
-            <section class="card tab-panel" data-panel="respaldo" hidden>
+            <section class="card tab-panel" id="panel-respaldo" data-panel="respaldo" role="tabpanel" aria-labelledby="tab-respaldo" hidden>
               <h2>Respaldo local</h2>
               <p class="muted">Cuando Recepción selle los datos, descarga el JSON con los boletos y el marcador final de donaciones. La ruleta, el ranking y el encendido siguen funcionando sin internet.</p>
               <button class="btn primary wide" id="backup-download" disabled>Descargar Respaldo Local (JSON)</button>
@@ -126,6 +134,29 @@
     return min + ':' + String(sec).padStart(2, '0');
   }
 
+  function renderProjectedWish(screen) {
+    const approved = wishes();
+    const wish = approved[rotacion.index % Math.max(1, approved.length)];
+    const quote = wish ? '“' + (wish.frase ?? '') + '”' : 'Esperando frases aprobadas';
+    const author = wish ? [wish.nombre, wish.rol, wish.carrera].join(' · ') : 'La curaduría aprobará las frases enviadas';
+    const previous = screen.querySelector('.stage-wish');
+    if (previous?.firstElementChild.textContent === quote && previous.lastElementChild.textContent === author) return;
+
+    const block = document.createElement('div');
+    block.className = 'stage-wish';
+    block.toggleAttribute('data-wish', Boolean(wish));
+    if (wish && previous?.hasAttribute('data-wish')) block.classList.add('stage-wish-enter');
+    block.innerHTML = '<h2 class="stage-quote"></h2><p class="muted"></p>';
+    block.firstElementChild.textContent = quote;
+    block.lastElementChild.textContent = author;
+    if (previous) {
+      previous.replaceWith(block);
+    } else {
+      screen.innerHTML = '<span class="kicker">Compilando Deseos 2027</span>';
+      screen.append(block);
+    }
+  }
+
   function renderStage() {
     const screen = document.getElementById('stage-screen');
     if (!screen) return;
@@ -157,11 +188,7 @@
             '<div class="bar"><span style="width:' + Math.round((r.puntos / max) * 100) + '%;--bar-color:' + Store.carrera(r.id).color + '"></span></div><small>' + r.juguetes + ' juguetes · ' + r.caramelos + ' fundas · ' + r.total + ' artículos</small></div>';
         }).join('') + '</div>';
     } else if (activeTab === 'deseos') {
-      const aprobados = wishes();
-      const frase = aprobados[rotacion.index % Math.max(1, aprobados.length)];
-      screen.innerHTML = '<span class="kicker">Compilando Deseos 2027</span>' +
-        '<h2 class="stage-quote">' + (frase ? '“' + esc(frase.frase) + '”' : 'Esperando frases aprobadas') + '</h2>' +
-        '<p class="muted">' + (frase ? esc(frase.nombre) + ' · ' + esc(frase.rol) + ' · ' + esc(frase.carrera) : 'La curaduría aprobará las frases enviadas') + '</p>';
+      renderProjectedWish(screen);
     } else if (activeTab === 'encendido') {
       const estado = Ignite.status();
       screen.innerHTML = '<span class="kicker">5 carreras, 1 energía</span>' +
@@ -191,9 +218,10 @@
     const container = document.getElementById('score-fields');
     container.innerHTML = Data.criteriosVillancicos.map(function (c) {
       return '<div class="field"><label for="score-' + c.id + '">' + esc(c.nombre) + ' (0–' + c.peso + ')</label>' +
-        '<input id="score-' + c.id + '" type="number" min="0" max="' + c.peso + '" value="0" data-peso="' + c.peso + '" required></div>';
+        '<input id="score-' + c.id + '" type="number" inputmode="numeric" min="0" max="' + c.peso + '" value="0" data-peso="' + c.peso + '" required></div>';
     }).join('') + '<p><strong>Total: <span id="score-total">0</span> / 100</strong></p>';
     container.querySelectorAll('input').forEach(function (input) {
+      UI.bindIntegerInput(input);
       input.addEventListener('input', updateScoreTotal);
     });
   }
@@ -412,18 +440,48 @@
     renderStage();
   }
 
+  function setupStageTabs() {
+    const tabList = document.querySelector('.stage-tabs');
+    const tabs = Array.from(tabList.querySelectorAll('[role="tab"]'));
+
+    function activate(tab) {
+      activeTab = tab.dataset.tab;
+      tabs.forEach(function (button) {
+        const active = button === tab;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-selected', String(active));
+        button.tabIndex = active ? 0 : -1;
+        document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+      });
+      renderStage();
+    }
+
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () { activate(tab); });
+    });
+    tabList.addEventListener('keydown', function (event) {
+      const index = tabs.indexOf(event.target);
+      if (index === -1) return;
+
+      let next;
+      switch (event.key) {
+        case 'ArrowLeft': next = (index - 1 + tabs.length) % tabs.length; break;
+        case 'ArrowRight': next = (index + 1) % tabs.length; break;
+        case 'Home': next = 0; break;
+        case 'End': next = tabs.length - 1; break;
+        default: return;
+      }
+
+      event.preventDefault();
+      activate(tabs[next]);
+      tabs[next].focus();
+    });
+  }
+
   function setup() {
     renderScoreFields();
     Ignite.renderSequence();
-
-    document.querySelectorAll('.stage-tabs .btn').forEach(function (button) {
-      button.addEventListener('click', function () {
-        activeTab = button.dataset.tab;
-        document.querySelectorAll('.stage-tabs .btn').forEach(function (b) { b.classList.toggle('active', b === button); });
-        document.querySelectorAll('.tab-panel').forEach(function (panel) { panel.hidden = panel.dataset.panel !== activeTab; });
-        renderStage();
-      });
-    });
+    setupStageTabs();
 
     document.getElementById('audio-toggle').addEventListener('click', async function () {
       if (await Sound.enable()) UI.toast('Audio del navegador habilitado');
