@@ -1,42 +1,136 @@
-.stage-screen h2 { font-size: clamp(1rem, min(5cqw, 8cqh), 3rem); }
-.stage-screen .big-number { font-size: clamp(1.65rem, min(15cqw, 27cqh), 9rem); font-weight: 900; line-height: 1; letter-spacing: -0.08em; color: var(--gold); font-variant-numeric: tabular-nums; }
-
 .stage-villancicos {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  width: min(100%, 88rem);
-  gap: clamp(.45rem, 3cqw, 3rem);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  width: min(100%, 92rem);
   align-items: center;
+  gap: clamp(.5rem, 3cqw, 3rem);
 }
+
 .stage-performer { min-width: 0; text-align: start; }
+.stage-performer .stage-heading { margin-bottom: clamp(.45rem, min(3.3cqw, 7cqh), 2rem); }
+.stage-performer p.stage-eyebrow { margin: 0 0 .55em; letter-spacing: .06em; text-transform: uppercase; }
 .stage-performer h2 {
-  margin: 0 0 .3em;
-  font-size: clamp(.85rem, min(5cqw, 8cqh), 4rem);
-  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: clamp(.98rem, min(4.5cqw, 7.4cqh), 3.85rem);
+  line-height: 1.06;
+  letter-spacing: -.045em;
 }
+.stage-performer .stage-divider { margin: clamp(.25rem, 3cqh, 1.5rem) 0; }
 .stage-performer .villancico-details {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(.2rem, 1.25cqh, 1rem);
+  gap: clamp(.25rem, 2.8cqh, 1.3rem) clamp(.2rem, 1.2cqw, 1rem);
   margin: 0;
-  font-size: clamp(.52rem, min(2.8cqw, 3.2cqh), 1.5rem);
+  font-size: clamp(.55rem, min(1.85cqw, 3cqh), 1.12rem);
   line-height: 1.2;
 }
-.stage-performer .villancico-details dt { color: var(--muted); font-size: .82em; }
-.stage-performer .villancico-details dd { margin: .12em 0 0; font-weight: 700; overflow-wrap: anywhere; }
-.stage-screen .stage-song {
-  margin: .45em 0 0;
+.stage-performer .villancico-details > div {
+  position: relative;
+  min-width: 0;
+  padding-inline-start: clamp(1.12rem, min(4.5cqw, 7.4cqh), 3.3rem);
+}
+.stage-performer .villancico-details dt { color: var(--muted); font-size: .88em; }
+.stage-performer .villancico-details dd { margin: .22em 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.stage-performer .villancico-details .material-symbols-outlined {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: clamp(.95rem, min(3.7cqw, 6.5cqh), 2.65rem);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: .25em;
+  background: #fbe5e7;
+  color: var(--red);
+  font-size: clamp(.65rem, min(2.1cqw, 4cqh), 1.5rem);
+  transform: translateY(-50%);
+}
+.stage-performer .villancico-details :is(div:nth-child(2), div:nth-child(3)) .material-symbols-outlined {
+  background: #dff1e9;
+  color: var(--green);
+}
+.stage-performer .stage-song {
+  display: flex;
+  align-items: center;
+  gap: .6em;
+  margin: clamp(.32rem, 3cqh, 1.75rem) 0 0;
+  padding: .55em .65em;
+  border: 1px solid #dce5f2;
+  border-radius: .55rem;
+  background: #ebf0f9cc;
   color: var(--muted);
-  font-size: clamp(.52rem, min(2.5cqw, 3cqh), 1.3rem);
+  font-size: clamp(.55rem, min(1.85cqw, 2.9cqh), 1.12rem);
   overflow-wrap: anywhere;
 }
+.stage-song .material-symbols-outlined { color: var(--red); font-size: 1.45em; }
+.stage-song strong { color: var(--primary); }
+
 .stage-performance {
+  position: relative;
   display: grid;
-  gap: clamp(.2rem, 1.6cqh, 1rem);
-  padding: clamp(.35rem, 2cqw, 1.6rem);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: #031d2d;
+  container-type: inline-size;
+  width: min(100%, 90cqh, 35rem);
+  aspect-ratio: 1;
+  justify-self: center;
+  place-items: center;
+  background: radial-gradient(circle, transparent 41%, #fbc46545 51%, transparent 64%);
 }
-.stage-screen .stage-performance .big-number { font-size: clamp(1.3rem, min(11cqw, 25cqh), 9rem); }
-.stage-screen .stage-performance small { font-size: clamp(.52rem, min(2.4cqw, 2.8cqh), 1.1rem); }
+.stage-applause-ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.stage-applause-center {
+  position: relative;
+  display: grid;
+  width: 63%;
+  justify-items: center;
+  gap: 1.6cqw;
+}
+.stage-applause-icon { width: 12cqw; color: var(--green); }
+.stage-applause-center .big-number { font-size: 18cqw; }
+.stage-applause-label {
+  padding: 1.25cqw 3.4cqw;
+  border-radius: 999px;
+  background: #f9dfe2;
+  color: var(--red);
+  font-size: 4.35cqw;
+  font-weight: 700;
+}
+.stage-applause-center .bar { width: 66%; height: 1.8cqw; margin-top: 1cqw; background: #d6deeb; }
+.stage-applause-center .bar > span { background: linear-gradient(90deg, #23976b, #edb43e, #c52b43); }
+.stage-applause-center small { font-size: 3.45cqw; }
+
+@container (max-aspect-ratio: 1 / 1) {
+  .stage-villancicos { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .stage-performer .stage-heading { margin-bottom: 1.1rem; }
+  .stage-performer h2 { font-size: clamp(1.35rem, 5cqw, 2.6rem); }
+  .stage-performer .villancico-details { font-size: clamp(.68rem, 3.05cqw, 1rem); }
+  .stage-performer .villancico-details > div { padding-inline-start: 1.95rem; }
+  .stage-performer .villancico-details .material-symbols-outlined { width: 1.55rem; font-size: 1rem; }
+  .stage-performer .stage-song { font-size: clamp(.68rem, 3.05cqw, 1rem); }
+  .stage-performance { width: min(85%, 48cqh, 23rem); }
+}
+
+@media (max-width: 620px) {
+  .stage-screen[data-view="villancicos"]:not(:fullscreen) {
+    container-type: inline-size;
+    height: auto;
+  }
+  .stage-screen[data-view="villancicos"]:not(:fullscreen) .stage-content { padding: 1.2rem 1rem .65rem; }
+  .stage-screen:not(:fullscreen) .stage-villancicos { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+  .stage-screen:not(:fullscreen) .stage-performer .stage-heading { margin-bottom: 1rem; }
+  .stage-screen:not(:fullscreen) .stage-performer h2 { font-size: clamp(1.35rem, 5cqw, 2.6rem); }
+  .stage-screen:not(:fullscreen) .stage-performer .villancico-details { font-size: clamp(.68rem, 3.05cqw, 1rem); gap: .75rem .5rem; }
+  .stage-screen:not(:fullscreen) .stage-performer .villancico-details > div { padding-inline-start: 1.95rem; }
+  .stage-screen:not(:fullscreen) .stage-performer .villancico-details .material-symbols-outlined { width: 1.55rem; font-size: 1rem; }
+  .stage-screen:not(:fullscreen) .stage-performer .stage-divider { margin-block: .7rem; }
+  .stage-screen:not(:fullscreen) .stage-performer .stage-song { margin-top: .85rem; font-size: clamp(.68rem, 3.05cqw, 1rem); }
+  .stage-screen:not(:fullscreen) .stage-performance { width: min(84%, 16rem); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stage-applause-center .bar > span { transition-duration: .15s; }
+  .stage-applause-ring { animation: stage-applause-drift 9s ease-in-out infinite alternate; }
+  @keyframes stage-applause-drift {
+    from { transform: rotate(-8deg); }
+    to { transform: rotate(8deg); }
+  }
+}

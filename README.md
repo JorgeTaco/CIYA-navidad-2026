@@ -47,7 +47,7 @@ el backend es el proyecto Supabase de `supabase/`.
   se abre un panel sin sesión, la portada devuelve a la vista solicitada
   después de autenticar una cuenta con el rol correspondiente.
 - El Mar de Linternas usa los tonos y el marco LED del ejemplo. Los botones **Mín.**, **Med.** y **Máx.** ajustan el brillo visual y guardan la preferencia localmente. La URL directa dibuja solo la linterna y permite cambiar de mensaje, carrera y nivel de brillo tras desconectar la red. La pausa de la marquesina, las partes de movimiento reducido y la pantalla completa siguen disponibles en sus modos correspondientes.
-- Ruta QR, Cronograma, Recepción, Administración y Escenario comparten tarjetas, formularios, tablas y estados visuales. La superficie proyectada permanece oscura y conserva la relación 16:9. El servidor de escenario sirve las fuentes desde la laptop. Se conservan los contratos de Supabase, los archivos de respaldo y las exportaciones.
+- Ruta QR, Cronograma, Recepción, Administración y Escenario comparten tarjetas, formularios, tablas y estados visuales. El servidor de escenario sirve las fuentes desde la laptop. Se conservan los contratos de Supabase, los archivos de respaldo y las exportaciones.
 - El sitio se abre en **modo claro** en PC, laptops y tabletas, y en **modo
   oscuro** en teléfonos, independientemente del tema del sistema operativo.
   El selector de tema guarda la elección en el navegador y la aplica en las
@@ -91,6 +91,27 @@ el backend es el proyecto Supabase de `supabase/`.
   respeta la preferencia de movimiento reducido y funciona con el respaldo
   de la consola local.
 
+### Diseño de las pantallas de Escenario
+
+- Las seis vistas de proyección usan el fondo claro, los acentos en rojo y
+  verde, el acebo y los destellos dorados de `villancicos_ciya.html`. La
+  vista previa conserva el formato 16:9 en escritorio y se adapta a una
+  columna para Villancicos en pantallas estrechas.
+- En **Villancicos**, los datos del grupo acompañan un aplausómetro dorado y
+  circular con el cronómetro al centro. El anillo responde al control manual
+  y al espectro del micrófono cuando el operador lo activa.
+- La nieve cae dentro de la superficie proyectada y continúa en pantalla
+  completa y al cambiar de actividad. Con movimiento reducido, la nieve y el
+  anillo se muestran sin movimiento decorativo. La consola local dibuja estos
+  efectos con sus propios recursos.
+- En **Encendido 5 en 1**, el operador inicia la cuenta de 10 segundos con
+  el botón **Iniciar cuenta regresiva** o con la barra espaciadora al tener
+  activa esa pestaña. Al llegar a cero, la proyección muestra la secuencia
+  de las cinco carreras con audio local. El control de la cuenta vive en
+  `pantalla-gigante` y también funciona en la consola sin red.
+- El meme de Cheems de la **Ruta QR** muestra la coordinación del
+  Encendido 5 en 1. Se conserva el enlace de los QR impresos.
+
 ### Portada de acceso
 
 La pantalla de acceso presenta un árbol de Navidad luminoso acompañado por
@@ -130,8 +151,7 @@ cada archivo:
   cascada cargando `responsive.css` al final.
 - `assets/js/` se distribuyó entre `shared/js/` y los cuatro módulos. La lógica
   de inscripción y buzón salió de `portal.js` hacia `formularios-datos/`, y la
-  lógica de puerto serial/cuenta/relé salió de `escenario.js` hacia
-  `hardware-encendido/js/encendido.js`.
+  cuenta de Encendido se organiza en `pantalla-gigante/js/encendido.js`.
 - `supabase-schema.sql` se dividió en migraciones ordenadas; `legacy-import.sql`
   pasó a ser la cuarta, `0005_role_discovery.sql` la quinta y
   `0006_ciclo.sql` la sexta y `0007_group_details.sql` la séptima. Cada migración es una transacción independiente.
@@ -172,8 +192,7 @@ CIYA-navidad-2026/
 │     ├─ portal-linterna/          # portal, ruta QR y letrero de focos
 │     ├─ cronograma/               # cronograma.css y cronograma.js
 │     ├─ formularios-datos/        # acceso.css, forms.css, recepcion.css, admin.css / acceso.js, inscripciones.js, buzon.js, recepcion.js, admin.js
-│     ├─ pantalla-gigante/         # ranking.css, villancicos.css, ruleta.css, respaldo.css / escenario.js, draw.js
-│     └─ hardware-encendido/       # encendido.css / encendido.js
+│     └─ pantalla-gigante/         # ranking, villancicos, ruleta, respaldo y encendido
 ├─ supabase/                       # BACKEND: proyecto Supabase
 │  ├─ config.toml                  # verify_jwt=false para ciya-receipts
 │  ├─ migrations/
@@ -220,9 +239,10 @@ CIYA-navidad-2026/
 - `CIYA_INSCRIPCIONES.init()` y `CIYA_BUZON.init()` montan sus formularios dentro
   del portal en `#inscripciones-root` y `#buzon-root`; `portal.js` no contiene esa
   lógica.
-- `CIYA_IGNITE.mount()` dibuja el panel de hardware dentro de `#encendido-root`;
-  `CIYA_IGNITE.setup()` enlaza serial, cuenta, relé y tecla, y
-  `CIYA_STAGE_RENDER` permite actualizar la proyección desde ese módulo.
+- `CIYA_IGNITE.mount()` dibuja el panel de Encendido dentro de
+  `#encendido-root`. `CIYA_IGNITE.setup()` enlaza el botón y el atajo de
+  teclado. `CIYA_STAGE_RENDER` actualiza la proyección durante la cuenta y la
+  secuencia.
 - `CIYA_DRAW` valida el respaldo sellado versión 2 y gestiona la ruleta.
 
 ## Actores del sistema (stakeholders)
@@ -231,7 +251,7 @@ CIYA-navidad-2026/
 | --- | --- | --- |
 | Estudiantes y Docentes (Asistentes) | Portal móvil responsive: Mar de Linternas, inscripción de villancicos, buzón “Compilando Deseos 2027” y Ruta de Códigos QR. | `apps/web/portal.html`, `modules/portal-linterna/`, `modules/formularios-datos/js/inscripciones.js`, `modules/formularios-datos/js/buzon.js` y `qr.html`; acciones públicas `group` y `wish`. |
 | Equipo de Recepción (Delegados Estudiantiles de Industrial) | Panel desde celular o laptop para acreditar asistentes, confirmar mensajes del muro, registrar donaciones y validar QR Dorados en cualquier fecha hasta el sellado. | `recepcion.html` y `recepcion.js`; rol `recepcion`; acciones `checkin`, `donate`, `redeem` y `seal`. |
-| Equipo de Producción / Escenario (Sistemas y Software) | Consola conectada a proyector y Arduino/ESP32: ranking en vivo, villancicos, Encendido 5 en 1 y Gran Ruleta Digital. | `escenario.html`, `modules/pantalla-gigante/` y `modules/hardware-encendido/`; rol `escenario`; modo local sin red. |
+| Equipo de Producción / Escenario (Sistemas y Software) | Consola de proyección para ranking en vivo, villancicos, Encendido 5 en 1 y Gran Ruleta Digital. | `escenario.html` y `modules/pantalla-gigante/`; rol `escenario`; modo local sin red. |
 | Docentes Organizadores y Asociación Estudiantil (Curadores) | Vista privada del buzón para moderar, aprobar y exportar las frases en enero. | `admin.html` y `admin.js`; rol `admin`; acción `moderate`; CSV de deseos aprobados o todos. |
 
 Las funciones `ciya_access` y `ciya_write` validan los roles en Supabase.
@@ -268,8 +288,8 @@ está prevista en el ensayo del 3 de diciembre (`docs/operacion/runbook.md`).
 El frontend **no lee `.env`**: `.env.example` solo lista los secretos de la Edge
 Function. Los dos valores públicos que necesita el navegador **ya están llenos**
 en `apps/web/shared/js/config.js`: la URL del proyecto
-`jrrvsouvnuorzucyeuzf`, su anon key, `syncIntervalMs: 3000`,
-`relayCommand: 'RELAY_ON\n'` y `serialBaudRate: 9600`. No vuelvas a pegar la
+`jrrvsouvnuorzucyeuzf` y su anon key. El intervalo de sincronización es
+`syncIntervalMs: 3000`. No vuelvas a pegar la
 anon key: es pública por diseño y ya activa el modo remoto. **Nunca** pongas
 `service_role`, tokens de Brevo ni secretos en ese archivo ni en el frontend.
 
@@ -490,7 +510,7 @@ bash scripts/check.sh
 Ese comando revisa la sintaxis de todos los JS, valida IDs duplicados, recursos
 locales, orden de carga y migraciones. Ejecuta `node --test tests/unit/*.test.cjs`
 y `unittest` de Python. El conjunto offline cubre la linterna, el respaldo
-sellado, la recuperación del sorteo, el audio local y el puerto serial simulado.
+sellado, la recuperación del sorteo, el audio local y el inicio del encendido.
 Las pruebas Python comprueban la autenticación del servidor de escenario y la
 carga de todos sus archivos mediante una conexión de bucle local.
 
@@ -500,7 +520,7 @@ Chromium se recorrieron las vistas públicas y los tres paneles a 360, 768 y
 Dorados. También se comprobó la recuperación de las métricas después de un
 corte, el brillo y la orientación de la linterna sin red. La consola de
 laptop se probó sin acceso externo con JSON de prueba, ranking, ruleta, audio
-y disparo simulado. Las pruebas del servidor local incluyen las fuentes de
+y la cuenta de Encendido. Las pruebas del servidor local incluyen las fuentes de
 escenario.
 
 ## Límites y decisiones a vigilar

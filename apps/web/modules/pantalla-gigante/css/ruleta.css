@@ -10,6 +10,7 @@
   box-shadow: 0 0 0 6px rgba(255, 209, 102, 0.15), var(--shadow);
 }
 .wheel-pointer { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 20px solid #fff; z-index: 2; }
+.stage-screen .wheel-pointer { border-top-color: var(--red); }
 
 .wheel.spinning { animation: draw-spin 4.1s cubic-bezier(.1,.6,.15,1) both; }
 @keyframes draw-spin { from { transform: rotate(0); } to { transform: rotate(1710deg); } }

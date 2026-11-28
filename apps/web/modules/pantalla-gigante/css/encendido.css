@@ -1,0 +1,3 @@
+#encendido-root .hint { margin-block: .6rem 1rem; }
+#secuencia-encendido .timeline-step.active { border-color: var(--step-color, var(--gold)); box-shadow: 0 0 0 3px var(--panel-2); background: var(--bg-soft); }
+#secuencia-encendido .timeline-step.done { opacity: 0.62; }

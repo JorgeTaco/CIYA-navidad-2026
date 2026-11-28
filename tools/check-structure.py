@@ -13,7 +13,7 @@ ENTRY_POINTS = {
     "recepcion.html": ("modules/formularios-datos/js/recepcion.js",),
     "escenario.html": (
         "shared/js/sound.js", "modules/pantalla-gigante/js/draw.js",
-        "modules/hardware-encendido/js/encendido.js", "modules/pantalla-gigante/js/escenario.js",
+        "modules/pantalla-gigante/js/encendido.js", "modules/pantalla-gigante/js/escenario.js",
     ),
     "portal.html": (
         "modules/portal-linterna/js/lantern-matrix.js", "modules/portal-linterna/js/portal.js",

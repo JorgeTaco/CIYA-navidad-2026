@@ -45,11 +45,11 @@ agrega el ciclo (Nivelación a 8vo) a acreditaciones y grupos inscritos.
   `CIYA_INSCRIPCIONES.init()` y `CIYA_BUZON.init()` colocan sus formularios.
 - `CIYA_RECEPCION.mount()` y `CIYA_ADMIN.mount()` renderizan sus paneles antes de
   pedir cuenta y suscribirse al store.
-- `CIYA_IGNITE.mount()` dibuja el panel de hardware en `#encendido-root`, que
-  `CIYA_STAGE.mount()` crea dentro del panel “Encendido 5 en 1”. `CIYA_IGNITE`
-  expone `status`, `renderSequence`, `start`, `connect` y `setup`; `escenario.js`
-  expone `CIYA_STAGE_RENDER` para que el encendido actualice la proyección sin
-  depender de la ruleta ni del ranking.
+- `CIYA_IGNITE.mount()` dibuja los controles de cuenta en `#encendido-root`,
+  que `CIYA_STAGE.mount()` crea dentro del panel “Encendido 5 en 1”.
+  `CIYA_IGNITE.setup()` configura el botón y la barra espaciadora.
+  `CIYA_STAGE_RENDER` actualiza la proyección al avanzar la cuenta y la
+  secuencia.
 - `CIYA_DRAW` valida y gestiona el sorteo con el respaldo sellado versión 2.
 
 ## Orden de carga

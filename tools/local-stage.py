@@ -39,7 +39,7 @@ class StageHandler(SimpleHTTPRequestHandler):
             '/modules/pantalla-gigante/css/villancicos.css',
             '/modules/pantalla-gigante/css/ruleta.css',
             '/modules/pantalla-gigante/css/respaldo.css',
-            '/modules/hardware-encendido/css/encendido.css',
+            '/modules/pantalla-gigante/css/encendido.css',
             '/shared/js/config.js',
             '/shared/js/appearance.js',
             '/shared/js/data.js',
@@ -47,7 +47,7 @@ class StageHandler(SimpleHTTPRequestHandler):
             '/shared/js/ui.js',
             '/shared/js/sound.js',
             '/modules/pantalla-gigante/js/draw.js',
-            '/modules/hardware-encendido/js/encendido.js',
+            '/modules/pantalla-gigante/js/encendido.js',
             '/modules/pantalla-gigante/js/escenario.js',
         }
         if path not in static_files:

@@ -142,7 +142,7 @@ window.CIYA_DATA = {
       id: 'meme-cheems',
       plantilla: 'El perro Cheems (Antes vs. Ahora)',
       imagen: 'modules/portal-linterna/media/memes/perro_cheems.png',
-      texto: 'Ingeniero diseñando el mecanismo 5 en 1 con Arduino, sensores y relés. | Yo intentando desenredar las luces del árbol de mi casa.'
+      texto: 'Coordinando el encendido de cinco carreras. | Yo intentando desenredar las luces del árbol de mi casa.'
     },
     {
       id: 'meme-drake',

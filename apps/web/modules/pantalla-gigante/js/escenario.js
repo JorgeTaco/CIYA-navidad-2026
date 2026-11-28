@@ -16,14 +16,30 @@
     { id: 'ruleta', label: 'Gran Ruleta' },
     { id: 'respaldo', label: 'Respaldo local' }
   ];
+  const holly = '<svg class="stage-holly" viewBox="0 0 60 60" aria-hidden="true">' +
+    '<path d="M29 30Q4 29 9 7L20 14 23 5 31 16Z" fill="#08764f"/><path d="M29 30Q38 4 56 15L48 23 57 29 43 35Z" fill="#398d59"/>' +
+    '<circle cx="24" cy="34" r="6" fill="#b5233b"/><circle cx="35" cy="34" r="6" fill="#db344b"/><circle cx="29" cy="43" r="6" fill="#a51c33"/></svg>';
+  const bow = '<div class="stage-divider" aria-hidden="true"><svg viewBox="0 0 50 36" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">' +
+    '<path d="M25 15C15 2 3 0 4 13S20 20 25 15ZM25 15C35 2 47 0 46 13S30 20 25 15ZM21 19L12 33 22 29 25 20M29 19L38 33 28 29 25 20"/><rect x="21" y="11" width="8" height="9" rx="2"/></svg></div>';
+  const applauseIcon = '<svg class="stage-applause-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M15 53L7 45l8-15q2-4 5-2t1 6L32 15q2-3 5-1t1 5L28 35 41 14q2-3 5-1t1 5L35 37 46 21q2-3 5-1t0 6L43 53 29 61Z"/>' +
+    '<path d="M9 35L5 30 16 11q2-4 5-2t1 6L15 28M24 6l-1-5M37 7l3-6M51 9l5-4M56 18l7-1"/></svg>';
 
   let activeTab = 'villancicos';
   const cron = { remaining: 180, running: false, timer: null };
-  const aplauso = { value: 0, db: null, stream: null, context: null, analyser: null, frame: null, data: null };
+  const aplauso = { value: 0, db: null, stream: null, context: null, analyser: null, frame: null, data: null, spectrum: null };
   const rotacion = { timer: null, index: 0 };
   let draw = null;
   let lastDrawFrame = '';
   let lastTick = 0;
+
+  function snow() {
+    return Array.from({ length: 26 }, function (_, index) {
+      const duration = 11 + index % 13;
+      return '<i style="--x:' + ((index * 37 + 7) % 100) + '%;--y:' + ((index * 29 + 11) % 100) +
+        '%;--size:' + (2 + index % 5) + 'px;--time:' + duration + 's;--delay:-' + (index * 7 % duration) + 's"></i>';
+    }).join('');
+  }
 
   function template() {
     return `
@@ -45,7 +61,11 @@
 
         <div class="stage-grid">
           <div>
-            <div class="stage-screen" id="stage-screen" tabindex="0"></div>
+            <div class="stage-screen" id="stage-screen" tabindex="0" role="region" aria-label="Vista de proyección">
+              <div class="stage-snow" aria-hidden="true">${snow()}</div>
+              <div class="stage-sparkles" aria-hidden="true"><span>✦</span><span>✧</span><span>✦</span><span>✧</span></div>
+              <div class="stage-content" id="stage-content"></div>
+            </div>
             <p class="hint" style="margin-top:0.6rem">Vista optimizada para proyector HD/Full HD. Mantén esta pestaña visible; el contenido se actualiza en tiempo real.</p>
           </div>
           <div>
@@ -134,6 +154,105 @@
     return min + ':' + String(sec).padStart(2, '0');
   }
 
+  function projectHeading(label, title, symbol, tag = 'h2') {
+    return '<div class="stage-heading"><span class="stage-heading-icon">' + UI.icon(symbol) + '</span><div>' +
+      '<span class="stage-eyebrow">' + esc(label) + '</span><' + tag + ' class="stage-heading-title">' + esc(title) +
+      '</' + tag + '></div>' + holly + '</div>';
+  }
+
+  function drawApplause(canvas, level, spectrum) {
+    if (!spectrum && canvas.dataset.level === String(level)) return;
+    canvas.dataset.level = spectrum ? '' : String(level);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const center = canvas.width / 2;
+    const radius = canvas.width * .35;
+    const intensity = level / 100;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.translate(center, center);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 2.7;
+    ctx.strokeStyle = '#e99b26';
+    ctx.beginPath();
+    for (let index = 0; index < 144; index++) {
+      const angle = index * 2 * Math.PI / 144;
+      const x = Math.cos(angle);
+      const y = Math.sin(angle);
+      const audio = spectrum ? spectrum[Math.floor((1 - x) / 2 * (spectrum.length - 1))] / 255 : intensity;
+      const wave = Math.abs(Math.sin(5 * angle) * Math.cos(3 * angle)) ** 3;
+      const tip = radius * (1.017 + .075 * wave + .11 * audio * (.25 + .75 * wave));
+      ctx.moveTo(radius * x, radius * y);
+      ctx.lineTo(tip * x, tip * y);
+    }
+    ctx.stroke();
+
+    for (let layer = 0; layer < 2; layer++) {
+      ctx.beginPath();
+      for (let step = 0; step <= 144; step++) {
+        const angle = step * 2 * Math.PI / 144;
+        const wave = Math.sin(6 * angle + layer * .6) + .45 * Math.sin(11 * angle);
+        const distance = radius * (1.035 + layer * .025 + wave * (.05 + .045 * intensity));
+        const x = distance * Math.cos(angle);
+        const y = distance * Math.sin(angle);
+        if (step === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.lineWidth = layer === 0 ? 2.2 : 1.3;
+      ctx.strokeStyle = layer === 0 ? '#e89b35bf' : '#f0b74185';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function renderVillancicos(screen) {
+    if (!screen.firstElementChild) {
+      screen.innerHTML = `<div class="stage-villancicos">
+        <div class="stage-performer">
+          ${projectHeading('Competencia de', 'Villancicos', 'mic', 'strong')}
+          <div id="stage-performer-details"></div>
+        </div>
+        <div class="stage-performance">
+          <canvas class="stage-applause-ring" width="640" height="640" aria-hidden="true"></canvas>
+          <div class="stage-applause-center">
+            ${applauseIcon}
+            <div class="big-number" role="timer" aria-label="Tiempo restante"></div>
+            <span class="stage-applause-label">Aplausómetro</span>
+            <div class="bar" role="progressbar" aria-label="Nivel de aplausos" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+            <small></small>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    const group = activeGroup();
+    UI.renderWhenChanged('stage-performer-details', group, function (details) {
+      const integrantes = group?.integrantes?.length || 0;
+      details.innerHTML = `
+        <p class="stage-eyebrow">CIYA tiene talento${group ? ' · Turno ' + esc(group.orden) : ''}</p>
+        <h2>${esc(group ? group.nombre : 'Esperando grupos inscritos')}</h2>
+        ${bow}
+        ${group ? UI.villancicoDetails(group) : ''}
+        ${group ? '<p class="stage-song">' + UI.icon('music_note') + '<span>' +
+          (group.cancion ? 'Obra musical: <strong>' + esc(group.cancion) + '</strong> · ' : '') +
+          integrantes + (integrantes === 1 ? ' integrante' : ' integrantes') + '</span></p>' : ''}`;
+      const icons = ['schedule', 'music_note', 'groups', 'dashboard'];
+      details.querySelectorAll('.villancico-details dt').forEach(function (label, index) {
+        label.insertAdjacentHTML('afterbegin', UI.icon(icons[index]));
+      });
+    });
+
+    screen.querySelector('[role="timer"]').textContent = formatTime(cron.remaining);
+    const bar = screen.querySelector('[role="progressbar"]');
+    bar.firstElementChild.style.width = aplauso.value + '%';
+    bar.setAttribute('aria-valuenow', Math.round(aplauso.value));
+    screen.querySelector('.stage-applause-center small').textContent = aplauso.db === null
+      ? 'Nivel manual ' + Math.round(aplauso.value) + ' / 100' : aplauso.db + ' dBFS';
+    drawApplause(screen.querySelector('.stage-applause-ring'), aplauso.value, aplauso.spectrum);
+  }
+
   function renderProjectedWish(screen) {
     const approved = wishes();
     const wish = approved[rotacion.index % Math.max(1, approved.length)];
@@ -146,71 +265,61 @@
     block.className = 'stage-wish';
     block.toggleAttribute('data-wish', Boolean(wish));
     if (wish && previous?.hasAttribute('data-wish')) block.classList.add('stage-wish-enter');
-    block.innerHTML = '<h2 class="stage-quote"></h2><p class="muted"></p>';
+    block.innerHTML = '<p class="stage-quote"></p><p class="stage-wish-author"></p>';
     block.firstElementChild.textContent = quote;
     block.lastElementChild.textContent = author;
     if (previous) {
       previous.replaceWith(block);
     } else {
-      screen.innerHTML = '<span class="kicker">Compilando Deseos 2027</span>';
+      screen.innerHTML = projectHeading('Compilando', 'Deseos 2027', 'mark_email_unread') + bow;
       screen.append(block);
     }
   }
 
   function renderStage() {
-    const screen = document.getElementById('stage-screen');
-    if (!screen) return;
+    const projection = document.getElementById('stage-screen');
+    if (!projection) return;
+    const screen = document.getElementById('stage-content');
+    if (projection.dataset.view !== activeTab) {
+      projection.dataset.view = activeTab;
+      screen.replaceChildren();
+    }
     if (activeTab === 'villancicos') {
-      const group = activeGroup();
-      const integrantes = group?.integrantes?.length || 0;
-      const level = aplauso.db === null ? 'nivel manual ' + Math.round(aplauso.value) + ' / 100' : aplauso.db + ' dBFS';
-      screen.innerHTML = `
-        <div class="stage-villancicos">
-          <div class="stage-performer">
-            <span class="kicker">CIYA tiene Talento${group ? ' · Turno ' + esc(group.orden) : ''}</span>
-            <h2>${esc(group ? group.nombre : 'Concurso de Villancicos')}</h2>
-            ${group ? UI.villancicoDetails(group) : '<p class="muted">Esperando grupos inscritos</p>'}
-            ${group ? `<p class="stage-song">${group.cancion ? 'Obra musical: <strong>' + esc(group.cancion) + '</strong> · ' : ''}
-              ${integrantes} ${integrantes === 1 ? 'integrante' : 'integrantes'}</p>` : ''}
-          </div>
-          <div class="stage-performance">
-            <div class="big-number" role="timer" aria-label="Tiempo restante">${formatTime(cron.remaining)}</div>
-            <div class="bar"><span style="width:${aplauso.value}%;--bar-color:var(--green)"></span></div>
-            <small>Aplausómetro: ${level}</small>
-          </div>
-        </div>`;
+      renderVillancicos(screen);
     } else if (activeTab === 'ranking') {
       const rows = ranking();
       const max = Math.max(1, ...rows.map(function (row) { return row.puntos; }));
-      screen.innerHTML = '<span class="kicker">Copa Solidaria Inter-Carreras</span><h2>Ranking en vivo</h2><div style="width:min(700px,100%)">' +
+      screen.innerHTML = projectHeading('Copa Solidaria Inter-Carreras', 'Ranking en vivo', 'dashboard') + '<div class="stage-ranking">' +
         rows.map(function (r) {
-          return '<div class="ranking-row"><div class="ranking-head"><span>' + esc(r.nombre) + '</span><strong>' + r.puntos + ' pts</strong></div>' +
-            '<div class="bar"><span style="width:' + Math.round((r.puntos / max) * 100) + '%;--bar-color:' + Store.carrera(r.id).color + '"></span></div><small>' + r.juguetes + ' juguetes · ' + r.caramelos + ' fundas · ' + r.total + ' artículos</small></div>';
-        }).join('') + '</div>';
+          return '<div class="stage-ranking-row"><div class="ranking-head"><span>' + esc(r.nombre) + '</span><strong>' + r.puntos + ' pts</strong></div>' +
+            '<div class="bar"><span style="width:' + Math.round((r.puntos / max) * 100) + '%;--bar-color:' + Store.carrera(r.id).color +
+            '"></span></div><small>' + r.juguetes + ' juguetes · ' + r.caramelos + ' fundas · ' + r.total + ' artículos</small></div>';
+        }).join('') + (rows.length ? '' : '<p class="muted">Marcador aún no disponible.</p>') + '</div>';
     } else if (activeTab === 'deseos') {
       renderProjectedWish(screen);
     } else if (activeTab === 'encendido') {
       const estado = Ignite.status();
-      screen.innerHTML = '<span class="kicker">5 carreras, 1 energía</span>' +
-        '<h2>Encendido del Árbol CIYA 2026</h2>' +
-        '<div class="big-number">' + (estado.running ? estado.count : estado.step >= 0 ? '0' : 'LISTO') + '</div>' +
-        '<div class="row" style="justify-content:center;margin-top:1rem">' + Data.secuenciaEncendido.map(function (id, index) {
+      screen.innerHTML = projectHeading('5 carreras, 1 energía', 'Encendido del Árbol CIYA 2026', 'lightbulb') +
+        '<div class="stage-ignition-count big-number">' + (estado.running ? estado.count : estado.step >= 0 ? '0' : 'LISTO') + '</div>' +
+        '<div class="stage-careers">' + Data.secuenciaEncendido.map(function (id, index) {
           const c = Store.carrera(id);
           const cls = index === estado.step ? 'active' : index < estado.step ? 'done' : '';
-          return '<span class="badge ' + cls + '" style="border-color:' + c.color + ';color:' + c.color + '">' + c.sigla + '</span>';
+          return '<span class="stage-career ' + cls + '" style="--career-color:' + c.color + '">' + esc(c.sigla) + '</span>';
         }).join('') + '</div>';
     } else if (activeTab === 'ruleta') {
       const pending = draw && draw.current;
       const spinning = pending && pending.expiresAt === null;
       const winner = !spinning && draw && (pending || draw.lastWinner);
-      screen.innerHTML = '<span class="kicker">Gran Sorteo Digital</span><h2>' +
-        (winner ? esc(winner.nombre) : 'Gran Ruleta Digital') + '</h2>' +
+      screen.innerHTML = projectHeading('CIYA Navidad 2026', 'Gran Ruleta Digital', 'favorite') +
         '<div class="wheel-wrap"><div class="wheel-pointer"></div><div class="wheel' + (spinning ? ' spinning' : '') + '"></div></div>' +
+        (winner ? '<h3 class="stage-winner">' + esc(winner.nombre) + '</h3>' : '') +
         '<p class="muted">' + (winner ? esc(winner.number) + (pending ? ' · Preséntate: ' +
           Math.max(0, Math.ceil((pending.expiresAt - Date.now()) / 1000)) + ' s' : '') :
           spinning ? 'Girando…' : 'Listo para el siguiente giro') + '</p>';
     } else {
-      screen.innerHTML = '<span class="kicker">Respaldo local</span><h2>Modo contingencia</h2><p class="muted">Descarga el JSON cuando Recepción selle los datos.</p>';
+      screen.innerHTML = projectHeading('Respaldo local', 'Modo contingencia', 'dashboard') + bow +
+        '<p class="stage-backup-note">' + (draw ? 'Respaldo cargado. Ranking y sorteo disponibles sin red.' :
+          'Descarga el JSON cuando Recepción selle los datos.') + '</p>';
     }
   }
 
@@ -271,6 +380,7 @@
     aplauso.stream = null;
     aplauso.context = null;
     aplauso.analyser = null;
+    aplauso.spectrum = null;
     aplauso.value = 0;
     aplauso.db = null;
     document.getElementById('mic-estado').textContent = 'Micrófono detenido. Usa el control manual.';
@@ -291,6 +401,7 @@
       aplauso.analyser = aplauso.context.createAnalyser();
       aplauso.analyser.fftSize = 256;
       aplauso.data = new Uint8Array(aplauso.analyser.fftSize);
+      aplauso.spectrum = new Uint8Array(aplauso.analyser.frequencyBinCount);
       source.connect(aplauso.analyser);
       document.getElementById('mic-estado').textContent = 'Micrófono activo: nivel relativo en dBFS.';
       let lastRender = 0;
@@ -308,6 +419,7 @@
         document.getElementById('aplauso-bar').style.width = aplauso.value + '%';
         if (activeTab === 'villancicos' && now - lastRender > 90) {
           lastRender = now;
+          aplauso.analyser.getByteFrequencyData(aplauso.spectrum);
           renderStage();
         }
         aplauso.frame = requestAnimationFrame(loop);
