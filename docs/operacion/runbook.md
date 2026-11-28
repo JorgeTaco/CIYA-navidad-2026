@@ -2,7 +2,7 @@
 
 ## Antes del evento
 
-1. Aplicar `supabase/migrations/` en orden con `supabase db push`.
+1. Aplicar las migraciones pendientes con `bash scripts/migrate.sh --apply`.
 2. Crear cuentas y asignar `recepcion`, `escenario` o `admin` en `ciya.roles`.
 3. Configurar `supabaseUrl` y `supabaseAnonKey` en `apps/web/shared/js/config.js`.
 4. Desplegar `ciya-receipts`, secretos de Brevo y el trabajo de `pg_cron`.

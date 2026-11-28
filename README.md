@@ -164,6 +164,7 @@ CIYA-navidad-2026/
 │  └─ check-structure.py           # IDs y recursos locales
 └─ scripts/
    ├─ check.sh                     # node --check + node --test + estructura
+   ├─ migrate.sh                   # consulta y aplicación de migraciones de Supabase
    └─ deploy-static.sh             # copia apps/web/ al destino indicado
 ```
 
@@ -234,35 +235,35 @@ en `apps/web/shared/js/config.js`: la URL del proyecto
 anon key: es pública por diseño y ya activa el modo remoto. **Nunca** pongas
 `service_role`, tokens de Brevo ni secretos en ese archivo ni en el frontend.
 
-### Antes de ejecutar: migraciones de la base de datos
+### Aplicar migraciones en Supabase
 
-Si la base de datos aún no tiene el esquema, la forma más simple es copiar y
-pegar cada archivo de `supabase/migrations/` en **Supabase → SQL Editor → New
-query** y ejecutarlo **uno por uno**, en este orden exacto:
+La primera vez, inicia sesión con `supabase login` desde una cuenta con acceso
+para desplegar migraciones en el proyecto CIYA. Usa Supabase CLI 3.4 o posterior.
+Si usas Node.js con `npx`, puedes iniciar sesión con
+`npx --yes supabase@3.4.0 login`. El script usa esa versión cuando la CLI no
+está instalada como comando.
 
-```text
-0001_schema_core.sql       esquema ciya, tablas, roles y horarios
-0002_rpc_read_write.sql    RPC de lectura, escritura, acceso y sorteo
-0003_receipts.sql          cola de comprobantes por correo
-0004_legacy_import.sql     importador del respaldo v1
-0005_role_discovery.sql    RPC ciya_my_roles() para acceso por rol
-0006_ciclo.sql             columna ciclo y validación en checkin/group
-0007_group_details.sql     consulta de la ficha pública de un grupo
-0008_recepcion_sin_horario.sql habilita captura en recepción hasta el sellado
-0009_registros_sin_horario.sql habilita inscripción y canje sin horario
-0010_qr_dorados_codigo_fijo.sql emite CIYA-ORO-01, CIYA-ORO-02 y CIYA-ORO-03
-0011_qr_dorados_primer_escaneo.sql reserva cada QR para el primer navegador
-0012_qr_dorados_reinicio_pruebas.sql agrega el reinicio de escaneos para desarrollo
-0013_operacion_sin_fecha.sql habilita el sellado manual en cualquier fecha
-0014_qr_dorados_reinicio_individual.sql reinicia un QR de prueba y retira sus boletos
-0015_donaciones_con_acreditacion.sql permite buscar acreditados y exige su acreditación para donar
-0016_edicion_muro_empatia.sql permite cargar y editar mensajes del Muro de la Empatía
+```bash
+bash scripts/migrate.sh              # muestra qué migraciones se aplicarían
+bash scripts/migrate.sh --apply      # aplica solo las pendientes en orden
+bash scripts/migrate.sh --status     # muestra el historial local y remoto
 ```
 
-No pegar todas las migraciones juntas. Si una marca error, detenerse y corregir antes de
-seguir. Si alguno ya está aplicado, omitirlo y continuar desde el siguiente;
-nunca editar una migración ya aplicada. Con esto listo, seguir con el servidor
-estático de abajo.
+El comando apunta al proyecto CIYA `jrrvsouvnuorzucyeuzf` y usa el historial de
+Supabase para omitir las versiones registradas. Si una migración falla, el
+comando devuelve el error y se detiene. Ejecuta una sola aplicación a la vez en
+el proyecto. Si la CLI solicita la contraseña de la base, puedes proporcionarla
+con `SUPABASE_DB_PASSWORD` en el entorno. Para una ejecución automatizada, la CLI
+puede usar `SUPABASE_ACCESS_TOKEN` desde el almacén de secretos del entorno.
+
+**Si se usó SQL Editor:** un cambio aplicado ahí puede existir en la base y
+aparecer como pendiente. Antes de aplicar, usa `--status` y concilia el historial
+una vez. Comprueba en el proyecto qué archivos completos se ejecutaron y usa
+`supabase migration repair VERSION_VERIFICADA --status applied --remote=jrrvsouvnuorzucyeuzf`
+solo para esas versiones. `VERSION_VERIFICADA` representa el número de migración,
+por ejemplo `0015` si ya comprobaste ese archivo. El comando de reparación registra
+el historial. Mantén como pendientes los archivos que aún falten. Consulta la
+[guía de historial de migraciones de Supabase](https://supabase.com/docs/guides/deployment/database-migrations#diagnosing-and-fixing-sync-errors).
 
 ### Ejecutar el sitio con Supabase configurado
 
@@ -322,39 +323,19 @@ servidor sirve únicamente los archivos de escenario y no almacena nada en la nu
 
 ### Si el backend aún no está listo
 
-Estos pasos solo son necesarios la primera vez o si el proyecto Supabase no tiene
-el esquema, los roles o la función de comprobantes. Si ya están aplicados,
-**omitir `supabase db push`**: nunca editar una migración ya aplicada.
-
-Instalar la CLI de Supabase (solo la primera vez). Sin npm, en Linux:
-
-```bash
-curl -fsSL https://github.com/supabase/cli/releases/latest/download/supabase_linux_amd64.tar.gz -o supabase.tar.gz
-tar -xf supabase.tar.gz supabase
-sudo mv supabase /usr/local/bin/supabase
-rm supabase.tar.gz
-supabase --version
-```
-
-Con npm, si ya hay Node.js instalado:
-
-```bash
-sudo dnf install nodejs-npm -y   # Fedora / RHEL
-sudo apt install npm -y          # Ubuntu / Debian
-npm install -g supabase
-```
-
-Iniciar sesión, vincular, aplicar migraciones y desplegar la Edge Function:
+Para preparar el proyecto por primera vez, instala la CLI, inicia sesión, aplica
+las migraciones y vincula la copia local para desplegar la función de
+comprobantes. [Instalación de Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
 
 ```bash
 cd /home/eser/Documentos/GitHub/CIYA-navidad-2026
 supabase login
+bash scripts/migrate.sh --apply
 supabase link --project-ref jrrvsouvnuorzucyeuzf
-supabase db push
 supabase functions deploy ciya-receipts
 ```
 
-`supabase db push` aplica en orden las migraciones pendientes de `supabase/migrations/`:
+El historial de `supabase/migrations/` incluye estas versiones.
 
 | Archivo | Qué crea |
 |---------|----------|
@@ -375,38 +356,8 @@ supabase functions deploy ciya-receipts
 | `0015_donaciones_con_acreditacion.sql` | Búsqueda por cédula o nombre, consulta de aportes previos y acreditación obligatoria en Donar |
 | `0016_edicion_muro_empatia.sql` | Consulta y edición del mensaje del Muro para acreditados, con asignación única del boleto base |
 
-Si las migraciones ya están aplicadas, omitir `supabase db push`. Si falta
-alguna, no editar los archivos anteriores: agregar una migración nueva.
-
-### Alternativas sin CLI
-
-Opción 1: abrir **SQL Editor → New query** en el dashboard de Supabase y ejecutar
-cada archivo de `supabase/migrations/` en el orden de la tabla anterior, uno por
-uno. Cada archivo es su propia transacción `begin; ... commit;`.
-
-Opción 2: usar `psql` contra la conexión directa de Postgres (esta máquina ya
-tiene `psql`; no usa la anon key). Copiar la URI completa de
-**Project Settings → Database → Connection string → URI**, reemplazar la
-contraseña y pegarla cuando el comando la pida; no compartirla ni guardarla en el
-repositorio:
-
-```bash
-cd /home/eser/Documentos/GitHub/CIYA-navidad-2026
-read -rsp 'URI directa de Postgres: ' DATABASE_URL; printf '\n'
-export DATABASE_URL
-for f in supabase/migrations/*.sql; do
-  psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$f"
-done
-unset DATABASE_URL
-```
-
-Usar la conexión directa al puerto `5432`, no el pooler transaccional, para DDL.
-Si algún archivo falla, detenerse antes de continuar. Verificación rápida:
-
-```bash
-psql "$DATABASE_URL" -X -c '\dt ciya.*'
-psql "$DATABASE_URL" -X -c "select proname from pg_proc where proname like 'ciya_%' order by proname"
-```
+Para cambios posteriores del esquema, agrega una migración nueva y aplica las
+pendientes con `bash scripts/migrate.sh --apply`.
 
 Crear cuentas en **Authentication → Users** y asignar roles. Ejemplo para
 recepción:
