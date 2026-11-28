@@ -20,9 +20,10 @@
 .receipt-card h2 { font-size: 1.25rem; }
 .ticket-list { max-height: 12rem; overflow: auto; font-variant-numeric: tabular-nums; }
 #chk-result .btn + .btn { margin-inline-start: .4rem; }
-#don-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
-#don-fields > .btn { margin-top: .5rem; }
-.donor-history, .donor-selected {
+.reception-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+.reception-fields > .btn { margin-top: .5rem; }
+.wall-message { min-height: 8rem; }
+.donor-history, .student-selected {
   margin-bottom: 1rem;
   padding: .75rem;
   border: 1px solid var(--line);
@@ -30,18 +31,18 @@
   background: var(--bg-soft);
 }
 .donor-history ul { margin: .35rem 0 0; padding-inline-start: 1.2rem; }
-.donor-selected {
+.student-selected {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: .6rem;
 }
-.donor-search-status:empty { margin: 0; }
-.donor-search-results { display: grid; gap: .4rem; padding: 0; list-style: none; }
-.donor-identity { display: grid; gap: .15rem; min-width: 0; overflow-wrap: anywhere; }
-.donor-identity small { color: var(--muted); font-variant-numeric: tabular-nums; }
-button.donor-identity {
+.student-search-status:empty { margin: 0; }
+.student-search-results { display: grid; gap: .4rem; padding: 0; list-style: none; }
+.student-identity { display: grid; gap: .15rem; min-width: 0; overflow-wrap: anywhere; }
+.student-identity small { color: var(--muted); font-variant-numeric: tabular-nums; }
+button.student-identity {
   width: 100%;
   min-height: 44px;
   padding: .55rem .75rem;
@@ -52,7 +53,7 @@ button.donor-identity {
   text-align: start;
   cursor: pointer;
 }
-button.donor-identity:is(:hover, :focus-visible) { border-color: var(--primary); background: var(--bg-soft); }
+button.student-identity:is(:hover, :focus-visible) { border-color: var(--primary); background: var(--bg-soft); }
 .donor-dialog { width: min(28rem, calc(100% - 2rem)); margin: auto; color: var(--text); }
 .donor-dialog h2 { margin: 0 0 .5rem; font-size: 1.3rem; }
 .donor-dialog::backdrop { background: #061b2ac4; }

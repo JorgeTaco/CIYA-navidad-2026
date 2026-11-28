@@ -256,8 +256,11 @@
       return result;
     },
     newRequestId: uuid,
-    searchAccreditedDonors: function (term) {
+    searchAccreditedStudents: function (term) {
       return rpc('ciya_reception_search', { term }, true);
+    },
+    receptionWall: function (cedula) {
+      return rpc('ciya_reception_wall', { document_number: cedula }, true);
     },
     donationHistory: function (cedula) {
       return rpc('ciya_reception_donation_history', { document_number: cedula }, true);

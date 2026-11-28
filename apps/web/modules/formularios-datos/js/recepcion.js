@@ -47,38 +47,55 @@
           <div class="grow field"><label for="chk-ciclo">Ciclo</label><select id="chk-ciclo" required>${selectOptions(Data.ciclos)}</select></div>
           <div class="grow field"><label for="chk-email">Correo para el comprobante</label><input id="chk-email" type="email" maxlength="254" required></div>
         </div>
-        <div class="field"><label for="chk-muro">Mensaje verificado en el Muro de la Empatía</label><input id="chk-muro" maxlength="140"></div>
+        <div class="field">
+          <label for="chk-muro">Mensaje verificado en el Muro de la Empatía (opcional)</label>
+          <textarea class="wall-message" id="chk-muro" rows="5" maxlength="140" aria-describedby="chk-muro-hint"></textarea>
+          <p class="hint" id="chk-muro-hint">Hasta 140 caracteres. El mensaje verificado otorga el boleto base.</p>
+        </div>
         <label><input id="chk-confirm" type="checkbox" required> Identidad y elegibilidad verificadas en persona</label>
         <button class="btn primary wide" type="submit">Acreditar y emitir comprobante</button>
       </form>
       <details class="card wall-confirmation">
-        <summary>Confirmar mensaje del muro después del ingreso</summary>
+        <summary>Modificar mensaje del Muro de la Empatía</summary>
         <form id="form-wall">
-          <div class="field"><label for="wall-cedula">Cédula acreditada</label><input id="wall-cedula" required inputmode="numeric" pattern="[0-9]{10}"></div>
-          <div class="field"><label for="wall-mensaje">Mensaje verificado</label><input id="wall-mensaje" maxlength="140" required></div>
-          <button class="btn primary wide" type="submit">Confirmar mensaje</button>
+          ${studentLookupTemplate('wall')}
+          <p class="hint student-search-status" id="wall-status" role="status"></p>
+          <button class="btn ghost" id="wall-retry" type="button" hidden>Volver a cargar el mensaje</button>
+          <fieldset class="reception-fields" id="wall-fields" disabled hidden>
+            <div class="field">
+              <label for="wall-mensaje">Mensaje verificado</label>
+              <textarea class="wall-message" id="wall-mensaje" rows="5" maxlength="140" required aria-describedby="wall-hint"></textarea>
+              <p class="hint" id="wall-hint"></p>
+            </div>
+            <button class="btn primary wide" id="wall-save" type="submit" disabled>Guardar mensaje</button>
+          </fieldset>
         </form>
       </details>`;
+  }
+
+  function studentLookupTemplate(prefix, missing = '') {
+    return `
+      <div id="${prefix}-lookup">
+        <div class="field">
+          <label for="${prefix}-search">Cédula o nombre del estudiante</label>
+          <input id="${prefix}-search" type="search" maxlength="120" autocomplete="off" aria-describedby="${prefix}-search-hint">
+          <p class="hint" id="${prefix}-search-hint">Escribe al menos 3 caracteres y elige a un estudiante acreditado.</p>
+        </div>
+        <p class="hint student-search-status" id="${prefix}-search-status" role="status"></p>
+        <ul class="student-search-results" id="${prefix}-search-results" aria-label="Estudiantes encontrados" hidden></ul>
+        ${missing}
+      </div>
+      <div class="student-selected" id="${prefix}-selected" hidden>
+        <div class="student-identity" id="${prefix}-identity"></div>
+        <button class="btn ghost" id="${prefix}-change" type="button">Cambiar estudiante</button>
+      </div>`;
   }
 
   function donationTemplate() {
     return `
       <form class="card" id="form-donation" aria-labelledby="reception-title">
-        <div id="don-lookup">
-          <div class="field">
-            <label for="don-search">Cédula o nombre del estudiante</label>
-            <input id="don-search" type="search" maxlength="120" autocomplete="off" aria-describedby="don-search-hint">
-            <p class="hint" id="don-search-hint">Escribe al menos 3 caracteres y elige a un estudiante acreditado.</p>
-          </div>
-          <p class="hint donor-search-status" id="don-search-status" role="status"></p>
-          <ul class="donor-search-results" id="don-search-results" aria-label="Estudiantes encontrados" hidden></ul>
-          <button class="btn ghost" id="don-missing" type="button" hidden>Persona sin acreditar</button>
-        </div>
-        <div class="donor-selected" id="don-selected" hidden>
-          <div class="donor-identity" id="don-identity"></div>
-          <button class="btn ghost" id="don-change" type="button">Cambiar estudiante</button>
-        </div>
-        <fieldset id="don-fields" disabled hidden>
+        ${studentLookupTemplate('don', '<button class="btn ghost" id="don-missing" type="button" hidden>Persona sin acreditar</button>')}
+        <fieldset class="reception-fields" id="don-fields" disabled hidden>
           <p class="hint">Juguete funcional y completo o funda industrial sellada de al menos 200 g. Cada aporte debe llevar un mensaje de empatía.</p>
           <div class="form-row">
             <div class="grow field"><label for="don-tipo">Tipo</label><select id="don-tipo"><option value="juguete">Juguete funcional</option><option value="caramelos">Funda de caramelos</option></select></div>
@@ -335,30 +352,28 @@
       donateButton.onclick = function () { openOperation('donar', data.cedula); };
       byId('chk-result').append(donateButton);
     });
-    bind('form-wall', 'checkin', function () {
-      return { cedula: value('wall-cedula'), wall: value('wall-mensaje'), confirmOnly: true };
-    });
+    setupWallEditor();
   }
 
-  function donorTerm(raw) {
+  function studentTerm(raw) {
     const term = raw.trim();
     return /^[0-9\s-]+$/.test(term) ? term.replace(/[\s-]/g, '') : term.replace(/\s+/g, ' ');
   }
 
-  function donorIdentity(person) {
+  function studentIdentity(person) {
     const details = [person.cedula, Store.carrera(person.carrera).nombre, Store.cicloNombre(person.ciclo)];
     return '<strong>' + esc(person.nombre || 'Estudiante') + '</strong><small>' + esc(details.filter(Boolean).join(' · ')) + '</small>';
   }
 
-  function setupDonation() {
-    const input = byId('don-search');
-    const results = byId('don-search-results');
-    const status = byId('don-search-status');
-    const missing = byId('don-missing');
-    const fields = byId('don-fields');
-    const change = byId('don-change');
-    const dialog = byId('don-register');
-    let selected;
+  function setupStudentLookup(prefix, { onSelect, onClear, onMissing, prefill = '' }) {
+    const input = byId(prefix + '-search');
+    const results = byId(prefix + '-search-results');
+    const status = byId(prefix + '-search-status');
+    const missing = byId(prefix + '-missing');
+    const lookup = byId(prefix + '-lookup');
+    const selected = byId(prefix + '-selected');
+    const identity = byId(prefix + '-identity');
+    const change = byId(prefix + '-change');
     let timer;
     let searchRequest = 0;
 
@@ -368,45 +383,38 @@
       results.replaceChildren();
       results.hidden = true;
       status.textContent = '';
-      missing.hidden = true;
+      if (missing) missing.hidden = true;
     }
 
-    function selectDonor(person, focus) {
-      selected = person;
+    function selectStudent(person, focus) {
       resetSearch();
-      byId('don-identity').innerHTML = donorIdentity(person);
-      byId('don-lookup').hidden = true;
-      byId('don-selected').hidden = false;
-      fields.hidden = fields.disabled = false;
-      byId('don-carrera').value = person.carrera || '';
-      if (focus) byId('don-tipo').focus();
+      identity.innerHTML = studentIdentity(person);
+      lookup.hidden = true;
+      selected.hidden = false;
+      onSelect(person, focus);
     }
 
-    function clearDonor() {
-      selected = null;
+    function clearSelection() {
       resetSearch();
-      byId('don-identity').replaceChildren();
-      byId('don-selected').hidden = true;
-      byId('don-lookup').hidden = false;
-      fields.hidden = fields.disabled = true;
+      input.value = '';
+      identity.replaceChildren();
+      selected.hidden = true;
+      lookup.hidden = false;
+      onClear();
     }
 
-    function showRegistration() {
-      if (!dialog.open && !byId('reception-workspace').hidden) dialog.showModal();
-    }
-
-    async function search(term, request, prefill) {
+    async function search(term, request, selectExact) {
       try {
-        const people = await Store.searchAccreditedDonors(term);
-        if (request !== searchRequest || term !== donorTerm(input.value)) return;
+        const people = await Store.searchAccreditedStudents(term);
+        if (request !== searchRequest || term !== studentTerm(input.value)) return;
         if (!people.length) {
           status.textContent = 'No se encontraron estudiantes acreditados.';
-          missing.hidden = false;
-          if (documentPattern.test(term)) showRegistration();
+          if (missing) missing.hidden = false;
+          if (documentPattern.test(term) && onMissing) onMissing();
           return;
         }
-        if (prefill && people.length === 1 && people[0].cedula === term) {
-          selectDonor(people[0], false);
+        if (selectExact && people.length === 1 && people[0].cedula === term) {
+          selectStudent(people[0], false);
           return;
         }
         status.textContent = people.length === 1 ? '1 estudiante encontrado.' : people.length + ' estudiantes encontrados.';
@@ -414,10 +422,10 @@
         people.forEach(function (person) {
           const item = document.createElement('li');
           const button = document.createElement('button');
-          button.className = 'donor-identity';
+          button.className = 'student-identity';
           button.type = 'button';
-          button.innerHTML = donorIdentity(person);
-          button.onclick = function () { selectDonor(person, true); };
+          button.innerHTML = studentIdentity(person);
+          button.onclick = function () { selectStudent(person, true); };
           item.append(button);
           results.append(item);
         });
@@ -430,7 +438,7 @@
 
     function queueSearch(event) {
       resetSearch();
-      const term = donorTerm(input.value);
+      const term = studentTerm(input.value);
       if (event.isComposing || term.length < 3) return;
       if (/^[0-9]+$/.test(term) && term.length > 10) {
         status.textContent = 'La cédula debe tener 10 dígitos.';
@@ -454,28 +462,132 @@
         results.querySelector('button').focus();
       }
     });
-    missing.onclick = showRegistration;
-    byId('don-accredit').onclick = function () { openOperation('acreditar', donorTerm(input.value)); };
-    byId('don-back').onclick = function () { dialog.close(); };
-    dialog.addEventListener('close', function () {
-      if (!byId('reception-workspace').hidden) input.focus();
-    });
+    if (missing) missing.onclick = onMissing;
     change.onclick = function () {
-      byId('form-donation').reset();
-      clearDonor();
+      input.form.reset();
+      clearSelection();
       input.focus();
     };
+    input.value = prefill;
+    if (prefill) {
+      status.textContent = 'Buscando estudiante acreditado…';
+      search(prefill, searchRequest, true);
+    }
+    return { input, change, clearSelection };
+  }
+
+  function setupWallEditor() {
+    const form = byId('form-wall');
+    const fields = byId('wall-fields');
+    const message = byId('wall-mensaje');
+    const status = byId('wall-status');
+    const retry = byId('wall-retry');
+    const save = byId('wall-save');
+    let selected;
+    let savedMessage;
+
+    function showSavedMessage() {
+      message.value = savedMessage || '';
+      byId('wall-hint').textContent = savedMessage ? 'Hasta 140 caracteres.' :
+        'Aún no hay un mensaje registrado. Al guardarlo se asignará el boleto base.';
+      fields.hidden = fields.disabled = false;
+      updateSaveButton();
+    }
+
+    function updateSaveButton() {
+      const text = message.value.trim();
+      save.disabled = fields.disabled || message.readOnly || !text || text === savedMessage;
+    }
+
+    async function loadMessage(person, focus) {
+      selected = person;
+      retry.hidden = true;
+      status.textContent = 'Cargando el mensaje…';
+      try {
+        const result = await Store.receptionWall(person.cedula);
+        if (selected !== person) return;
+        savedMessage = result.message;
+        status.textContent = '';
+        showSavedMessage();
+        if (focus && document.activeElement === lookup.change) message.focus();
+      } catch {
+        if (selected !== person) return;
+        status.textContent = 'No se pudo cargar el mensaje del estudiante.';
+        retry.hidden = false;
+      }
+    }
+
+    const lookup = setupStudentLookup('wall', {
+      onSelect: function (person, focus) {
+        if (focus) byId('wall-change').focus();
+        loadMessage(person, focus);
+      },
+      onClear: function () {
+        selected = null;
+        savedMessage = null;
+        message.value = '';
+        status.textContent = '';
+        retry.hidden = true;
+        fields.hidden = fields.disabled = true;
+      }
+    });
+    retry.onclick = function () {
+      lookup.change.focus();
+      loadMessage(selected, true);
+    };
+    message.addEventListener('input', updateSaveButton);
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      if (!selected || save.disabled) return;
+      const payload = { cedula: selected.cedula, wall: message.value.trim(), previous_wall: savedMessage };
+      message.readOnly = true;
+      lookup.change.disabled = true;
+      status.textContent = '';
+      await UI.submit(event, 'wall', payload, true, function (result) {
+        savedMessage = result.message;
+        status.textContent = result.receipt ? 'Mensaje guardado y boleto base asignado.' : 'Mensaje actualizado.';
+        showSavedMessage();
+        if (result.receipt) {
+          displayedGoldSlot = null;
+          showReceipt(result.receipt);
+        }
+      });
+      message.readOnly = false;
+      lookup.change.disabled = false;
+      updateSaveButton();
+    });
+  }
+
+  function setupDonation() {
+    const fields = byId('don-fields');
+    const dialog = byId('don-register');
+    let selected;
+    const lookup = setupStudentLookup('don', {
+      onSelect: function (person, focus) {
+        selected = person;
+        fields.hidden = fields.disabled = false;
+        byId('don-carrera').value = person.carrera || '';
+        if (focus) byId('don-tipo').focus();
+      },
+      onClear: function () {
+        selected = null;
+        fields.hidden = fields.disabled = true;
+      },
+      onMissing: function () {
+        if (!dialog.open && !byId('reception-workspace').hidden) dialog.showModal();
+      },
+      prefill: takePrefill()
+    });
+    byId('don-accredit').onclick = function () { openOperation('acreditar', studentTerm(lookup.input.value)); };
+    byId('don-back').onclick = function () { dialog.close(); };
+    dialog.addEventListener('close', function () {
+      if (!byId('reception-workspace').hidden) lookup.input.focus();
+    });
     bind('form-donation', 'donate', function () {
       if (!selected) return null;
       return { cedula: selected.cedula, tipo: value('don-tipo'), cantidad: Number(value('don-cantidad')),
         carrera: value('don-carrera'), confirmed: checked('don-confirm') };
-    }, clearDonor, change);
-
-    input.value = takePrefill();
-    if (input.value) {
-      status.textContent = 'Buscando estudiante acreditado…';
-      search(input.value, searchRequest, true);
-    }
+    }, lookup.clearSelection, lookup.change);
   }
 
   function normalizeGoldCode(raw) {

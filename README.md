@@ -20,8 +20,9 @@ el backend es el proyecto Supabase de `supabase/`.
   CSV, las listas de registros y el sellado. **Acreditar**, **Donar** y
   **Canjear** abren vistas propias mediante `recepcion.html?modo=acreditar`,
   `?modo=donar` y `?modo=canjear`. Cada vista muestra su formulario y el
-  comprobante de la operación. La confirmación del Muro de la Empatía se
-  encuentra en **Acreditar**.
+  comprobante de la operación. En **Acreditar** se puede registrar el mensaje
+  del Muro de la Empatía o buscar a un estudiante acreditado para cargar y editar
+  su mensaje. El primer mensaje verificado otorga el boleto base.
 - Los tres **QR Dorados** oficiales se obtienen en **Administración →
   Impresión privada de los QR Dorados**. Cada tarjeta muestra el número
   y el QR para escanear o imprimir. El primer escaneo de cada QR reserva el código en
@@ -153,7 +154,8 @@ CIYA-navidad-2026/
 │  │  ├─ 0012_qr_dorados_reinicio_pruebas.sql # reinicio de reservas para desarrollo
 │  │  ├─ 0013_operacion_sin_fecha.sql # cierre manual en cualquier fecha
 │  │  ├─ 0014_qr_dorados_reinicio_individual.sql # reinicio por QR de prueba
-│  │  └─ 0015_donaciones_con_acreditacion.sql # búsqueda y acreditación previa para donar
+│  │  ├─ 0015_donaciones_con_acreditacion.sql # búsqueda y acreditación previa para donar
+│  │  └─ 0016_edicion_muro_empatia.sql # consulta y edición de mensajes por Recepción
 │  └─ functions/ciya-receipts/     # Edge Function → Brevo
 ├─ tests/
 │  └─ unit/                        # draw, ui, lantern-matrix, ignition, sound y local-stage
@@ -254,6 +256,7 @@ query** y ejecutarlo **uno por uno**, en este orden exacto:
 0013_operacion_sin_fecha.sql habilita el sellado manual en cualquier fecha
 0014_qr_dorados_reinicio_individual.sql reinicia un QR de prueba y retira sus boletos
 0015_donaciones_con_acreditacion.sql permite buscar acreditados y exige su acreditación para donar
+0016_edicion_muro_empatia.sql permite cargar y editar mensajes del Muro de la Empatía
 ```
 
 No pegar todas las migraciones juntas. Si una marca error, detenerse y corregir antes de
@@ -370,6 +373,7 @@ supabase functions deploy ciya-receipts
 | `0013_operacion_sin_fecha.sql` | Sellado manual en cualquier fecha y estado de cierre basado en el respaldo sellado |
 | `0014_qr_dorados_reinicio_individual.sql` | Reinicio de un QR de prueba con revocación de sus boletos |
 | `0015_donaciones_con_acreditacion.sql` | Búsqueda por cédula o nombre, consulta de aportes previos y acreditación obligatoria en Donar |
+| `0016_edicion_muro_empatia.sql` | Consulta y edición del mensaje del Muro para acreditados, con asignación única del boleto base |
 
 Si las migraciones ya están aplicadas, omitir `supabase db push`. Si falta
 alguna, no editar los archivos anteriores: agregar una migración nueva.
