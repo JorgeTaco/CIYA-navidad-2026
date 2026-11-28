@@ -184,8 +184,6 @@
 }
 .stage-career.active { background: var(--green); color: #fff; }
 .stage-career.done { background: #e3f0e9; color: var(--green); }
-.stage-content .stage-winner { margin: 0; font-size: clamp(.95rem, min(4cqw, 5.6cqh), 2.5rem); }
-
 .stage-tabs { display: flex; gap: .35rem; flex-wrap: wrap; margin-bottom: .85rem; }
 .stage-tabs .btn { flex: 1 1 auto; }
 .stage-tabs .btn.active { background: #075c46; color: #fff; border-color: transparent; }

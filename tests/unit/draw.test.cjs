@@ -65,6 +65,38 @@ test('un estudiante premiado queda fuera con todos sus boletos', () => {
   assert.equal(draw.install(snapshot, draw.load()).history.length, 1);
 });
 
+test('la rueda recupera los boletos del giro ganador después de entregar el premio', () => {
+  const { draw, snapshot, storage } = fixture({ random: [1] });
+  const pending = draw.start(draw.install(snapshot), 1000, 'Chocolate');
+  assert.equal(pending.current.number, snapshot.tickets[1].number);
+  const withoutWheel = { ...pending, wheel: undefined };
+  assert.equal(draw.wheel(withoutWheel).index, 1);
+  assert.deepEqual(Array.from(draw.wheel(withoutWheel).names), ['Ana', 'Ana', 'Beto']);
+
+  const shown = draw.reveal(pending, 1000 + draw.spinDurationMs);
+  draw.finish(shown, 'entregado', 2000 + draw.spinDurationMs);
+  const reloaded = fixture({ storage }).draw;
+  const saved = reloaded.load();
+  assert.equal(reloaded.eligible(saved).length, 1);
+  assert.equal(reloaded.wheel(saved).total, 3);
+  assert.equal(reloaded.wheel(saved).index, 1);
+  assert.deepEqual(Array.from(reloaded.wheel(saved).names), ['Ana', 'Ana', 'Beto']);
+});
+
+test('la rueda con muchos boletos guarda su cantidad y posición sin duplicar el listado', () => {
+  const { draw, snapshot } = fixture({ random: [24] });
+  snapshot.tickets = Array.from({ length: 27 }, (_, index) => ({
+    ...snapshot.tickets[index % snapshot.tickets.length],
+    number: 'CIYA-' + String(index + 1).padStart(19, '0')
+  }));
+  const pending = draw.start(draw.install(snapshot), 1000);
+  const layout = draw.wheel(pending);
+  assert.equal(layout.total, 27);
+  assert.equal(layout.index, 24);
+  assert.equal(layout.names.length, 0);
+  assert.equal(pending.current.number, snapshot.tickets[24].number);
+});
+
 test('rechaza un respaldo con un boleto duplicado', () => {
   const { draw, snapshot } = fixture();
   snapshot.tickets.push({ ...snapshot.tickets[0] });

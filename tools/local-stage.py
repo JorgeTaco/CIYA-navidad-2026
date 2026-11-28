@@ -47,6 +47,7 @@ class StageHandler(SimpleHTTPRequestHandler):
             '/shared/js/ui.js',
             '/shared/js/sound.js',
             '/modules/pantalla-gigante/js/draw.js',
+            '/modules/pantalla-gigante/js/ruleta.js',
             '/modules/pantalla-gigante/js/encendido.js',
             '/modules/pantalla-gigante/js/escenario.js',
         }

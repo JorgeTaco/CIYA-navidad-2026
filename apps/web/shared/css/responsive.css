@@ -84,7 +84,6 @@
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .btn, .card-link { transition: none; }
-  .wheel.spinning { animation-duration: .01s; }
 }
 
 @media print {

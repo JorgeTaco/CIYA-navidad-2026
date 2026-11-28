@@ -66,13 +66,36 @@
 .stage-song .material-symbols-outlined { color: var(--red); font-size: 1.45em; }
 .stage-song strong { color: var(--primary); }
 
+.stage-meter {
+  display: grid;
+  width: min(100%, 84cqh, 35rem);
+  justify-self: center;
+  justify-items: center;
+}
+.stage-content .stage-applause-peak {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: .15em .5em;
+  max-width: 100%;
+  margin: 0;
+  padding: .28em .65em;
+  border: 1px solid #e9d6b1;
+  border-radius: .65em;
+  background: #fff5e2;
+  color: #694316;
+  font-size: clamp(.65rem, min(1.8cqw, 2.8cqh), 1.25rem);
+  line-height: 1.2;
+  text-align: center;
+}
+.stage-applause-peak strong { color: var(--primary); font-size: 1.15em; font-variant-numeric: tabular-nums; }
 .stage-performance {
   position: relative;
   display: grid;
   container-type: inline-size;
-  width: min(100%, 90cqh, 35rem);
+  width: 100%;
   aspect-ratio: 1;
-  justify-self: center;
   place-items: center;
   background: radial-gradient(circle, transparent 41%, #fbc46545 51%, transparent 64%);
 }
@@ -86,6 +109,7 @@
 }
 .stage-applause-icon { width: 12cqw; color: var(--green); }
 .stage-applause-center .big-number { font-size: 18cqw; }
+.stage-applause-center .big-number.is-urgent { color: var(--red); }
 .stage-applause-label {
   padding: 1.25cqw 3.4cqw;
   border-radius: 999px;
@@ -106,7 +130,7 @@
   .stage-performer .villancico-details > div { padding-inline-start: 1.95rem; }
   .stage-performer .villancico-details .material-symbols-outlined { width: 1.55rem; font-size: 1rem; }
   .stage-performer .stage-song { font-size: clamp(.68rem, 3.05cqw, 1rem); }
-  .stage-performance { width: min(85%, 48cqh, 23rem); }
+  .stage-meter { width: min(85%, 45cqh, 23rem); }
 }
 
 @media (max-width: 620px) {
@@ -123,14 +147,14 @@
   .stage-screen:not(:fullscreen) .stage-performer .villancico-details .material-symbols-outlined { width: 1.55rem; font-size: 1rem; }
   .stage-screen:not(:fullscreen) .stage-performer .stage-divider { margin-block: .7rem; }
   .stage-screen:not(:fullscreen) .stage-performer .stage-song { margin-top: .85rem; font-size: clamp(.68rem, 3.05cqw, 1rem); }
-  .stage-screen:not(:fullscreen) .stage-performance { width: min(84%, 16rem); }
+  .stage-screen:not(:fullscreen) .stage-meter { width: min(84%, 16rem); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .stage-applause-center .bar > span { transition-duration: .15s; }
-  .stage-applause-ring { animation: stage-applause-drift 9s ease-in-out infinite alternate; }
-  @keyframes stage-applause-drift {
-    from { transform: rotate(-8deg); }
-    to { transform: rotate(8deg); }
+  .stage-applause-center .is-pulsing { animation: stage-countdown-pulse 1s ease-in-out infinite; }
+  @keyframes stage-countdown-pulse {
+    0%, 100% { transform: scale(1); }
+    35% { transform: scale(1.09); }
   }
 }

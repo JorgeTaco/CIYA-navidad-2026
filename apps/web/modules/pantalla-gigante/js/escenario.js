@@ -5,6 +5,7 @@
   const Sound = window.CIYA_SOUND;
   const esc = UI.escapeHtml;
   const Draw = window.CIYA_DRAW;
+  const Wheel = window.CIYA_WHEEL;
   const Ignite = window.CIYA_IGNITE;
   const localMode = location.origin === 'http://127.0.0.1:8080' &&
     new URLSearchParams(location.search).get('modo') === 'local';
@@ -27,7 +28,13 @@
 
   let activeTab = 'villancicos';
   const cron = { remaining: 180, running: false, timer: null };
-  const aplauso = { value: 0, db: null, stream: null, context: null, analyser: null, frame: null, data: null, spectrum: null };
+  const lastSeconds = 10;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const applausePeakPrefix = 'ciya2026:aplauso:pico:';
+  const applausePeaks = new Map();
+  const aplauso = {
+    value: 0, db: null, phase: 0, request: null, stream: null, context: null, analyser: null, spectrum: null, frame: null
+  };
   const rotacion = { timer: null, index: 0 };
   let draw = null;
   let lastDrawFrame = '';
@@ -160,7 +167,31 @@
       '</' + tag + '></div>' + holly + '</div>';
   }
 
-  function drawApplause(canvas, level, spectrum) {
+  function readPeak(groupId) {
+    try {
+      const stored = localStorage.getItem(applausePeakPrefix + groupId);
+      const db = stored?.trim() ? Number(stored) : NaN;
+      if (Number.isInteger(db) && db <= 0) return db;
+    } catch {}
+    return null;
+  }
+
+  function peakForGroup(groupId) {
+    if (!groupId) return null;
+    if (!applausePeaks.has(groupId)) applausePeaks.set(groupId, readPeak(groupId));
+    return applausePeaks.get(groupId);
+  }
+
+  function recordPeak(groupId, db) {
+    if (!groupId || db === null || db <= (peakForGroup(groupId) ?? -Infinity)) return;
+    const saved = readPeak(groupId);
+    const peak = Math.max(db, saved ?? -Infinity);
+    applausePeaks.set(groupId, peak);
+    if (peak === saved) return;
+    try { localStorage.setItem(applausePeakPrefix + groupId, String(peak)); } catch {}
+  }
+
+  function drawApplause(canvas, level, spectrum, phase) {
     if (!spectrum && canvas.dataset.level === String(level)) return;
     canvas.dataset.level = spectrum ? '' : String(level);
     const ctx = canvas.getContext('2d');
@@ -169,6 +200,11 @@
     const center = canvas.width / 2;
     const radius = canvas.width * .35;
     const intensity = level / 100;
+    function energyAt(x) {
+      if (!spectrum) return intensity;
+      const band = Math.floor((1 - x) / 2 * (spectrum.length - 1));
+      return intensity * (.4 + .6 * spectrum[band] / 255);
+    }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
     ctx.translate(center, center);
@@ -180,9 +216,9 @@
       const angle = index * 2 * Math.PI / 144;
       const x = Math.cos(angle);
       const y = Math.sin(angle);
-      const audio = spectrum ? spectrum[Math.floor((1 - x) / 2 * (spectrum.length - 1))] / 255 : intensity;
-      const wave = Math.abs(Math.sin(5 * angle) * Math.cos(3 * angle)) ** 3;
-      const tip = radius * (1.017 + .075 * wave + .11 * audio * (.25 + .75 * wave));
+      const audio = energyAt(x);
+      const wave = Math.abs(Math.sin(5 * angle + phase) * Math.cos(3 * angle - phase)) ** 3;
+      const tip = radius * (1.017 + .042 * wave + .17 * audio * (.35 + .65 * wave));
       ctx.moveTo(radius * x, radius * y);
       ctx.lineTo(tip * x, tip * y);
     }
@@ -192,9 +228,11 @@
       ctx.beginPath();
       for (let step = 0; step <= 144; step++) {
         const angle = step * 2 * Math.PI / 144;
-        const wave = Math.sin(6 * angle + layer * .6) + .45 * Math.sin(11 * angle);
-        const distance = radius * (1.035 + layer * .025 + wave * (.05 + .045 * intensity));
-        const x = distance * Math.cos(angle);
+        const cosine = Math.cos(angle);
+        const wave = Math.sin(6 * angle + phase + layer * .7) + .45 * Math.sin(11 * angle - phase);
+        const energy = energyAt(cosine);
+        const distance = radius * (1.037 + layer * .025 + energy * .1 + wave * (.023 + .115 * energy));
+        const x = distance * cosine;
         const y = distance * Math.sin(angle);
         if (step === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
@@ -207,6 +245,21 @@
     ctx.restore();
   }
 
+  function renderApplauseMeter(screen, groupId) {
+    const peak = peakForGroup(groupId);
+    const peakLabel = screen.querySelector('.stage-applause-peak strong');
+    const peakText = peak === null ? 'Sin medición' : peak + ' dBFS';
+    if (peakLabel.textContent !== peakText) peakLabel.textContent = peakText;
+
+    const bar = screen.querySelector('[role="progressbar"]');
+    bar.firstElementChild.style.width = aplauso.value + '%';
+    bar.setAttribute('aria-valuenow', Math.round(aplauso.value));
+    screen.querySelector('.stage-applause-center small').textContent = aplauso.analyser
+      ? aplauso.db === null ? 'Sin señal' : aplauso.db + ' dBFS'
+      : 'Nivel manual ' + Math.round(aplauso.value) + ' / 100';
+    drawApplause(screen.querySelector('.stage-applause-ring'), aplauso.value, aplauso.spectrum, aplauso.phase);
+  }
+
   function renderVillancicos(screen) {
     if (!screen.firstElementChild) {
       screen.innerHTML = `<div class="stage-villancicos">
@@ -214,14 +267,17 @@
           ${projectHeading('Competencia de', 'Villancicos', 'mic', 'strong')}
           <div id="stage-performer-details"></div>
         </div>
-        <div class="stage-performance">
-          <canvas class="stage-applause-ring" width="640" height="640" aria-hidden="true"></canvas>
-          <div class="stage-applause-center">
-            ${applauseIcon}
-            <div class="big-number" role="timer" aria-label="Tiempo restante"></div>
-            <span class="stage-applause-label">Aplausómetro</span>
-            <div class="bar" role="progressbar" aria-label="Nivel de aplausos" aria-valuemin="0" aria-valuemax="100"><span></span></div>
-            <small></small>
+        <div class="stage-meter">
+          <p class="stage-applause-peak">Pico del grupo <strong></strong></p>
+          <div class="stage-performance">
+            <canvas class="stage-applause-ring" width="640" height="640" aria-hidden="true"></canvas>
+            <div class="stage-applause-center">
+              ${applauseIcon}
+              <div class="big-number" role="timer" aria-label="Tiempo restante"></div>
+              <span class="stage-applause-label">Aplausómetro</span>
+              <div class="bar" role="progressbar" aria-label="Nivel de aplausos" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+              <small></small>
+            </div>
           </div>
         </div>
       </div>`;
@@ -244,13 +300,12 @@
       });
     });
 
-    screen.querySelector('[role="timer"]').textContent = formatTime(cron.remaining);
-    const bar = screen.querySelector('[role="progressbar"]');
-    bar.firstElementChild.style.width = aplauso.value + '%';
-    bar.setAttribute('aria-valuenow', Math.round(aplauso.value));
-    screen.querySelector('.stage-applause-center small').textContent = aplauso.db === null
-      ? 'Nivel manual ' + Math.round(aplauso.value) + ' / 100' : aplauso.db + ' dBFS';
-    drawApplause(screen.querySelector('.stage-applause-ring'), aplauso.value, aplauso.spectrum);
+    const timer = screen.querySelector('[role="timer"]');
+    const isUrgent = cron.remaining <= lastSeconds;
+    timer.textContent = formatTime(cron.remaining);
+    timer.classList.toggle('is-urgent', isUrgent);
+    timer.classList.toggle('is-pulsing', isUrgent && cron.running && cron.remaining > 0);
+    renderApplauseMeter(screen, group?.id);
   }
 
   function renderProjectedWish(screen) {
@@ -307,15 +362,12 @@
           return '<span class="stage-career ' + cls + '" style="--career-color:' + c.color + '">' + esc(c.sigla) + '</span>';
         }).join('') + '</div>';
     } else if (activeTab === 'ruleta') {
-      const pending = draw && draw.current;
-      const spinning = pending && pending.expiresAt === null;
-      const winner = !spinning && draw && (pending || draw.lastWinner);
-      screen.innerHTML = projectHeading('CIYA Navidad 2026', 'Gran Ruleta Digital', 'favorite') +
-        '<div class="wheel-wrap"><div class="wheel-pointer"></div><div class="wheel' + (spinning ? ' spinning' : '') + '"></div></div>' +
-        (winner ? '<h3 class="stage-winner">' + esc(winner.nombre) + '</h3>' : '') +
-        '<p class="muted">' + (winner ? esc(winner.number) + (pending ? ' · Preséntate: ' +
-          Math.max(0, Math.ceil((pending.expiresAt - Date.now()) / 1000)) + ' s' : '') :
-          spinning ? 'Girando…' : 'Listo para el siguiente giro') + '</p>';
+      if (!screen.firstElementChild) {
+        screen.innerHTML = projectHeading('CIYA Navidad 2026', 'Gran Ruleta Digital', 'favorite') +
+          '<div class="stage-wheel-projection"></div>';
+      }
+      Wheel.render(screen.querySelector('.stage-wheel-projection'), draw, spin,
+        !document.getElementById('ruleta-girar').disabled);
     } else {
       screen.innerHTML = projectHeading('Respaldo local', 'Modo contingencia', 'dashboard') + bow +
         '<p class="stage-backup-note">' + (draw ? 'Respaldo cargado. Ranking y sorteo disponibles sin red.' :
@@ -373,6 +425,7 @@
   }
 
   function stopMic() {
+    aplauso.request = null;
     if (aplauso.frame) cancelAnimationFrame(aplauso.frame);
     if (aplauso.stream) aplauso.stream.getTracks().forEach(function (track) { track.stop(); });
     if (aplauso.context) aplauso.context.close().catch(function () {});
@@ -381,8 +434,11 @@
     aplauso.context = null;
     aplauso.analyser = null;
     aplauso.spectrum = null;
+    aplauso.phase = 0;
     aplauso.value = 0;
     aplauso.db = null;
+    document.getElementById('aplauso-manual').value = 0;
+    document.getElementById('aplauso-bar').style.width = '0%';
     document.getElementById('mic-estado').textContent = 'Micrófono detenido. Usa el control manual.';
     renderStage();
   }
@@ -393,39 +449,60 @@
       UI.toast('Este navegador no expone micrófono; usa el control manual', 'bad');
       return;
     }
+    const request = {};
+    aplauso.request = request;
     try {
-      aplauso.stream = await navigator.mediaDevices.getUserMedia({ audio: { autoGainControl: false, noiseSuppression: false, echoCancellation: false } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { autoGainControl: false, noiseSuppression: false, echoCancellation: false } });
+      if (aplauso.request !== request) {
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        return;
+      }
+      aplauso.stream = stream;
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       aplauso.context = new AudioContextClass();
       const source = aplauso.context.createMediaStreamSource(aplauso.stream);
-      aplauso.analyser = aplauso.context.createAnalyser();
-      aplauso.analyser.fftSize = 256;
-      aplauso.data = new Uint8Array(aplauso.analyser.fftSize);
-      aplauso.spectrum = new Uint8Array(aplauso.analyser.frequencyBinCount);
-      source.connect(aplauso.analyser);
-      document.getElementById('mic-estado').textContent = 'Micrófono activo: nivel relativo en dBFS.';
-      let lastRender = 0;
+      const analyser = aplauso.context.createAnalyser();
+      aplauso.analyser = analyser;
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = .55;
+      const samples = new Float32Array(analyser.fftSize);
+      const spectrum = new Uint8Array(analyser.frequencyBinCount);
+      aplauso.spectrum = spectrum;
+      source.connect(analyser);
+      document.getElementById('mic-estado').textContent = 'Micrófono activo. Se guarda el pico en dBFS del grupo en pantalla.';
+      const groupSelect = document.getElementById('vil-grupo-activo');
+      const slider = document.getElementById('aplauso-manual');
+      const operatorBar = document.getElementById('aplauso-bar');
+      const screen = document.getElementById('stage-content');
+      let lastRender = performance.now();
       const loop = function (now) {
-        aplauso.analyser.getByteTimeDomainData(aplauso.data);
+        analyser.getFloatTimeDomainData(samples);
         let sum = 0;
-        for (let i = 0; i < aplauso.data.length; i++) {
-          const value = (aplauso.data[i] - 128) / 128;
-          sum += value * value;
-        }
-        const rms = Math.sqrt(sum / aplauso.data.length);
-        aplauso.db = rms > 0 ? Math.max(-60, Math.round(20 * Math.log10(rms))) : -60;
-        aplauso.value = (aplauso.db + 60) / 60 * 100;
-        document.getElementById('aplauso-manual').value = aplauso.value;
-        document.getElementById('aplauso-bar').style.width = aplauso.value + '%';
-        if (activeTab === 'villancicos' && now - lastRender > 90) {
+        for (const sample of samples) sum += sample * sample;
+        const rms = Math.sqrt(sum / samples.length);
+        aplauso.db = rms > 0 ? Math.min(0, Math.round(20 * Math.log10(rms))) : null;
+        aplauso.value = Math.max(0, ((aplauso.db ?? -60) + 60) / 60 * 100);
+
+        const groupId = groupSelect.value;
+        const onStage = activeTab === 'villancicos' && !document.hidden;
+        if (onStage) recordPeak(groupId, aplauso.db);
+        const elapsed = now - lastRender;
+        if (elapsed >= (reducedMotion.matches ? 100 : 30)) {
           lastRender = now;
-          aplauso.analyser.getByteFrequencyData(aplauso.spectrum);
-          renderStage();
+          slider.value = aplauso.value;
+          operatorBar.style.width = aplauso.value + '%';
+          if (onStage) {
+            analyser.getByteFrequencyData(spectrum);
+            aplauso.phase = reducedMotion.matches ? 0 :
+              (aplauso.phase + Math.min(elapsed, 50) * aplauso.value / 12000) % (2 * Math.PI);
+            renderApplauseMeter(screen, groupId);
+          }
         }
         aplauso.frame = requestAnimationFrame(loop);
       };
       aplauso.frame = requestAnimationFrame(loop);
     } catch (error) {
+      if (aplauso.request !== request) return;
       stopMic();
       UI.toast('No se pudo activar el micrófono: ' + error.message, 'bad');
     }
@@ -476,6 +553,7 @@
     try { action(); }
     catch (error) {
       document.getElementById('ruleta-girar').disabled = true;
+      document.querySelector('.stage-wheel-trigger')?.setAttribute('disabled', '');
       UI.toast('Sorteo detenido: ' + error.message, 'bad');
       return false;
     }
@@ -483,7 +561,7 @@
   }
 
   function spin() {
-    if (!draw || draw.current) return;
+    if (!draw || draw.current || document.getElementById('ruleta-girar').disabled) return;
     if (!Draw.eligible(draw).length) return UI.toast('No quedan boletos elegibles.', 'warn');
     Sound.enable();
     drawSafely(function () {
@@ -606,7 +684,7 @@
     document.getElementById('mic-stop').addEventListener('click', stopMic);
     document.getElementById('aplauso-manual').addEventListener('input', function (event) {
       const value = Number(event.target.value);
-      if (aplauso.stream) stopMic();
+      if (aplauso.request) stopMic();
       event.target.value = value;
       aplauso.value = value;
       document.getElementById('aplauso-bar').style.width = aplauso.value + '%';

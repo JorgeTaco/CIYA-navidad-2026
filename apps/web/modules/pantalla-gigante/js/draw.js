@@ -2,6 +2,8 @@
   'use strict';
   const key = 'ciya2026:draw:v2';
   const event = 'ciya-navidad-2026';
+  const maxWheelSlices = 12;
+  const spinDurationMs = 4100;
 
   function validate(snapshot) {
     const careerIds = window.CIYA_DATA.carreras.map(function (career) { return career.id; });
@@ -70,6 +72,26 @@
     return draw.snapshot.tickets.filter(function (ticket) { return !excluded.has(ticket.person); });
   }
 
+  function wheelLayout(pool, index) {
+    return {
+      total: pool.length,
+      index: index,
+      names: pool.length <= maxWheelSlices ? pool.map(function (ticket) { return ticket.nombre; }) : []
+    };
+  }
+
+  function wheel(draw) {
+    const saved = draw?.wheel;
+    if ((draw?.current || draw?.lastWinner) && saved && Number.isSafeInteger(saved.total) && saved.total > 0 &&
+        Number.isInteger(saved.index) && saved.index >= 0 && saved.index < saved.total && Array.isArray(saved.names) &&
+        saved.names.length === (saved.total <= maxWheelSlices ? saved.total : 0) &&
+        saved.names.every(function (name) { return typeof name === 'string'; })) return saved;
+
+    const pool = eligible(draw);
+    const index = draw?.current ? pool.findIndex(function (ticket) { return ticket.number === draw.current.number; }) : -1;
+    return wheelLayout(pool, index);
+  }
+
   function randomIndex(size) {
     const limit = 2 ** 32 - (2 ** 32 % size);
     const buffer = new Uint32Array(1);
@@ -81,11 +103,12 @@
     if (!draw || draw.current) return draw;
     const pool = eligible(draw);
     if (!pool.length) return draw.retry ? save({ ...draw, retry: false, excluded: [] }) : draw;
-    const chosen = pool[randomIndex(pool.length)];
+    const index = randomIndex(pool.length);
+    const chosen = pool[index];
     const reward = draw.retry ? draw.history.at(-1).premio : prize;
     return save({ ...draw, current: { ...chosen, premio: reward || 'Premio Sorpresa CIYA 2026',
-      revealAt: now + 4100, expiresAt: null },
-      retry: false, lastWinner: null });
+      revealAt: now + spinDurationMs, expiresAt: null },
+      wheel: wheelLayout(pool, index), retry: false, lastWinner: null });
   }
 
   function reveal(draw, now) {
@@ -103,5 +126,5 @@
       history: [...draw.history, record], excluded: delivered ? [] : [...draw.excluded, record.person], retry: !delivered });
   }
 
-  window.CIYA_DRAW = { validate, load, install, eligible, start, reveal, finish };
+  window.CIYA_DRAW = { validate, load, install, eligible, start, reveal, finish, wheel, maxWheelSlices, spinDurationMs };
 })();

@@ -98,17 +98,33 @@ el backend es el proyecto Supabase de `supabase/`.
   vista previa conserva el formato 16:9 en escritorio y se adapta a una
   columna para Villancicos en pantallas estrechas.
 - En **Villancicos**, los datos del grupo acompañan un aplausómetro dorado y
-  circular con el cronómetro al centro. El anillo responde al control manual
-  y al espectro del micrófono cuando el operador lo activa.
+  circular con el cronómetro al centro. Las ondas exteriores reaccionan al
+  nivel y al espectro del micrófono o al nivel ajustado con el control manual.
+  Encima del círculo se muestra el mayor nivel en dBFS captado por el
+  micrófono mientras el grupo está en pantalla. Cada pico queda en el
+  navegador de Escenario y se recupera al cambiar de grupo o recargar.
+  Los dBFS indican el nivel digital del micrófono. En los últimos 10 segundos
+  de una cuenta activa, el cronómetro se vuelve rojo y palpita.
 - La nieve cae dentro de la superficie proyectada y continúa en pantalla
-  completa y al cambiar de actividad. Con movimiento reducido, la nieve y el
-  anillo se muestran sin movimiento decorativo. La consola local dibuja estos
-  efectos con sus propios recursos.
+  completa y al cambiar de actividad. Con movimiento reducido, la nieve se
+  queda estática y el aviso del cronómetro se muestra en rojo. La consola
+  local dibuja estos efectos con sus propios recursos.
 - En **Encendido 5 en 1**, el operador inicia la cuenta de 10 segundos con
   el botón **Iniciar cuenta regresiva** o con la barra espaciadora al tener
   activa esa pestaña. Al llegar a cero, la proyección muestra la secuencia
   de las cinco carreras con audio local. El control de la cuenta vive en
   `pantalla-gigante` y también funciona en la consola sin red.
+- La **Gran Ruleta Digital** usa el marco rojo iluminado, el lazo y el
+  puntero verde de `preview.html`. Con hasta 12 boletos, se muestra una versión
+  abreviada de cada nombre, ajustada a su sector. Con más boletos, se
+  muestran hasta 12 rangos numerados según su posición, con sectores
+  proporcionales a la cantidad de boletos de cada rango. Cada boleto
+  conserva su oportunidad de ganar.
+- El puntero se detiene en el sector del boleto sorteado y se muestra el
+  nombre completo en un panel a la derecha de la rueda. En pantallas
+  verticales, el panel baja para aprovechar el ancho. El lazo también
+  permite iniciar el sorteo. El resultado se recupera al recargar la
+  consola local con el sorteo en marcha o el premio ya entregado.
 - El meme de Cheems de la **Ruta QR** muestra la coordinación del
   Encendido 5 en 1. Se conserva el enlace de los QR impresos.
 
