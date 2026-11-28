@@ -21,8 +21,9 @@ hall. El sistema permite registrar y sellar en cualquier fecha.
   **Reiniciar un QR Dorado**, elegir el QR afectado y confirmar la cantidad de
   boletos a retirar. Luego se vuelve a escanear el QR impreso y se realiza el
   canje correcto en Recepción. Resolver los canjes pendientes antes del sellado.
-- Al terminar la atención, confirmar el cierre de recepción y descargar el
-  respaldo sellado desde Escenario.
+- Al terminar la atención, confirmar el cierre de recepción. En **Escenario →
+  Gran Ruleta → Boletos de Recepción**, revisar los contadores, escribir el
+  premio y pulsar **Girar ruleta**.
 - Escenario sin red: `python3 tools/local-stage.py` y abrir
   `http://127.0.0.1:8080/escenario.html?modo=local`.
 - 17:45–18:25: villancicos.
@@ -38,8 +39,9 @@ laptop de escenario.
 
 1. Ejecutar `bash scripts/check.sh` para comprobar el respaldo, la ruleta,
    el servidor local, la linterna y la cuenta de Encendido.
-2. En la instancia de ensayo, sellar recepción y descargar el JSON desde la
-   consola conectada. Abrir la consola local e importar ese mismo archivo.
+2. En la instancia de ensayo, sellar recepción, comprobar los boletos en la
+   ruleta conectada y descargar el JSON desde **Respaldo local**. Para ensayar la
+   contingencia, abrir la consola local e importar ese archivo.
 3. Desconectar internet de la laptop. Comparar el marcador y el número de boletos
    con el cierre. Girar, recargar durante los 45 segundos de comparecencia y
    comprobar el nuevo giro por ausencia. Entregar un premio y verificar que el

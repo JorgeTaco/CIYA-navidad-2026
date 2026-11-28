@@ -241,7 +241,7 @@
     if (element.textContent !== text) element.textContent = text;
   }
 
-  function render(container, draw, spin, canSpin) {
+  function render(container, draw, spin, canSpin, officialMessage) {
     let state = projections.get(container);
     if (!state) {
       state = createProjection(container, spin);
@@ -266,7 +266,7 @@
     state.button.disabled = !canSpin;
     state.ranges.hidden = layout.total <= Draw.maxWheelSlices;
     showText(state.status, winner ? 'Ganador' : spinning ? 'Girando…' :
-      !draw ? 'Carga el respaldo sellado para comenzar.' :
+      (!draw || (!draw.snapshot && draw.source !== 'manual')) ? (officialMessage || 'Carga el respaldo sellado para comenzar.') :
         layout.total ? 'Listo para girar' : draw.source === 'manual' && !draw.tickets.length ?
           'Agrega participantes para comenzar.' : 'No quedan boletos elegibles.');
 

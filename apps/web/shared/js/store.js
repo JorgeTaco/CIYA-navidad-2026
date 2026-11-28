@@ -357,6 +357,9 @@
         await load();
       }
     },
+    officialDraw(command, revision, prize) {
+      return rpc('ciya_official_draw', { command, expected_revision: revision, prize: prize ?? null }, true);
+    },
     newRequestId: uuid,
     searchAccreditedStudents: function (term) {
       return rpc('ciya_reception_search', { term }, true);

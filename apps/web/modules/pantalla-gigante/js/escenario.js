@@ -42,6 +42,8 @@
   const prizeDraftKey = 'ciya2026:ruleta:premio:';
   let drawSource = 'recepcion';
   let drawTimer = null;
+  let officialRequest = false;
+  let nextOfficialAdvance = 0;
   let lastDrawFrame = '';
   let lastTick = 0;
 
@@ -125,10 +127,8 @@
                 </select>
               </div>
               <div id="ruleta-recepcion">
-                <p class="hint" id="ruleta-recepcion-ayuda"></p>
-                ${localMode ? '<button type="button" class="btn ghost small" id="ruleta-abrir-respaldo">Ir a cargar respaldo</button>' :
-                  '<div class="row"><button type="button" class="btn ghost small" id="ruleta-descargar">Descargar respaldo</button>' +
-                  '<a class="btn ghost small" href="http://127.0.0.1:8080/escenario.html?modo=local">Abrir consola local</a></div>'}
+                <p class="hint" id="ruleta-recepcion-ayuda" role="status"></p>
+                ${localMode ? '<button type="button" class="btn ghost small" id="ruleta-abrir-respaldo">Ir a cargar respaldo</button>' : ''}
               </div>
               <div id="ruleta-manual" hidden>
                 <form id="ruleta-participante">
@@ -152,11 +152,12 @@
 
             <section class="card tab-panel" id="panel-respaldo" data-panel="respaldo" role="tabpanel" aria-labelledby="tab-respaldo" hidden>
               <h2>Respaldo local</h2>
-              <p class="muted">Cuando Recepción selle los datos, descarga el JSON con los boletos y el marcador final de donaciones. La ruleta, el ranking y el encendido siguen funcionando sin internet.</p>
+              <p class="muted">El JSON del cierre permite preparar la ruleta y el ranking para una contingencia sin internet.</p>
               <button class="btn primary wide" id="backup-download" disabled>Descargar Respaldo Local (JSON)</button>
               <div class="field" style="margin-top:1rem"><label for="backup-file">Restaurar desde archivo</label><input id="backup-file" type="file" accept="application/json,.json"></div>
               <button class="btn wide" id="backup-load">Cargar respaldo</button>
-              <p class="hint" style="margin-top:1rem">Importa el respaldo en la consola local. Usa una sola pestaña para operar el sorteo.</p>
+              <p class="hint" style="margin-top:1rem">${localMode ? 'Selecciona el JSON descargado al cambiar al modo sin conexión.' :
+                'Para el sorteo conectado, abre Gran Ruleta. Descarga el respaldo si necesitas preparar la contingencia.'}</p>
             </section>
           </div>
         </div>
@@ -169,12 +170,12 @@
   }
 
   function wishes() {
-    const official = draws.recepcion;
+    const official = localMode ? draws.recepcion : null;
     return official ? (official.snapshot.wishes || []) : Store.get().deseos.filter(function (wish) { return wish.aprobado; });
   }
 
   function ranking() {
-    return draws.recepcion ? draws.recepcion.snapshot.ranking : Store.ranking();
+    return localMode && draws.recepcion ? draws.recepcion.snapshot.ranking : Store.ranking();
   }
 
   function activeGroup() {
@@ -397,10 +398,12 @@
       }
       screen.querySelector('.stage-eyebrow').textContent = drawSource === 'manual' ? 'Lista manual' : 'CIYA Navidad 2026';
       Wheel.render(screen.querySelector('.stage-wheel-projection'), draws[drawSource], spin,
-        !document.getElementById('ruleta-girar').disabled);
+        !document.getElementById('ruleta-girar').disabled, connectedOfficial() ?
+          document.getElementById('ruleta-recepcion-ayuda').textContent : null);
     } else {
       screen.innerHTML = projectHeading('Respaldo local', 'Modo contingencia', 'dashboard') + bow +
-        '<p class="stage-backup-note">' + (draws.recepcion ? 'Respaldo cargado. Ranking y sorteo disponibles sin red.' :
+        '<p class="stage-backup-note">' + (localMode && draws.recepcion ? 'Respaldo cargado. Ranking y sorteo disponibles sin red.' :
+          officialSnapshot() ? 'Respaldo del cierre disponible para descarga.' :
           'Descarga el JSON cuando Recepción selle los datos.') + '</p>';
     }
   }
@@ -559,12 +562,19 @@
     let draw = draws[drawSource];
     if (!draw) return;
     const now = Date.now();
-    if (!document.hidden && activeTab === 'ruleta') draw = Draw.reveal(draw, now);
-    if (draw.current && draw.current.expiresAt !== null && now >= draw.current.expiresAt) {
-      draw = Draw.finish(draw, 'sin comparecencia', now);
+    const visible = !document.hidden && activeTab === 'ruleta';
+    if (connectedOfficial()) {
+      const pending = draw.current;
+      const due = pending ? now >= (pending.expiresAt ?? pending.revealAt) : draw.retry && draw.snapshot;
+      if (visible && due && now >= nextOfficialAdvance) requestOfficialDraw('advance');
+    } else {
+      if (visible) draw = Draw.reveal(draw, now);
+      if (draw.current && draw.current.expiresAt !== null && now >= draw.current.expiresAt) {
+        draw = Draw.finish(draw, 'sin comparecencia', now);
+      }
+      if (draw.retry) draw = Draw.start(draw, now);
+      draws[drawSource] = draw;
     }
-    if (draw.retry) draw = Draw.start(draw, now);
-    draws[drawSource] = draw;
     const pending = draw.current;
     const spinning = pending && pending.expiresAt === null;
     const frame = pending ? pending.number + ':' + (spinning ? 'spin' : Math.ceil((pending.expiresAt - now) / 1000)) :
@@ -578,6 +588,37 @@
       lastDrawFrame = frame;
       renderRuleta();
       if (activeTab === 'ruleta') renderStage();
+    }
+  }
+
+  function connectedOfficial() {
+    return !localMode && drawSource === 'recepcion';
+  }
+
+  function syncOfficialDraw(state) {
+    const official = state.officialDraw;
+    if (!localMode && official && official.revision >= (draws.recepcion?.revision ?? -1)) {
+      draws.recepcion = { ...official, snapshot: state.snapshot };
+    }
+  }
+
+  async function requestOfficialDraw(command, prize) {
+    if (officialRequest || !Store.isRemote() || !draws.recepcion) return;
+    officialRequest = true;
+    nextOfficialAdvance = Date.now() + 500;
+    renderRuleta();
+    renderStage();
+    try {
+      const result = await Store.officialDraw(command, draws.recepcion.revision, prize);
+      syncOfficialDraw(result);
+    } catch (error) {
+      nextOfficialAdvance = Date.now() + 3000;
+      UI.toast(error.message, 'bad');
+    } finally {
+      officialRequest = false;
+      updateDraw();
+      renderRuleta();
+      renderStage();
     }
   }
 
@@ -612,26 +653,38 @@
   }
 
   function officialSnapshot() {
-    return draws.recepcion?.snapshot || Store.get().snapshot;
+    return draws.recepcion ? draws.recepcion.snapshot : Store.get().snapshot;
+  }
+
+  function canDownloadOfficialSnapshot() {
+    return Boolean(officialSnapshot() && (localMode || (!draws.recepcion?.current && !draws.recepcion?.retry && !officialRequest)));
   }
 
   function downloadOfficialSnapshot() {
     const snapshot = officialSnapshot();
     if (!snapshot) return UI.toast('Recepción debe sellar los datos para generar el respaldo.', 'warn');
-    UI.download('ciya2026-escenario-v2.json', JSON.stringify(snapshot, null, 2));
+    if (!canDownloadOfficialSnapshot()) return UI.toast('Descarga el respaldo entre premios.', 'warn');
+    const awarded = new Set(snapshot.awarded || []);
+    for (const result of draws.recepcion?.history || []) {
+      if (result.estado === 'entregado') awarded.add(result.person);
+    }
+    const backup = awarded.size ? { ...snapshot, awarded: [...awarded] } : snapshot;
+    UI.download('ciya2026-escenario-v2.json', JSON.stringify(backup, null, 2));
   }
 
   function renderOfficialInstructions(draw) {
     const hint = document.getElementById('ruleta-recepcion-ayuda');
+    let message;
     if (localMode) {
-      hint.textContent = draw ? 'Boletos del respaldo sellado cargados.' :
+      message = draw ? 'Boletos del respaldo sellado cargados.' :
         'Importa el JSON sellado de Recepción para cargar los boletos del sorteo oficial.';
     } else {
-      const snapshot = officialSnapshot();
-      document.getElementById('ruleta-descargar').disabled = !snapshot;
-      hint.textContent = snapshot ? 'Descarga los boletos sellados. Importa el respaldo y prepara el premio en la consola local.' :
-        'Al sellar Recepción podrás descargar los boletos oficiales para la consola local.';
+      if (!Store.isRemote()) message = 'Esperando conexión para sincronizar el sorteo oficial.';
+      else if (!draw && Store.get().snapshot) message = 'El sorteo conectado requiere la migración 0019 en Supabase.';
+      else if (!draw?.snapshot) message = 'Cierra Recepción Solidaria. Los boletos oficiales se cargarán automáticamente.';
+      else message = 'Boletos de Recepción cargados. Escribe el premio y pulsa Girar ruleta.';
     }
+    if (hint.textContent !== message) hint.textContent = message;
   }
 
   function renderManualParticipants(draw, busy) {
@@ -654,7 +707,7 @@
   function setupDrawControls() {
     const source = document.getElementById('ruleta-fuente');
     source.addEventListener('change', function () {
-      if (draws[drawSource]?.current || draws[drawSource]?.retry) {
+      if (officialRequest || draws[drawSource]?.current || draws[drawSource]?.retry) {
         source.value = drawSource;
         return;
       }
@@ -703,8 +756,6 @@
         document.getElementById('tab-respaldo').click();
         document.getElementById('backup-file').focus();
       });
-    } else {
-      document.getElementById('ruleta-descargar').addEventListener('click', downloadOfficialSnapshot);
     }
     document.getElementById('ruleta-girar').addEventListener('click', spin);
   }
@@ -714,8 +765,12 @@
     if (!draw || draw.current || document.getElementById('ruleta-girar').disabled) return;
     if (!Draw.eligible(draw).length) return UI.toast('No quedan boletos elegibles.', 'warn');
     Sound.enable();
+    const prize = document.getElementById('ruleta-premio').value.trim();
+    if (connectedOfficial()) {
+      requestOfficialDraw('start', prize);
+      return;
+    }
     drawSafely(function () {
-      const prize = document.getElementById('ruleta-premio').value.trim();
       draws[drawSource] = Draw.start(draw, Date.now(), prize);
       ensureDrawTimer();
       updateDraw();
@@ -729,7 +784,7 @@
     const spinning = pending && pending.expiresAt === null;
     const history = draw ? draw.history : [];
     const prize = document.getElementById('ruleta-premio');
-    const busy = Boolean(pending || draw?.retry);
+    const busy = Boolean(pending || draw?.retry || (connectedOfficial() && officialRequest));
     const manual = drawSource === 'manual';
     const source = document.getElementById('ruleta-fuente');
     source.value = drawSource;
@@ -739,12 +794,14 @@
     prize.disabled = busy;
     const prizeValue = pending ? pending.premio : prizeDrafts[drawSource];
     if (prize.value !== prizeValue) prize.value = prizeValue;
-    document.getElementById('ruleta-girar').disabled = !draw || busy || !eligible.length;
+    document.getElementById('ruleta-girar').disabled = !draw || busy || !eligible.length ||
+      (connectedOfficial() && (!Store.isRemote() || !draw.snapshot));
     if (manual) renderManualParticipants(draw, busy);
     else renderOfficialInstructions(draw);
     document.getElementById('ruleta-boletos').textContent = eligible.length;
     document.getElementById('ruleta-personas').textContent = new Set(eligible.map(function (ticket) { return ticket.person; })).size;
     document.getElementById('ruleta-entregados').textContent = history.filter(function (record) { return record.estado === 'entregado'; }).length;
+    document.getElementById('backup-download').disabled = !canDownloadOfficialSnapshot();
     if (pending && !spinning) {
       UI.renderWhenChanged('ruleta-resultado', [drawSource, pending.number, pending.revealAt], function (result) {
         result.innerHTML = '<p><strong>' + esc(pending.nombre) + '</strong> · ' + esc(pending.number) + '</p>' +
@@ -753,6 +810,12 @@
           '<button class="btn danger small" id="premio-ausente">Ausente · volver a girar</button></div>';
         [['premio-entregado', 'entregado'], ['premio-ausente', 'ausente']].forEach(function ([id, status]) {
           document.getElementById(id).onclick = function () {
+            if (connectedOfficial()) {
+              const current = draws.recepcion.current;
+              if (current?.number !== pending.number || current.revealAt !== pending.revealAt) return;
+              requestOfficialDraw(status === 'entregado' ? 'delivered' : 'absent');
+              return;
+            }
             drawSafely(function () {
               draws[drawSource] = Draw.finish(draws[drawSource], status, Date.now());
               updateDraw();
@@ -762,9 +825,13 @@
       });
       const seconds = Math.max(0, Math.ceil((pending.expiresAt - Date.now()) / 1000));
       document.getElementById('ruleta-comparecencia').textContent = seconds + ' segundos para presentarse';
+      if (connectedOfficial()) {
+        document.getElementById('premio-entregado').disabled = officialRequest || !Store.isRemote();
+        document.getElementById('premio-ausente').disabled = officialRequest || !Store.isRemote();
+      }
     } else {
       const message = manual && !draw?.tickets.length ? 'Agrega un participante para habilitar el giro.' :
-        !draw ? '' :
+        !draw || (connectedOfficial() && !draw.snapshot && !pending) ? '' :
         spinning ? 'Girando…' : eligible.length ? 'Listo para girar.' : 'No quedan boletos elegibles.';
       UI.renderWhenChanged('ruleta-resultado', message, function (result) { result.textContent = message; });
     }
@@ -776,6 +843,7 @@
   }
 
   function render(state) {
+    syncOfficialDraw(state);
     const select = document.getElementById('vil-grupo-activo');
     const previous = select.value;
     select.innerHTML = state.groups.length ? state.groups.slice().sort(function (a, b) { return a.orden - b.orden; }).map(function (g) {
@@ -792,8 +860,6 @@
     document.getElementById('deseos-lista').innerHTML = wishes().map(function (wish) {
       return '<blockquote>“' + esc(wish.frase) + '” — ' + esc(wish.nombre) + '</blockquote>';
     }).join('') || '<p class="empty">Sin frases aprobadas.</p>';
-    document.getElementById('backup-download').disabled = !state.snapshot && !draws.recepcion;
-
     renderRuleta();
     Ignite.renderSequence();
     renderStage();

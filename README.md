@@ -123,8 +123,9 @@ el backend es el proyecto Supabase de `supabase/`.
 - El puntero se detiene en el sector del boleto sorteado y se muestra el
   nombre completo en un panel a la derecha de la rueda. En pantallas
   verticales, el panel baja para aprovechar el ancho. El lazo también
-  permite iniciar el sorteo. El resultado se recupera al recargar la
-  consola local con el sorteo en marcha o el premio ya entregado.
+  permite iniciar el sorteo. Los giros oficiales conectados se guardan en
+  Supabase y se recuperan al recargar Escenario o iniciar sesión en otra
+  pestaña.
 - El meme de Cheems de la **Ruta QR** muestra la coordinación del
   Encendido 5 en 1. Se conserva el enlace de los QR impresos.
 
@@ -229,7 +230,8 @@ CIYA-navidad-2026/
 │  │  ├─ 0015_donaciones_con_acreditacion.sql # búsqueda y acreditación previa para donar
 │  │  ├─ 0016_edicion_muro_empatia.sql # consulta y edición de mensajes por Recepción
 │  │  ├─ 0017_habilitar_reinicio_qr_operacion.sql # corrección de canjes por Administración
-│  │  └─ 0018_reabrir_recepcion.sql # reapertura y renovación del respaldo de Escenario
+│  │  ├─ 0018_reabrir_recepcion.sql # reapertura y renovación del respaldo de Escenario
+│  │  └─ 0019_ruleta_oficial_en_linea.sql # sorteo oficial dentro de Escenario
 │  └─ functions/ciya-receipts/     # Edge Function → Brevo
 ├─ tests/
 │  └─ unit/                        # draw, ui, lantern-matrix, ignition, sound y local-stage
@@ -268,7 +270,7 @@ CIYA-navidad-2026/
 | --- | --- | --- |
 | Estudiantes y Docentes (Asistentes) | Portal móvil responsive: Mar de Linternas, inscripción de villancicos, buzón “Compilando Deseos 2027” y Ruta de Códigos QR. | `apps/web/portal.html`, `modules/portal-linterna/`, `modules/formularios-datos/js/inscripciones.js`, `modules/formularios-datos/js/buzon.js` y `qr.html`; acciones públicas `group` y `wish`. |
 | Equipo de Recepción (Delegados Estudiantiles de Industrial) | Panel para acreditar asistentes, confirmar mensajes del muro, registrar donaciones, canjear QR Dorados y gestionar el cierre en cualquier fecha. | `recepcion.html` y `recepcion.js`; rol `recepcion`; acciones `checkin`, `donate`, `redeem` y `seal`; RPC `ciya_reopen_reception`. |
-| Equipo de Producción / Escenario (Sistemas y Software) | Consola de proyección para ranking en vivo, villancicos, Encendido 5 en 1 y Gran Ruleta Digital. | `escenario.html` y `modules/pantalla-gigante/`; rol `escenario`; modo local sin red. |
+| Equipo de Producción / Escenario (Sistemas y Software) | Consola de proyección para ranking en vivo, villancicos, Encendido 5 en 1 y Gran Ruleta Digital. | `escenario.html` y `modules/pantalla-gigante/`; rol `escenario`; sorteo conectado y respaldo local. |
 | Docentes Organizadores y Asociación Estudiantil (Curadores) | Vista privada del buzón para moderar, aprobar y exportar las frases en enero. | `admin.html` y `admin.js`; rol `admin`; acción `moderate`; CSV de deseos aprobados o todos. |
 
 Las funciones `ciya_access` y `ciya_write` validan los roles en Supabase.
@@ -432,6 +434,7 @@ El historial de `supabase/migrations/` incluye estas versiones.
 | `0016_edicion_muro_empatia.sql` | Consulta y edición del mensaje del Muro para acreditados, con asignación única del boleto base |
 | `0017_habilitar_reinicio_qr_operacion.sql` | Habilita la corrección de canjes de QR Dorados para Administración |
 | `0018_reabrir_recepcion.sql` | Permite reabrir Recepción y generar un respaldo actualizado al volver a cerrar |
+| `0019_ruleta_oficial_en_linea.sql` | Usa el cierre más reciente y guarda los giros y premios del sorteo oficial en Supabase |
 
 Para cambios posteriores del esquema, agrega una migración nueva y aplica las
 pendientes con `bash scripts/migrate.sh --apply`.
@@ -492,13 +495,10 @@ la ruta correspondiente y conservan sus parámetros y fragmentos.
   Solidaria** admite acreditaciones, mensajes del Muro de la Empatía,
   donaciones y canjes hasta sellar los datos.
 - Cuando terminen los registros, confirma el cierre desde **Recepción
-  Solidaria** en cualquier fecha y descarga el JSON versión 2 desde
-  **Escenario**. Para corregir o agregar registros después de un cierre, usa
-  **Recepción Solidaria → Resumen → Abrir recepción** y confirma. Se conservan
-  los registros y los boletos emitidos. Al cerrar de nuevo, descarga el nuevo
-  JSON e impórtalo en Escenario. Una copia anterior queda desactualizada. La
-  consola permite cargar el respaldo más reciente entre giros y conserva el
-  historial de premios entregados.
+  Solidaria**. **Boletos de Recepción** se actualiza automáticamente con el
+  cierre. Para corregir o agregar registros, usa **Resumen → Abrir recepción**.
+  Al cerrar otra vez, los nuevos boletos quedan disponibles para los siguientes
+  giros y se conserva el historial de premios entregados.
 - Sin red: `python3 tools/local-stage.py` y abrir
   `http://127.0.0.1:8080/escenario.html?modo=local` con usuario `escenario`.
 - 18:20: proyectar el QR de la linterna. 18:25–18:55: acto central.
@@ -519,12 +519,16 @@ documentos fuente prevalece el cronograma de las bases oficiales.
   comparecencia. Pulsa **Girar ruleta**. Después elige **Premio entregado**
   o **Ausente · volver a girar**. Para sortear otro premio, edita el campo
   antes del siguiente giro.
-- Para usar **Boletos de Recepción** en el sorteo oficial, sella Recepción
-  Solidaria y pulsa **Descargar respaldo** desde el panel conectado.
-  En la consola local, abre **Respaldo local**, selecciona el JSON y pulsa
-  **Cargar respaldo**. Ve a **Gran Ruleta** para escribir el premio y girar
-  con los boletos importados. Esta lista tiene su propio historial y conserva
-  los boletos extra de cada estudiante.
+- Para el sorteo oficial, sella **Recepción Solidaria** y abre **Escenario →
+  Gran Ruleta → Boletos de Recepción**. Los contadores reflejan el último cierre
+  y los boletos extra. Escribe el premio y gira desde esa misma vista.
+- Las pestañas conectadas comparten el giro y sus resultados. Entregar un premio
+  excluye los boletos de esa persona de los siguientes giros. Si Recepción
+  vuelve a abrir, puedes resolver el premio en curso y los siguientes giros
+  quedan disponibles al nuevo cierre.
+- Como contingencia, **Respaldo local** permite descargar el JSON entre giros.
+  La copia incluye las exclusiones de los ganadores registrados al descargarla.
+  Si trasladas la operación a la consola sin conexión, continúa allí el sorteo.
 
 ## Verificación
 

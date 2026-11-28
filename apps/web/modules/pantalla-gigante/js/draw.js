@@ -5,10 +5,14 @@
   const event = 'ciya-navidad-2026';
   const maxWheelSlices = 12;
   const spinDurationMs = 4100;
+  const personId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
   function validate(snapshot) {
     const careerIds = window.CIYA_DATA.carreras.map(function (career) { return career.id; });
     if (!snapshot || snapshot.version !== 2 || snapshot.event !== event ||
+        (snapshot.awarded !== undefined && (!Array.isArray(snapshot.awarded) || !snapshot.awarded.every(function (id) {
+          return typeof id === 'string' && personId.test(id);
+        }))) ||
         (snapshot.wishes !== undefined && (!Array.isArray(snapshot.wishes) || !snapshot.wishes.every(function (wish) {
           return wish && ['nombre', 'rol', 'carrera', 'frase'].every(function (key) { return typeof wish[key] === 'string'; });
         }))) || !Number.isFinite(Date.parse(snapshot.sealedAt)) || !Array.isArray(snapshot.ranking) ||
@@ -28,7 +32,7 @@
     const numbers = new Set();
     snapshot.tickets.forEach(function (ticket) {
       if (!ticket || !/^CIYA-\d{19}$/.test(ticket.number) || numbers.has(ticket.number) ||
-          typeof ticket.person !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(ticket.person) ||
+          typeof ticket.person !== 'string' || !personId.test(ticket.person) ||
           typeof ticket.nombre !== 'string' || !ticket.nombre.trim() || ticket.nombre.length > 120) {
         throw new Error('El respaldo contiene un boleto inválido o duplicado.');
       }
@@ -84,13 +88,17 @@
 
   function install(snapshot, current) {
     validate(snapshot);
-    if (current && sameSnapshot(current.snapshot, snapshot)) return current;
+    const same = current && sameSnapshot(current.snapshot, snapshot);
+    const previousAwards = current?.snapshot.awarded || [];
+    const awarded = [...new Set([...previousAwards, ...(snapshot.awarded || [])])];
+    if (same && awarded.length === previousAwards.length) return current;
     if (current && (current.current || current.retry)) throw new Error('Hay un sorteo iniciado con otro respaldo. Termina el giro antes de cargar el nuevo.');
-    if (current && Date.parse(snapshot.sealedAt) <= Date.parse(current.snapshot.sealedAt)) {
+    if (current && !same && Date.parse(snapshot.sealedAt) <= Date.parse(current.snapshot.sealedAt)) {
       throw new Error('Selecciona un respaldo con un cierre más reciente.');
     }
-    if (current?.history.length) return save({ ...current, snapshot });
-    return save({ ...emptyDraw(), snapshot });
+    const backup = awarded.length ? { ...snapshot, awarded } : snapshot;
+    if (same || current?.history.length) return save({ ...current, snapshot: backup });
+    return save({ ...emptyDraw(), snapshot: backup });
   }
 
   function nameKey(name) {
@@ -129,9 +137,9 @@
 
   function eligible(draw) {
     if (!draw) return [];
-    const excluded = new Set(draw.excluded);
+    const excluded = new Set([...(draw.snapshot?.awarded || []), ...draw.excluded]);
     draw.history.forEach(function (result) { if (result.estado === 'entregado') excluded.add(result.person); });
-    const tickets = draw.source === 'manual' ? draw.tickets : draw.snapshot.tickets;
+    const tickets = draw.source === 'manual' ? draw.tickets : draw.snapshot?.tickets || [];
     return tickets.filter(function (ticket) { return !excluded.has(ticket.person); });
   }
 

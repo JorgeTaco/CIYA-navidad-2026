@@ -216,6 +216,14 @@ test('un respaldo vacío permite ver el marcador y no inicia un giro', () => {
   assert.equal(randomCalls(), 0);
 });
 
+test('el respaldo de contingencia excluye a los ganadores del sorteo conectado', () => {
+  const { draw, snapshot, personA } = fixture();
+  const installed = draw.install(snapshot);
+  const refreshed = draw.install({ ...snapshot, awarded: [personA] }, installed);
+  assert.deepEqual(Array.from(draw.eligible(refreshed), ticket => ticket.nombre), ['Beto']);
+  assert.equal(draw.install(snapshot, refreshed), refreshed);
+});
+
 test('reimportar el mismo respaldo conserva el giro y otro respaldo no lo sobrescribe', () => {
   const { draw, snapshot } = fixture();
   const pending = draw.start(draw.install(snapshot), 0);
