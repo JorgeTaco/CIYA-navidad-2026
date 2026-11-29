@@ -50,8 +50,11 @@ function fixture() {
   };
   const window = {
     CIYA_UI: { escapeHtml: value => value },
-    CIYA_SOUND: Object.fromEntries(['enable', 'countdown', 'go', 'beep', 'ignite'].map(method => [
-      method, () => audio.push({ method, time: timer.now() })
+    CIYA_SOUND: Object.fromEntries(['enable', 'encendido'].map(method => [
+      method, () => {
+        audio.push({ method, time: timer.now() });
+        return { stop() {} };
+      }
     ])),
     CIYA_STORE: { carrera: id => window.CIYA_DATA.carreras.find(career => career.id === id) },
     CIYA_STAGE_RENDER: () => frames.push({ ...window.CIYA_IGNITE.status() })
@@ -88,16 +91,16 @@ function fixture() {
   };
 }
 
-test('la barra espaciadora inicia la cuenta de diez segundos y actualiza la proyección con audio', () => {
+test('la barra espaciadora inicia la cuenta de diez segundos y agenda un solo cue de audio', () => {
   const f = fixture();
   assert.equal(f.key(), true);
   assert.deepEqual(f.frames.at(-1), { count: 10, running: true, step: -1 });
   f.timer.advance(9999);
-  assert.deepEqual(f.frames.at(-1), { count: 1, running: true, step: -1 });
-  assert.equal(f.audio.filter(note => note.method === 'countdown').length, 9);
+  assert.deepEqual(f.frames.at(-1), { count: 1, running: true, step: 4 });
+  assert.deepEqual(f.audio, [{ method: 'encendido', time: 0 }]);
   f.timer.advance(1);
-  assert.deepEqual(f.frames.at(-1), { count: 0, running: false, step: 0 });
-  assert.deepEqual(f.audio.find(note => note.method === 'go'), { method: 'go', time: 10000 });
+  assert.deepEqual(f.frames.at(-1), { count: 0, running: false, step: 5 });
+  assert.deepEqual(f.audio, [{ method: 'encendido', time: 0 }]);
 });
 
 test('el atajo respeta la pestaña visible, las repeticiones y los controles', () => {
@@ -112,27 +115,34 @@ test('el atajo respeta la pestaña visible, las repeticiones y los controles', (
   assert.equal(f.ignite.status().running, true);
 });
 
-test('el botón ejecuta la secuencia en orden, bloquea duplicados y permite repetir al terminar', () => {
+test('las carreras se pintan desde el 5 del cronómetro, sin pips ni sonido final', () => {
   const f = fixture();
   assert.match(f.element('encendido-root').innerHTML, /Iniciar cuenta regresiva/);
   assert.equal(f.element('ignicion-manual').disabled, false);
   f.manual();
   assert.equal(f.element('ignicion-manual').disabled, true);
-  f.timer.advance(5000);
-  f.manual();
-  assert.equal(f.ignite.status().count, 5);
-  f.timer.advance(5000);
-  assert.equal(f.ignite.status().step, 0);
+  f.timer.advance(4999);
+  assert.deepEqual(f.frames.at(-1), { count: 6, running: true, step: -1 });
+  assert.equal(f.element('secuencia-encendido').innerHTML.includes('timeline-step active'), false);
+
+  f.timer.advance(1);
+  assert.deepEqual(f.frames.at(-1), { count: 5, running: true, step: 0 });
   assert.match(f.element('secuencia-encendido').innerHTML,
     /Industrial[\s\S]*Hidráulica[\s\S]*Electromecánica[\s\S]*Sistemas y Software[\s\S]*Electricidad/);
-  f.manual();
-  assert.equal(f.ignite.status().step, 0);
-  assert.equal(f.element('ignicion-manual').disabled, true);
-  for (let step = 1; step <= 5; step++) {
-    f.timer.advance(900);
-    assert.equal(f.frames.at(-1).step, step);
+  assert.equal(f.element('secuencia-encendido').innerHTML.includes('timeline-step active'), true);
+  for (let step = 1; step <= 4; step++) {
+    f.timer.advance(1000);
+    assert.deepEqual(f.frames.at(-1), { count: 5 - step, running: true, step });
+    // Un intento de reinicio a mitad no debe cortar la secuencia.
+    f.manual();
+    assert.equal(f.ignite.status().step, step);
+    assert.equal(f.element('ignicion-manual').disabled, true);
   }
-  assert.equal(f.audio.at(-1).method, 'ignite');
+
+  f.timer.advance(1000);
+  assert.deepEqual(f.frames.at(-1), { count: 0, running: false, step: 5 });
+  assert.equal(f.element('secuencia-encendido').innerHTML.match(/timeline-step done/g).length, 5);
+  assert.deepEqual(f.audio.map(note => note.method), ['encendido']);
   assert.equal(f.element('ignicion-manual').disabled, false);
   f.manual();
   assert.deepEqual(f.frames.at(-1), { count: 10, running: true, step: -1 });

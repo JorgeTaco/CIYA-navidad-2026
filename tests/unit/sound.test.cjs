@@ -81,3 +81,93 @@ test('las señales del encendido y la ruleta se sintetizan con osciladores local
   assert.deepEqual(frequencies, [520, 1200, 240, 110, 392, 494, 587, 784, 523, 659, 784]);
   assert.equal(notes, frequencies.length);
 });
+
+function param(value) {
+  return {
+    value,
+    setValueAtTime(next) { this.value = next; },
+    exponentialRampToValueAtTime(next) { this.value = next; }
+  };
+}
+
+function cueFixture({ running = true, noise = true } = {}) {
+  const events = [];
+  const context = {
+    state: running ? 'running' : 'suspended',
+    currentTime: 100,
+    sampleRate: 44100,
+    destination: {},
+    async resume() { this.state = 'running'; },
+    createOscillator() {
+      return {
+        type: '', frequency: param(), connect() {},
+        start(at) { events.push({ kind: 'osc', at, frequency: this.frequency.value }); },
+        stop(at) { events.push({ kind: 'stop', at }); }
+      };
+    },
+    createGain() { return { gain: param(1), connect() {} }; },
+    createBuffer(channels, length) { return { getChannelData: () => new Float32Array(length) }; },
+    createBufferSource() {
+      return {
+        buffer: null, connect() {},
+        start(at) { events.push({ kind: 'bell', at }); },
+        stop(at) { events.push({ kind: 'stop', at }); }
+      };
+    },
+    createBiquadFilter() { return { type: '', frequency: param(), connect() {} }; }
+  };
+  if (!noise) {
+    delete context.createBuffer;
+    delete context.createBufferSource;
+  }
+  const window = { AudioContext: function () { return context; } };
+  runInNewContext(source, { window, setTimeout: callback => callback() });
+  return { sound: window.CIYA_SOUND, events };
+}
+
+test('el cue es solo la cuenta de diez: sin pips de carrera ni sonido final', () => {
+  const { sound, events } = cueFixture();
+  const cue = sound.encendido();
+  const base = 100.03;
+  const notes = events.filter(event => event.kind === 'osc');
+  const noises = events.filter(event => event.kind === 'bell');
+  assert.equal(typeof cue.stop, 'function');
+  // Los diez pips ascendentes siguen en su segundo exacto.
+  [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760]
+    .forEach((frequency, second) => {
+      assert.ok(notes.some(note => Math.abs(note.frequency - frequency) < 0.1 &&
+        Math.abs(note.at - (base + second)) < 0.001), `falta el pip ${second + 1}`);
+    });
+  // 10 campanas × 2 parciales + 2 osciladores del colchón; nada después del 9.
+  assert.equal(notes.length, 22);
+  assert.equal(noises.length, 50);
+  assert.equal(notes.some(note => note.at >= base + 10), false);
+  assert.equal(events.some(event => (event.kind === 'osc' || event.kind === 'bell') &&
+    event.at > base + 9.8), false);
+  const stops = events.filter(event => event.kind === 'stop').length;
+  cue.stop();
+  assert.equal(events.filter(event => event.kind === 'stop').length, stops + notes.length + noises.length);
+});
+
+test('el cue espera a que el navegador habilite el audio antes de sonar', async () => {
+  const { sound, events } = cueFixture({ running: false });
+  sound.encendido();
+  assert.equal(events.length, 0);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.ok(events.some(event => event.kind === 'osc'));
+});
+
+test('la cuenta suena aunque el navegador no soporte ruido en buffer', () => {
+  const { sound, events } = cueFixture({ noise: false });
+  sound.encendido();
+  assert.ok(events.some(event => event.kind === 'osc'));
+  assert.equal(events.some(event => event.kind === 'bell'), false);
+});
+
+test('sin AudioContext el cue del encendido no rompe la consola', () => {
+  const window = {};
+  runInNewContext(source, { window, setTimeout() {} });
+  const cue = window.CIYA_SOUND.encendido();
+  assert.equal(typeof cue.stop, 'function');
+  cue.stop();
+});

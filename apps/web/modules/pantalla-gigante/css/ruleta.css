@@ -185,10 +185,67 @@
 
 @media (max-width: 620px) {
   .stage-screen[data-view="ruleta"]:not(:fullscreen) { container-type: inline-size; height: auto; }
-  .stage-screen:not(:fullscreen) .stage-wheel-projection { grid-template-columns: minmax(0, 1fr); }
-  .stage-screen:not(:fullscreen) .stage-wheel-figure { width: min(94%, 27rem); justify-self: center; }
+  .stage-screen:not(:fullscreen) .stage-wheel-projection {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .8rem;
+  }
+  .stage-screen:not(:fullscreen) .stage-wheel-figure { width: min(100%, 24rem); justify-self: center; }
   .stage-screen:not(:fullscreen) .stage-wheel-side,
   .stage-screen:not(:fullscreen) .stage-wheel-result { justify-items: center; text-align: center; }
+
+  /* En móvil el contenedor pasa a inline-size: cqh ya no tiene sentido y las
+     medidas originales (pensadas para 16:9) dejaban el resultado en 10 px. */
+  .stage-screen[data-view="ruleta"]:not(:fullscreen) .stage-content {
+    padding: .8rem .65rem 1rem;
+    gap: .7rem;
+    font-size: 1rem;
+  }
+  .stage-screen[data-view="ruleta"]:not(:fullscreen) .stage-eyebrow { font-size: .85rem; }
+  .stage-screen[data-view="ruleta"]:not(:fullscreen) .stage-heading-title {
+    font-size: clamp(1.25rem, 6vw, 1.75rem);
+  }
+  .stage-screen[data-view="ruleta"]:not(:fullscreen) .stage-heading-icon { width: 2rem; }
+  .stage-screen[data-view="ruleta"]:not(:fullscreen) .stage-divider svg { width: 1.25rem; }
+
+  .stage-screen[data-view="ruleta"]:not(:fullscreen) .stage-wheel-status { font-size: 1.05rem; }
+  .stage-screen[data-view="ruleta"]:not(:fullscreen) .has-winner .stage-wheel-status {
+    font-size: .85rem;
+  }
+  .stage-screen[data-view="ruleta"]:not(:fullscreen) .has-winner .stage-wheel-result {
+    padding: .7rem .8rem;
+  }
+  .stage-screen[data-view="ruleta"]:not(:fullscreen) .stage-wheel-winner {
+    font-size: clamp(1.55rem, 7vw, 2.35rem);
+    letter-spacing: -.02em;
+  }
+  .stage-screen[data-view="ruleta"]:not(:fullscreen) .stage-wheel-winner[data-size="long"] {
+    font-size: clamp(1.3rem, 5.5vw, 1.8rem);
+  }
+  .stage-screen[data-view="ruleta"]:not(:fullscreen) .stage-wheel-winner[data-size="extra-long"] {
+    font-size: clamp(1.1rem, 4.5vw, 1.4rem);
+  }
+  .stage-screen[data-view="ruleta"]:not(:fullscreen) :is(.stage-wheel-ticket,
+    .stage-wheel-prize, .stage-wheel-deadline, .stage-wheel-visible) {
+    font-size: .95rem;
+    overflow-wrap: anywhere;
+  }
+  .stage-screen[data-view="ruleta"]:not(:fullscreen) .stage-wheel-actions {
+    display: grid;
+    width: min(100%, 24rem);
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    gap: .5rem;
+  }
+  .stage-screen[data-view="ruleta"]:not(:fullscreen) .stage-wheel-actions .btn {
+    width: 100%;
+    font-size: 1rem;
+    min-height: 44px;
+  }
+
+  #ruleta-resultado p { overflow-wrap: anywhere; }
+  #ruleta-resultado .row { flex-wrap: wrap; gap: .5rem; }
+  #ruleta-resultado .row .btn { flex: 1 1 10rem; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

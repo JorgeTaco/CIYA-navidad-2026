@@ -111,9 +111,17 @@ el backend es el proyecto Supabase de `supabase/`.
   local dibuja estos efectos con sus propios recursos.
 - En **Encendido 5 en 1**, el operador inicia la cuenta de 10 segundos con
   el botón **Iniciar cuenta regresiva** o con la barra espaciadora al tener
-  activa esa pestaña. Al llegar a cero, la proyección muestra la secuencia
-  de las cinco carreras con audio local. El control de la cuenta vive en
+  activa esa pestaña. **Cuando el cronómetro marca 5** se enciende la primera
+  carrera y cada segundo se enciende la siguiente, hasta la quinta con el 1;
+  las cinco quedan marcadas al llegar a cero. El control de la cuenta vive en
   `pantalla-gigante` y también funciona en la consola sin red.
+- El audio del encendido es **un único cue continuo** (`CIYA_SOUND.encendido()`):
+  diez pips ascendentes con cascabeles sobre un colchón grave, y termina con la
+  cuenta. **No hay pips de carrera, cohete, villancio ni sonido final**: la
+  animación de las carreras va dentro del cronómetro y no añade audio fuera de
+  él. Todo se agenda en el reloj del `AudioContext`, sin archivos ni descargas,
+  así que suena igual con la consola sin red. El cue se puede cortar con
+  `stop()` si se reinicia.
 - La **Gran Ruleta Digital** usa el marco rojo iluminado, el lazo y el
   puntero verde de `preview.html`. La rueda muestra los nombres abreviados
   de hasta 12 titulares a la vez para que se lean dentro de sus sectores.
@@ -132,6 +140,14 @@ el backend es el proyecto Supabase de `supabase/`.
   se revela el ganador, ahí aparecen **Premio entregado** y **Ausente ·
   volver a girar**. Los controles operan el mismo sorteo que la consola y
   los avisos de error también se muestran dentro de la proyección.
+- En el teléfono (≤620 px) la proyección se apila, la rueda ocupa todo el
+  ancho disponible y el resultado usa tamaños fijos en `rem` (el contenedor
+  pasa a `inline-size`, así que las medidas `cqh` del proyector ya no se
+  aplican). Los tres botones anteriores también aparecen en la proyección,
+  a ancho completo y con 44 px de altura táctil, sin depender de pantalla
+  completa; el ganador y el premio se ajustan aunque el nombre sea largo.
+  El historial de premios del panel se convierte en tarjetas etiquetadas
+  en lugar de desplazarse horizontalmente.
 - El meme de Cheems de la **Ruta QR** muestra la coordinación del
   Encendido 5 en 1. Se conserva el enlace de los QR impresos.
 

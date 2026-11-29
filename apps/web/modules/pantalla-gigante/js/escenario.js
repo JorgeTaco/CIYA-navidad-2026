@@ -851,7 +851,7 @@
     UI.renderWhenChanged('ruleta-historial', history, function (target) {
       target.innerHTML = UI.table(['Participante', 'Boleto', 'Premio', 'Estado', 'Fecha'], history.map(function (record) {
         return [esc(record.nombre), esc(record.number), esc(record.premio), esc(record.estado), esc(UI.dateTime(record.creado))];
-      }));
+      }), true);
     });
   }
 

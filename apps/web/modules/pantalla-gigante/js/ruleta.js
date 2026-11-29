@@ -370,7 +370,10 @@
     state.trigger.tabIndex = fullscreen ? -1 : 0;
     state.trigger.disabled = state.spin.disabled = !canSpin;
     const deciding = Boolean(current && !spinning);
-    state.actions.hidden = !fullscreen;
+    // En teléfono no se puede depender de pantalla completa para entregar o
+    // repetir el giro; los controles también viven en la proyección compacta.
+    const compact = window.matchMedia && window.matchMedia('(max-width: 620px)').matches;
+    state.actions.hidden = !fullscreen && !compact;
     state.spin.hidden = deciding;
     state.delivered.hidden = state.absent.hidden = !deciding;
     state.delivered.disabled = state.absent.disabled = !canFinishPrize;

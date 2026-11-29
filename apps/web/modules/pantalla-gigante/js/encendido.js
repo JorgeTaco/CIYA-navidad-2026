@@ -6,7 +6,7 @@
   const Store = window.CIYA_STORE;
   const Sound = window.CIYA_SOUND;
   const esc = UI.escapeHtml;
-  const ignicion = { count: 10, running: false, timer: null, step: -1, sequenceTimer: null };
+  const ignicion = { count: 10, running: false, timer: null, step: -1, cue: null };
 
   function mount() {
     const root = document.getElementById('encendido-root');
@@ -42,25 +42,12 @@
     window.CIYA_STAGE_RENDER?.();
   }
 
-  function runSequence() {
-    ignicion.step = 0;
-    render();
-    ignicion.sequenceTimer = setInterval(function () {
-      ignicion.step += 1;
-      if (ignicion.step >= Data.secuenciaEncendido.length) {
-        clearInterval(ignicion.sequenceTimer);
-        ignicion.sequenceTimer = null;
-        Sound.ignite();
-      } else {
-        Sound.beep();
-      }
-      render();
-    }, 900);
-  }
-
   function startIgnicion() {
-    if (ignicion.running || ignicion.sequenceTimer) return;
-    Sound.enable();
+    if (ignicion.running) return;
+    // El audio de la cuenta se agenda aquí como un único cue; el intervalo
+    // siguiente solo gobierna lo que se proyecta, incluidas las carreras.
+    ignicion.cue?.stop?.();
+    ignicion.cue = Sound.encendido();
     ignicion.running = true;
     ignicion.count = 10;
     ignicion.step = -1;
@@ -74,10 +61,14 @@
         clearInterval(ignicion.timer);
         ignicion.timer = null;
         ignicion.running = false;
-        Sound.go();
-        runSequence();
+        ignicion.step = Data.secuenciaEncendido.length;
+        render();
+      } else if (seconds <= 5) {
+        // Con 5 en el cronómetro se enciende la primera carrera; cada segundo
+        // siguiente enciende la siguiente, hasta la quinta con el 1.
+        ignicion.step = 5 - seconds;
+        render();
       } else {
-        Sound.countdown();
         window.CIYA_STAGE_RENDER?.();
       }
     }, 50);
