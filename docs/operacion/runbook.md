@@ -7,7 +7,15 @@
    cuenta de Administración que aparezca **Reiniciar un QR Dorado**.
 2. Crear cuentas y asignar `recepcion`, `escenario` o `admin` en `ciya.roles`.
 3. Configurar `supabaseUrl` y `supabaseAnonKey` en `apps/web/shared/js/config.js`.
-4. Desplegar `ciya-receipts`, secretos de Brevo y el trabajo de `pg_cron`.
+4. Correos: copiar `.env.mail.example` a `.env.mail`, completar
+   `SMTP_USER`/`SMTP_PASS` (y opcionalmente `BREVO_API_KEY`) y ejecutar
+   `bash scripts/setup-mail-worker.sh --apply`. Verificar con
+   `bash scripts/setup-mail-worker.sh` que el trabajo `ciya-receipts` aparece
+   activo cada minuto y que la cola está en `pending`. Acreditar un estudiante
+   de prueba y confirmar que el estado llega a `Correo aceptado por el
+   proveedor`. Si falla la autenticación de Gmail, revisar que
+   `CIYA_SENDER_EMAIL` sea idéntico a `SMTP_USER` y que la contraseña de
+   aplicación tenga 16 caracteres.
 5. Generar los QR impresos con las URL privadas de Administración.
 
 ## Día del evento
@@ -53,3 +61,7 @@ laptop de escenario.
    desde el QR en Chrome Android y Safari iOS. Activar Modo Avión con la página
    cargada y comprobar cambio de carrera, frase, brillo, orientación y pantalla
    completa en la misma pestaña.
+6. Ensayar el correo: acreditar tres estudiantes con correos reales y comprobar
+   en **Resumen → Asistentes** que los tres pasan a `Correo aceptado por el
+   proveedor` y que llega el mensaje. Revisar también `bash
+   scripts/setup-mail-worker.sh` (cola y cron) antes del evento.

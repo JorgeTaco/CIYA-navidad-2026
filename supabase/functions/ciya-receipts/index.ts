@@ -1,3 +1,5 @@
+import { SmtpSession } from './smtp.js';
+
 type Receipt = {
   id: string;
   email: string;
@@ -8,7 +10,12 @@ type Receipt = {
 
 type Outcome = 'accepted' | 'failed' | 'retry';
 
-async function sendReceipt(receipt: Receipt, apiKey: string, sender: string): Promise<Outcome> {
+function optional(name: string): string {
+  const value = Deno.env.get(name);
+  return value && value.trim() ? value.trim() : '';
+}
+
+async function sendViaBrevo(receipt: Receipt, apiKey: string, sender: string): Promise<Outcome> {
   try {
     const response = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
@@ -30,9 +37,11 @@ async function sendReceipt(receipt: Receipt, apiKey: string, sender: string): Pr
       })
     });
     if (response.ok) return 'accepted';
-    const body = await response.json().catch(() => ({}));
-    if (body.code === 'duplicate_parameter' && /idempotency/i.test(body.message ?? '')) return 'accepted';
-    return response.status >= 500 || response.status === 429 ? 'retry' : 'failed';
+    const body = await response.json().catch(() => ({} as Record<string, unknown>));
+    const message = String(body.message || body.code || '');
+    if (body.code === 'duplicate_parameter' && /idempotency/i.test(message)) return 'accepted';
+    if (response.status >= 500 || response.status === 429 || /limit|quota|rate|day/i.test(message)) return 'retry';
+    return 'failed';
   } catch {
     return 'retry';
   }
@@ -58,9 +67,14 @@ Deno.serve(async (request) => {
   }
   const project = Deno.env.get('SUPABASE_URL');
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || Deno.env.get('CIYA_SERVICE_ROLE_KEY');
-  const apiKey = Deno.env.get('BREVO_API_KEY');
-  const sender = Deno.env.get('CIYA_SENDER_EMAIL');
-  if (!project || !serviceKey || !apiKey || !sender) {
+  const smtpUser = optional('SMTP_USER');
+  const smtpPass = optional('SMTP_PASS');
+  const brevoKey = optional('BREVO_API_KEY');
+  const sender = optional('CIYA_SENDER_EMAIL') || smtpUser;
+  if (!project || !serviceKey) {
+    return new Response('Falta configurar el proyecto de Supabase.', { status: 503 });
+  }
+  if (!sender || (!smtpPass && !brevoKey)) {
     return new Response('Falta configurar el correo transaccional.', { status: 503 });
   }
 
@@ -75,16 +89,39 @@ Deno.serve(async (request) => {
     return response.json();
   }
 
+  // La cola entrega hasta 25 comprobantes; se reutiliza una sola sesión SMTP.
+  let session: SmtpSession | null = null;
+  if (smtpPass) {
+    try {
+      session = await new SmtpSession({
+        host: optional('SMTP_HOST') || 'smtp.gmail.com',
+        port: Number(optional('SMTP_PORT') || 465),
+        user: smtpUser || sender,
+        pass: smtpPass,
+        from: sender
+      }).open();
+    } catch {
+      session = null;
+    }
+  }
+
+  let processed = 0;
   try {
     const receipts: Receipt[] = await rpc('ciya_receipts_take', {});
-    for (let start = 0; start < receipts.length; start += 5) {
-      await Promise.allSettled(receipts.slice(start, start + 5).map(async (receipt) => {
-        const outcome = await sendReceipt(receipt, apiKey, sender);
-        await rpc('ciya_receipts_finish', { receipt_id: receipt.id, outcome });
-      }));
+    for (const receipt of receipts) {
+      let outcome: Outcome = 'retry';
+      if (session) {
+        outcome = await session.send(receipt);
+        if (session.dead) { await session.close(); session = null; }
+      }
+      if (outcome === 'retry' && brevoKey) outcome = await sendViaBrevo(receipt, brevoKey, sender);
+      await rpc('ciya_receipts_finish', { receipt_id: receipt.id, outcome });
+      processed += 1;
     }
-    return Response.json({ processed: receipts.length });
   } catch {
     return new Response('Cola temporalmente no disponible.', { status: 503 });
+  } finally {
+    if (session) await session.close();
   }
+  return Response.json({ processed });
 });

@@ -192,6 +192,8 @@ cada archivo:
 CIYA-navidad-2026/
 ├─ README.md                       # este documento: cambio, uso, operación y límites
 ├─ .env.example                    # nombres de variables; los secretos van a Supabase
+├─ .env.mail.example               # credenciales de correo paso a paso (copia a .env.mail)
+├─ .gitignore                      # .env.mail y temporales de la CLI
 ├─ .github/workflows/
 │  └─ deploy-pages.yml             # publica apps/web/ en GitHub Pages
 ├─ docs/
@@ -237,16 +239,20 @@ CIYA-navidad-2026/
 │  │  ├─ 0016_edicion_muro_empatia.sql # consulta y edición de mensajes por Recepción
 │  │  ├─ 0017_habilitar_reinicio_qr_operacion.sql # corrección de canjes por Administración
 │  │  ├─ 0018_reabrir_recepcion.sql # reapertura y renovación del respaldo de Escenario
-│  │  └─ 0019_ruleta_oficial_en_linea.sql # sorteo oficial dentro de Escenario
-│  └─ functions/ciya-receipts/     # Edge Function → Brevo
+│  │  ├─ 0019_ruleta_oficial_en_linea.sql # sorteo oficial dentro de Escenario
+│  │  ├─ 0020_comprobante_solo_acreditacion.sql # correo solo al acreditar
+│  │  └─ 0021_worker_secreto.sql    # almacén de secretos de pg_cron/pg_net
+│  └─ functions/ciya-receipts/      # Edge Function: Gmail SMTP con respaldo Brevo
 ├─ tests/
-│  └─ unit/                        # draw, ui, lantern-matrix, ignition, sound y local-stage
+│  ├─ unit/                        # draw, ui, smtp, qr, lantern-matrix, ignition, sound
+│  └─ integration/                 # recorridos SQL de QR, donaciones, muro y ruleta
 ├─ tools/
 │  ├─ local-stage.py               # consola local con Basic auth
 │  └─ check-structure.py           # IDs y recursos locales
 └─ scripts/
    ├─ check.sh                     # node --check + node --test + estructura
    ├─ migrate.sh                   # consulta y aplicación de migraciones de Supabase
+   ├─ setup-mail-worker.sh         # secreto, cron y secretos del correo
    └─ deploy-static.sh             # copia apps/web/ al destino indicado
 ```
 
@@ -310,8 +316,10 @@ está prevista en el ensayo del 3 de diciembre (`docs/operacion/runbook.md`).
 
 ## Cómo ejecutar el proyecto
 
-El frontend **no lee `.env`**: `.env.example` solo lista los secretos de la Edge
-Function. Los dos valores públicos que necesita el navegador **ya están llenos**
+El frontend **no lee `.env`**: `.env.example` lista las variables y
+`.env.mail` (ignorado por git) guarda las credenciales de correo que se suben
+como secretos de la Edge Function. Los dos valores públicos que necesita el
+navegador **ya están llenos**
 en `apps/web/shared/js/config.js`: la URL del proyecto
 `jrrvsouvnuorzucyeuzf` y su anon key. El intervalo de sincronización es
 `syncIntervalMs: 3000`. No vuelvas a pegar la
@@ -441,6 +449,8 @@ El historial de `supabase/migrations/` incluye estas versiones.
 | `0017_habilitar_reinicio_qr_operacion.sql` | Habilita la corrección de canjes de QR Dorados para Administración |
 | `0018_reabrir_recepcion.sql` | Permite reabrir Recepción y generar un respaldo actualizado al volver a cerrar |
 | `0019_ruleta_oficial_en_linea.sql` | Usa el cierre más reciente y guarda los giros y premios del sorteo oficial en Supabase |
+| `0020_comprobante_solo_acreditacion.sql` | El correo del comprobante se emite solo en la acreditación; donar y canjear muestran comprobante en pantalla |
+| `0021_worker_secreto.sql` | Tabla `ciya.secrets` que solo consulta la base para llamar a la función de correo |
 
 Para cambios posteriores del esquema, agrega una migración nueva y aplica las
 pendientes con `bash scripts/migrate.sh --apply`.
@@ -454,14 +464,84 @@ select id, 'recepcion' from auth.users where email = '<correo-del-organizador>';
 ```
 
 Repetir con `escenario` y `admin` según corresponda; una misma cuenta puede
-tener varios roles. Configurar secretos de la Edge Function:
+tener varios roles.
+
+### Correos de comprobantes
+
+Acreditación, donación y canje muestran el comprobante en pantalla. El **correo
+solo sale al acreditar** (`0020_comprobante_solo_acreditacion.sql`), de modo que
+el volumen diario alcance para todos los asistentes.
+
+El recorrido completo es:
+
+1. `ciya_write('checkin')` inserta la fila en `ciya.receipts` con estado
+   `pending`.
+2. `pg_cron` ejecuta cada minuto el trabajo `ciya-receipts`, que llama con
+   `pg_net` a la Edge Function usando el secreto de `ciya.secrets` (`0021`).
+3. La función toma hasta 25 comprobantes (`ciya_receipts_take`), los envía por
+   **SMTP de Gmail** con una única sesión TLS reutilizada y, si ese intento
+   queda en `retry`, los reenvía por la **API de Brevo**.
+4. Cada intento se registra con `ciya_receipts_finish` y la recepción muestra
+   el estado en vivo (`Correo pendiente`, `Correo en proceso`, `Correo aceptado
+   por el proveedor`, `No se pudo enviar el correo` o `Envío sin confirmación`).
+
+Ambos proveedores son gratuitos y no piden tarjeta: Gmail aporta **500
+correos/día** y Brevo **300/día**; entre los dos cubren más de 300 asistentes
+por jornada. La cola reintenta durante 10 minutos y después queda en
+`uncertain`, visible en el panel.
+
+**Configuración** (una sola vez, sin tocar el repositorio):
 
 ```bash
-supabase secrets set CIYA_WORKER_SECRET='<secreto>' BREVO_API_KEY='<clave>' CIYA_SENDER_EMAIL='<correo-del-remitente>'
+cp .env.mail.example .env.mail     # rellena SMTP_USER, SMTP_PASS y, si quieres, BREVO_API_KEY
+bash scripts/setup-mail-worker.sh --apply
+bash scripts/setup-mail-worker.sh          # estado: cron, secretos y cola
 ```
 
-La programación con `pg_cron`/`pg_net` y el resto de la operación están en
-`docs/operacion/runbook.md`; los nombres de variables están en `.env.example`.
+El script genera y rota `CIYA_WORKER_SECRET`, sube las credenciales como
+secretos de la función, restringe el acceso a `cron.job` y (re)programa el
+trabajo cada minuto. **Nunca** pongas esas credenciales en
+`apps/web/shared/js/config.js`: ese archivo solo admite la URL y la anon key,
+que son públicas por diseño.
+
+**Gmail (envío principal).** `CIYA_SENDER_EMAIL` debe ser exactamente
+`SMTP_USER`: Gmail rechaza cualquier otro remitente. Activa la verificación en
+2 pasos en https://myaccount.google.com/security y genera una **contraseña de
+aplicación** de 16 caracteres en *Contraseñas de aplicaciones*; se muestra una
+sola vez. Esa contraseña va en `SMTP_PASS` (no la contraseña normal de Gmail).
+
+**Brevo (respaldo).** En https://app.brevo.com ve a *SMTP & API → API Keys →
+Generate a new API key* (v3) y, al crearla, deja **un solo permiso activo**:
+
+| Recurso de la clave | Permiso | Motivo |
+| --- | --- | --- |
+| **Emails transaccionales** | **Todos** | La función solo llama a `POST /v3/smtp/email`. En esa pantalla no hay una opción «Enviar» aislada: `Todos` es la que habilita el envío. |
+| SMS y WhatsApp transaccionales | Ninguno | No se usan. |
+| Campañas de email, SMS y WhatsApp | Ninguno | No se usan. |
+| Contacto, oportunidad y conversaciones | Ninguno | No se usan. |
+| E-commerce, fidelización, eventos y objetos | Ninguno | No se usan. |
+| Cuenta, organización, webhooks, wallet y Brevo Functions | Ninguno | No se usan. |
+
+Es una clave de mínimo privilegio: aunque se filtrara, solo podría enviar
+correos transaccionales, no leer contactos ni gastar en SMS. Pega la key en
+`BREVO_API_KEY` de `.env.mail`.
+
+Después, en *Settings → Senders*, añade el correo remitente (el mismo que
+`CIYA_SENDER_EMAIL`) y **confirma el enlace de verificación** que Brevo te
+envía. Sin ese paso la API responde error aunque los permisos estén bien.
+
+`.env.example` y `.env.mail.example` son plantillas **versionadas** y no
+contienen valores reales; los secretos van en `.env.mail` (ignorado por git) y
+de ahí los sube el script. Nunca los pegues en
+`apps/web/shared/js/config.js`.
+
+**Prueba de extremo a extremo**: en `recepcion.html?modo=acreditar`, acredita un
+estudiante con un correo real y comprueba en **Resumen** que el estado pasa a
+`Correo aceptado por el proveedor`; la bandeja debe recibir el asunto
+«Comprobante · Gran Ruleta Digital CIYA 2026».
+
+El resto de la operación está en `docs/operacion/runbook.md`; los nombres de
+variables están en `.env.example` y `.env.mail.example`.
 
 ### Sin modo demo
 

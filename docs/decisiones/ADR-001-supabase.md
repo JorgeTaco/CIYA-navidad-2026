@@ -16,5 +16,7 @@ Usar Supabase (Postgres + Auth + RPC + Edge Functions) como único backend.
   `request_id`, no en el navegador.
 - Los permisos se resuelven con cuentas y roles en `ciya.roles`; no hay PIN de
   interfaz como autenticación.
-- La cola de correos usa `ciya.receipts` y la función `ciya-receipts` con Brevo.
+- La cola de correos usa `ciya.receipts` y la función `ciya-receipts`: envío
+  principal por SMTP de Gmail (500/día) con respaldo en la API de Brevo
+  (300/día), ambos gratuitos; `pg_cron` la dispara cada minuto.
 - El frontend depende de dos valores públicos configurables en `config.js`.

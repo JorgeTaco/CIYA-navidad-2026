@@ -27,6 +27,29 @@ agrega el ciclo (Nivelación a 8vo) a acreditaciones y grupos inscritos.
 | Escenario | Grupos, evaluaciones, deseos aprobados y respaldo sellado con los boletos elegibles. |
 | Administración | Grupos, evaluaciones, deseos para moderar y enlaces privados de los QR Dorados. |
 
+## Cola de comprobantes
+
+El correo no se envía desde el navegador: solo se encola y una tarea de base de
+datos lo entrega.
+
+- `ciya_write('checkin')` llama a `ciya.receipt()`, que inserta en
+  `ciya.receipts` con estado `pending`. Las acciones `donate`, `redeem` y
+  `wall` llaman a `ciya.comprobante()`, que devuelve el mismo JSON para la
+  pantalla **sin** encolar correo (migración `0020`).
+- El trabajo `ciya-receipts` de `pg_cron` (cada minuto) llama con `pg_net` a la
+  Edge Function del mismo nombre, incluyendo `x-ciya-worker-secret`, tomado de
+  `ciya.secrets` (migración `0021`, sin acceso para `anon`, `authenticated` ni
+  `service_role`).
+- `ciya_receipts_take()` alquila hasta 25 filas con `FOR UPDATE SKIP LOCKED` y
+  `ciya_receipts_finish(id, outcome)` registra `accepted`, `failed` o `retry`.
+- La función (`supabase/functions/ciya-receipts/`) envía con el cliente SMTP
+  propio `smtp.js` sobre TLS (una sesión por tanda, con `RSET` tras cada
+  rechazo) y, si el resultado es `retry`, reintenta con la API de Brevo.
+  `smtp.js` recibe la fábrica de conexiones, por eso sus 8 pruebas unitarias
+  corren en Node sin red.
+- Los estados son los que Recepción muestra en vivo; a los 10 minutos sin
+  confirmación la fila pasa a `uncertain` y deja de reintentarse.
+
 ## Contratos entre módulos
 
 - Cada HTML funcional en `apps/web/` es un shell delgado con un punto de montaje:

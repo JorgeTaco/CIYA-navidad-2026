@@ -1,0 +1,8 @@
+# Credenciales locales: nunca se versionan. Las plantillas SÍ se versionan.
+.env
+.env.mail
+!.env.example
+!.env.mail.example
+
+# Artefactos de la CLI de Supabase.
+supabase/.temp/

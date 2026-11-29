@@ -21,7 +21,7 @@
     sending: 'Correo en proceso',
     accepted: 'Correo aceptado por el proveedor',
     failed: 'No se pudo enviar el correo. Copia el comprobante para entregarlo.',
-    uncertain: 'Envío sin confirmación. Revisa el registro de Brevo y usa el comprobante en pantalla.'
+    uncertain: 'Envío sin confirmación. Entrega el comprobante en pantalla y revisa el panel de Recepción.'
   };
   let displayedReceipt;
   let displayedGoldSlot;
@@ -250,7 +250,11 @@
       '</p><p class="ticket-list">' + result.tickets.map(esc).join('<br>') +
       '</p><p id="receipt-status"></p><div class="receipt-actions"><button class="btn small" id="copy-receipt" type="button">Copiar comprobante</button></div>';
     byId('copy-receipt').onclick = function () { UI.copy(text); };
-    paintMailStatus(Store.get());
+    if (result.id) {
+      paintMailStatus(Store.get());
+    } else {
+      byId('receipt-status').textContent = 'Comprobante en pantalla. El correo se emite al acreditar el ingreso.';
+    }
   }
 
   function openOperation(nextMode, cedula) {
