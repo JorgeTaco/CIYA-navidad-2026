@@ -1,717 +1,654 @@
-# CIYA Navidad 2026
+# CIYA Navidad 2026 — Manual de uso
 
-Aplicación web responsive para **CIYA 4.0 Ingenio que Ilumina la Navidad**, del
-viernes 4 de diciembre de 2026. El frontend es HTML, CSS y JavaScript sin build;
-el backend es el proyecto Supabase de `supabase/`.
+**Evento:** viernes 4 de diciembre de 2026 · CIYA 4.0 *Ingenio que Ilumina la Navidad*.
+**Sitio público:** <https://jorgetaco.github.io/CIYA-navidad-2026/>
 
-## Rediseño visual
+Este documento dice **qué hacer, en qué pantalla y de dónde sale cada dato**. Es un manual de operación, no un documento de diseño.
 
-- El HTML de referencia proporcionado define la paleta azul hielo, azul marino, rojo carmesí y verde, la tipografía y la composición del portal. El motivo de circuitos se sirve como SVG local. Plus Jakarta Sans y los Material Symbols Outlined utilizados se sirven en WOFF2 con sus licencias en `apps/web/shared/fonts/`.
-- El selector de acceso permanece en la portada. El portal presenta la ilustración, métricas, tarjetas de actividades, Mar de Linternas y accesos rápidos. Las métricas indican si están consultando, en vivo o mostrando la última consulta disponible. El botón principal abre el **Cronograma**, y las URL antiguas de bases siguen redirigiendo al programa.
-- La inscripción de villancicos y la acreditación de recepción piden **Carrera** y
-  **Ciclo** (Nivelación, 1er a 8vo ciclo). El ciclo se valida en `ciya_write` y se
-  conserva en la base con la migración `0006_ciclo.sql`; la lista de asistentes
-  muestra el ciclo registrado.
-- En el portal de **Estudiantes y docentes**, las matrices de Villancicos y
-  Puertas Decoradas muestran los criterios y sus descripciones. Las
-  ponderaciones y el total de 100 puntos se usan en los formularios de
-  calificación de Escenario y Administración.
-- **Recepción Solidaria** abre en **Resumen**, con el ranking, la exportación
-  CSV, las listas de registros y el sellado. **Acreditar**, **Donar** y
-  **Canjear** abren vistas propias mediante `recepcion.html?modo=acreditar`,
-  `?modo=donar` y `?modo=canjear`. Cada vista muestra su formulario y el
-  comprobante de la operación. En **Acreditar** se puede registrar el mensaje
-  del Muro de la Empatía o buscar a un estudiante acreditado para cargar y editar
-  su mensaje. El primer mensaje verificado otorga el boleto base.
-- Cada boleto se identifica con un código corto y legible, por ejemplo
-  `CIYA-2026-000012`: evento, año y consecutivo. Los comprobantes y respaldos
-  guardados con el formato anterior se convierten automáticamente (migración
-  `0024`).
-- Los tres **QR Dorados** oficiales se obtienen en **Administración →
-  Impresión privada de los QR Dorados**. Cada tarjeta muestra el número
-  y el QR para escanear o imprimir. El primer escaneo de cada QR reserva el código en
-  Supabase para ese navegador. El primer navegador puede volver a abrirlo
-  mientras conserve sus datos del sitio. Los demás ven «Este QR Dorado solo
-  se puede escanear una vez. Ya no está disponible para canje». Al primer
-  escaneo se muestra el mensaje
-  «¡BINGO!», el código de canje en un recuadro y la indicación de llevar una
-  captura a Recepción Solidaria mientras el registro esté abierto. La **Ruta QR** y los
-  enlaces antiguos de prueba remiten a los QR Dorados impresos en la
-  facultad.
-- **Recepción Solidaria → Canjear** admite `CIYA-ORO-01`, `CIYA-ORO-02`
-  y `CIYA-ORO-03`. El operador verifica la captura y la credencial. El
-  primer canje de cada QR registra al ganador y asigna tres boletos, con un
-  máximo de un QR por estudiante.
-- En el **Resumen** de Recepción Solidaria, las tarjetas desplegables de
-  **Asistentes registrados** y **Donaciones registradas** destacan sus
-  totales con iconos y colores. Los registros se leen en tablas de ancho
-  completo en escritorio y en fichas apiladas en móvil.
-- La portada de acceso contiene el selector de módulos. La navegación pública se muestra abajo en móvil y en la cabecera en escritorio con Portal, Ruta QR y Cronograma. Las cuentas con varios roles regresan desde Recepción, Escenario o Administración a **Sesión activa** para abrir otro módulo. En la consola local se oculta esa barra.
-- Los paneles de organización usan el inicio de sesión de la portada. Si
-  se abre un panel sin sesión, la portada devuelve a la vista solicitada
-  después de autenticar una cuenta con el rol correspondiente.
-- El Mar de Linternas usa los tonos y el marco LED del ejemplo. Los botones **Mín.**, **Med.** y **Máx.** ajustan el brillo visual y guardan la preferencia localmente. La URL directa dibuja solo la linterna y permite cambiar de mensaje, carrera y nivel de brillo tras desconectar la red. La pausa de la marquesina, las partes de movimiento reducido y la pantalla completa siguen disponibles en sus modos correspondientes.
-- Ruta QR, Cronograma, Recepción, Administración y Escenario comparten tarjetas, formularios, tablas y estados visuales. El servidor de escenario sirve las fuentes desde la laptop. Se conservan los contratos de Supabase, los archivos de respaldo y las exportaciones.
-- El sitio se abre en **modo claro** en PC, laptops y tabletas, y en **modo
-  oscuro** en teléfonos, independientemente del tema del sistema operativo.
-  El selector de tema guarda la elección en el navegador y la aplica en las
-  siguientes visitas.
+## Índice
 
-### Mejoras de uso durante el evento
+1. [Preparación inicial (primera vez)](#1-preparación-inicial-primera-vez)
+2. [Uso para asistentes](#2-uso-para-asistentes)
+3. [Recepción Solidaria](#3-recepción-solidaria)
+4. [Escenario / Pantalla gigante](#4-escenario--pantalla-gigante)
+5. [Administración](#5-administración)
+6. [Día del evento y ensayo](#6-día-del-evento-y-ensayo)
+7. [Verificación y solución de problemas](#7-verificación-y-solución-de-problemas)
+8. [Dónde está cada cosa](#8-dónde-está-cada-cosa)
 
-- En **Recepción → Acreditar** y **Canjear**, la cédula conserva solo dígitos
-  al escribir o pegar, incluidos los ceros iniciales. Rechaza entradas que
-  superen los 10 dígitos e indica cuántos faltan. El campo se marca como
-  inválido al salir de él o al intentar enviar si la cédula está incompleta.
-  **Registrar donación de este estudiante**, en el comprobante, abre **Donar**
-  con el estudiante seleccionado.
-- El código de canje de QR Dorado conserva letras, números y guiones y
-  convierte las letras a mayúsculas. Las cantidades de **Donar** y las
-  calificaciones de Puertas y Villancicos admiten solo dígitos, con los
-  rangos de cada formulario.
-- Los dos campos del Muro de la Empatía muestran el conteo hasta 140
-  caracteres, y las observaciones de Puertas Decoradas hasta 400. Los
-  contadores se actualizan al editar, cargar o limpiar el contenido y se
-  resaltan al superar el 90 %.
-- **Administración → Compilando Deseos 2027** abre en **Pendientes** con el
-  total de la cola y permite filtrar por **Aprobados** o **Todos** y buscar
-  por nombre o frase. La selección se conserva durante la sincronización.
-  Cada mensaje muestra su estado y solo los pendientes ofrecen **Aprobar**.
-  Los CSV se generan con el conjunto completo de registros que corresponda.
-- Al cerrar el diálogo de descarte de un deseo o de reinicio de un QR Dorado,
-  el foco vuelve al botón que lo abrió o al encabezado de la sección si el
-  botón ya no está disponible.
-- El **Buzón 2027** muestra el conteo de la frase hasta 280 caracteres y lo
-  restablece al enviarla. **Mar de Linternas** muestra el conteo del mensaje
-  propio hasta 60 caracteres, incluso al recuperar un mensaje guardado o
-  elegir una frase predefinida. En **Ruta de Códigos QR → Zona Instagrameable**
-  se genera el QR imprimible que abre directamente el formulario del buzón.
-- En **Escenario**, las flechas izquierda y derecha activan las pestañas
-  anterior y siguiente con retorno entre extremos. **Inicio** y **Fin**
-  llevan a la primera y a la última. Cada pestaña se identifica con su panel
-  para lectores de pantalla.
-- En la proyección de **Deseos 2027**, cada frase y su autor entran con una
-  transición breve al cambiar durante la rotación de 8 segundos. Un sondeo
-  que mantiene la misma frase conserva su presentación. La transición
-  respeta la preferencia de movimiento reducido y funciona con el respaldo
-  de la consola local.
+---
 
-### Diseño de las pantallas de Escenario
+## 1. Preparación inicial (primera vez)
 
-- Las seis vistas de proyección usan el fondo claro, los acentos en rojo y
-  verde, el acebo y los destellos dorados de `villancicos_ciya.html`. La
-  vista previa conserva el formato 16:9 en escritorio y se adapta a una
-  columna para Villancicos en pantallas estrechas.
-- En **Villancicos**, los datos del grupo acompañan un aplausómetro dorado y
-  circular con el cronómetro al centro. Las ondas exteriores reaccionan al
-  nivel y al espectro del micrófono o al nivel ajustado con el control manual.
-  Encima del círculo se muestra el mayor nivel en dBFS captado por el
-  micrófono mientras el grupo está en pantalla. Cada pico queda en el
-  navegador de Escenario y se recupera al cambiar de grupo o recargar.
-  Los dBFS indican el nivel digital del micrófono. En los últimos 10 segundos
-  de una cuenta activa, el cronómetro se vuelve rojo y palpita.
-- La nieve cae dentro de la superficie proyectada y continúa en pantalla
-  completa y al cambiar de actividad. Con movimiento reducido, la nieve se
-  queda estática y el aviso del cronómetro se muestra en rojo. La consola
-  local dibuja estos efectos con sus propios recursos.
-- En **Encendido 5 en 1**, el operador inicia la cuenta de 10 segundos con
-  el botón **Iniciar cuenta regresiva** o con la barra espaciadora al tener
-  activa esa pestaña. **Cuando el cronómetro marca 5** se enciende la primera
-  carrera y cada segundo se enciende la siguiente, hasta la quinta con el 1;
-  las cinco quedan marcadas al llegar a cero. En ese momento la proyección
-  reemplaza el `0` por la frase **¡ENCENDAMOS EL ÁRBOL!**. El control de la
-  cuenta vive en `pantalla-gigante` y también funciona en la consola sin red.
-- El audio del encendido es **un único cue continuo** (`CIYA_SOUND.encendido()`):
-  diez pips ascendentes con cascabeles sobre un colchón grave, y termina con la
-  cuenta. **No hay pips de carrera, cohete, villancio ni sonido final**: la
-  animación de las carreras va dentro del cronómetro y no añade audio fuera de
-  él. Todo se agenda en el reloj del `AudioContext`, sin archivos ni descargas,
-  así que suena igual con la consola sin red. El cue se puede cortar con
-  `stop()` si se reinicia. No hay botón de **Activar audio**: la consola
-  habilita el sonido con la primera pulsación o tecla, como exigen los
-  navegadores; si el dispositivo la rechaza, lo reintenta en la siguiente
-  interacción.
-- La **Gran Ruleta Digital** usa el marco rojo iluminado, el lazo y el
-  puntero verde de `preview.html`. La rueda muestra los nombres abreviados
-  de hasta 12 titulares a la vez para que se lean dentro de sus sectores.
-  Al preparar el sorteo, **Siguiente grupo de nombres** permite ver más
-  boletos. En **Proyección a pantalla completa**, la rueda se amplía y
-  dibuja el nombre completo de cada titular en su sector, incluso cuando
-  la cantidad de boletos reduce el tamaño del texto. La selección incluye
-  todos los boletos elegibles.
-- El puntero se detiene en el sector del boleto sorteado y se muestra el
-  nombre completo en un panel centrado debajo de la rueda, que queda en el
-  centro de la proyección. El lazo también permite iniciar el sorteo. Los giros oficiales conectados se guardan en
-  Supabase y se recuperan al recargar Escenario o iniciar sesión en otra
-  pestaña.
-- En pantalla completa, **Girar ruleta** aparece junto a la rueda. Cuando
-  se revela el ganador, ahí aparecen **Premio entregado** y **Ausente ·
-  volver a girar**. Los controles operan el mismo sorteo que la consola y
-  los avisos de error también se muestran dentro de la proyección.
-- En el teléfono (≤620 px) la proyección se apila, la rueda ocupa todo el
-  ancho disponible y el resultado usa tamaños fijos en `rem` (el contenedor
-  pasa a `inline-size`, así que las medidas `cqh` del proyector ya no se
-  aplican). Los tres botones anteriores también aparecen en la proyección,
-  a ancho completo y con 44 px de altura táctil, sin depender de pantalla
-  completa; el ganador y el premio se ajustan aunque el nombre sea largo.
-  El historial de premios del panel se convierte en tarjetas etiquetadas
-  en lugar de desplazarse horizontalmente.
-- El meme de Cheems de la **Ruta QR** muestra la coordinación del
-  Encendido 5 en 1. Se conserva el enlace de los QR impresos.
+Haz estos siete pasos **en orden**, una sola vez, antes de usar la plataforma.
 
-### Portada de acceso
-
-La pantalla de acceso presenta un árbol de Navidad luminoso acompañado por
-una guirnalda. El portal y la portada comparten una versión transparente en
-WebP de la ilustración proporcionada. El fondo toma un tono azul hielo en modo
-claro y azul profundo en modo oscuro, incluso al cambiar de tema en la página.
-El árbol permanece fijo. El halo del fondo, los destellos, la estrella y
-las luces se animan de forma continua. Con movimiento reducido, la
-ambientación se muestra estática.
-La introducción del portal muestra el título y su descripción junto al árbol.
-El formulario de organización y la entrada libre de estudiantes y docentes
-tienen tarjetas y botones diferenciados. El
-botón de inicio de sesión muestra el estado del envío, y la selección de
-paneles para cuentas con varios roles comparte el mismo diseño. La línea que
-separa la cabecera del contenido lleva en la portada y en el portal una
-guirnalda de focos que enciende y cambia de color en secuencia, sin JS y con
-respeto a movimiento reducido. El emblema de copo de nieve de la cabecera se
-sustituyó por el logo de la Universidad Técnica de Cotopaxi en todas las
-páginas: el PNG transparente `shared/media/utc-logo.png` se aplica como fondo
-CSS de `.brand-mark`, sin elemento `<img>`. La portada usa los recursos
-gráficos y las fuentes locales del sitio.
-
-Se comprobó en Chromium de 360 a 1440 px, incluida la navegación con teclado,
-la entrada libre con y sin configuración de Supabase y los recorridos de
-organización con autenticación simulada.
-
-## Qué cambió en esta reorganización
-
-El comportamiento funcional se conservó. Cambió la ubicación y la propiedad de
-cada archivo:
-
-- Las páginas funcionales viven en `apps/web/` y cada módulo renderiza su contenido
-  en un punto de montaje. `cronograma.html` muestra las actividades del evento
-  con filtros por momento del día y detalles desplegables.
-- `assets/css/app.css` se dividió en `shared/css/` (tokens, base, componentes y
-  responsive) y en los CSS de cada módulo. Se respetó el orden original de la
-  cascada cargando `responsive.css` al final.
-- `assets/js/` se distribuyó entre `shared/js/` y los cuatro módulos. La lógica
-  de inscripción y buzón salió de `portal.js` hacia `formularios-datos/`, y la
-  cuenta de Encendido se organiza en `pantalla-gigante/js/encendido.js`.
-- `supabase-schema.sql` se dividió en migraciones ordenadas; `legacy-import.sql`
-  pasó a ser la cuarta, `0005_role_discovery.sql` la quinta y
-  `0006_ciclo.sql` la sexta y `0007_group_details.sql` la séptima. Cada migración es una transacción independiente.
-- `tests/draw.test.cjs` pasó a `tests/unit/` y ahora apunta a las nuevas rutas.
-- `tools/local-stage.py` sirve `apps/web/` en `127.0.0.1:8080` y su lista de
-  archivos permitidos incluye los nuevos CSS y JS.
-- Se agregaron `scripts/check.sh`, `scripts/deploy-static.sh`,
-  `tools/check-structure.py` y `.github/workflows/deploy-pages.yml`, que publica
-  `apps/web/` como raíz de GitHub Pages. El detalle de arquitectura, decisiones
-  y operación vive en `docs/`; hay un único `README.md` en la raíz.
-
-## Estructura
-
-```text
-CIYA-navidad-2026/
-├─ README.md                       # este documento: cambio, uso, operación y límites
-├─ .env.example                    # nombres de variables; los secretos van a Supabase
-├─ .env.mail.example               # credenciales de correo paso a paso (copia a .env.mail)
-├─ .gitignore                      # .env.mail y temporales de la CLI
-├─ .github/workflows/
-│  └─ deploy-pages.yml             # publica apps/web/ en GitHub Pages
-├─ docs/
-│  ├─ arquitectura.md              # contratos web ↔ RPC y entre módulos
-│  ├─ decisiones/                  # ADR-001: Supabase como backend
-│  ├─ operacion/                   # runbook del 4 de diciembre
-│  └─ fuentes/                     # SRS v2, bases oficiales y ruta QR
-├─ apps/web/                       # FRONTEND: publicar esta carpeta tal cual
-│  ├─ index.html                   # puerta de entrada: login por rol y acceso asistentes
-│  ├─ portal.html                  # portal estudiantil + linterna + puntos de montaje
-│  ├─ qr.html                      # ruta QR y QR Dorados
-│  ├─ cronograma.html              # programa interactivo de actividades
-│  ├─ recepcion.html               # acreditación, donaciones, canjes y cierre
-│  ├─ admin.html                   # curaduría, puertas, impresión e importación
-│  ├─ escenario.html               # proyección, ranking, villancicos, ruleta y encendido
-│  ├─ shared/
-│  │  ├─ css/ tokens.css · base.css · components.css · responsive.css
-│  │  ├─ fonts/                     # fuentes WOFF2 locales y licencias
-│  │  └─ js/  config.js · data.js · store.js · ui.js · sound.js
-│  └─ modules/
-│     ├─ portal-linterna/          # portal, ruta QR y letrero de focos
-│     ├─ cronograma/               # cronograma.css y cronograma.js
-│     ├─ formularios-datos/        # acceso.css, forms.css, recepcion.css, admin.css / acceso.js, inscripciones.js, buzon.js, recepcion.js, admin.js
-│     └─ pantalla-gigante/         # ranking, villancicos, ruleta, respaldo y encendido
-├─ supabase/                       # BACKEND: proyecto Supabase
-│  ├─ config.toml                  # verify_jwt=false para ciya-receipts
-│  ├─ migrations/
-│  │  ├─ 0001_schema_core.sql      # esquema, tablas, roles y horarios
-│  │  ├─ 0002_rpc_read_write.sql   # RPC de lectura, escritura, acceso y sorteo
-│  │  ├─ 0003_receipts.sql         # cola de comprobantes y permisos
-│  │  ├─ 0004_legacy_import.sql    # importación del respaldo v1
-│  │  ├─ 0005_role_discovery.sql   # RPC ciya_my_roles para acceso por rol
-│  │  ├─ 0006_ciclo.sql            # ciclo de asistentes y grupos inscritos
-│  │  ├─ 0007_group_details.sql    # ficha pública de un grupo inscrito
-│  │  ├─ 0008_recepcion_sin_horario.sql # captura en recepción hasta el sellado
-│  │  ├─ 0009_registros_sin_horario.sql # inscripción y QR Dorados sin bloqueo de horario
-│  │  ├─ 0010_qr_dorados_codigo_fijo.sql # códigos fijos emitidos al escanear el QR oficial
-│  │  ├─ 0011_qr_dorados_primer_escaneo.sql # reserva por primer navegador
-│  │  ├─ 0012_qr_dorados_reinicio_pruebas.sql # reinicio de reservas para desarrollo
-│  │  ├─ 0013_operacion_sin_fecha.sql # cierre manual en cualquier fecha
-│  │  ├─ 0014_qr_dorados_reinicio_individual.sql # reinicio por QR de prueba
-│  │  ├─ 0015_donaciones_con_acreditacion.sql # búsqueda y acreditación previa para donar
-│  │  ├─ 0016_edicion_muro_empatia.sql # consulta y edición de mensajes por Recepción
-│  │  ├─ 0017_habilitar_reinicio_qr_operacion.sql # corrección de canjes por Administración
-│  │  ├─ 0018_reabrir_recepcion.sql # reapertura y renovación del respaldo de Escenario
-│  │  ├─ 0019_ruleta_oficial_en_linea.sql # sorteo oficial dentro de Escenario
-│  │  ├─ 0020_comprobante_solo_acreditacion.sql # correo solo al acreditar
-│  │  └─ 0021_worker_secreto.sql    # almacén de secretos de pg_cron/pg_net
-│  └─ functions/ciya-receipts/      # Edge Function: Gmail SMTP con respaldo Brevo
-├─ tests/
-│  ├─ unit/                        # draw, ui, smtp, qr, lantern-matrix, ignition, sound
-│  └─ integration/                 # recorridos SQL de QR, donaciones, muro y ruleta
-├─ tools/
-│  ├─ local-stage.py               # consola local con Basic auth
-│  └─ check-structure.py           # IDs y recursos locales
-└─ scripts/
-   ├─ check.sh                     # node --check + node --test + estructura
-   ├─ migrate.sh                   # consulta y aplicación de migraciones de Supabase
-   ├─ setup-mail-worker.sh         # secreto, cron y secretos del correo
-   └─ deploy-static.sh             # copia apps/web/ al destino indicado
-```
-
-## Contratos entre módulos
-
-- `CIYA_STORE` en `shared/js/store.js` es el único acceso a Supabase.
-- Cada shell expone un punto de montaje y su JS dueño: `CIYA_ACCESO.mount()` en
-  `#acceso-root` (`index.html`), `CIYA_PORTAL.mount()` en `#portal-root`
-  (`portal.html`), `CIYA_RECEPCION.mount()` en `#recepcion-root`,
-  `CIYA_ADMIN.mount()` en `#admin-root` y `CIYA_STAGE.mount()` en
-  `#escenario-root`. La ruta QR usa `qr.js` sobre `#qr-root`.
-- `CIYA_UI.initNav()` filtra las pestañas de navegación según el rol de la
-  sesión (`asistente`, `recepcion`, `escenario`, `admin`), de modo que cada
-  usuario vea únicamente las vistas correspondientes a su rol.
-- `CIYA_INSCRIPCIONES.init()` y `CIYA_BUZON.init()` montan sus formularios dentro
-  del portal en `#inscripciones-root` y `#buzon-root`; `portal.js` no contiene esa
-  lógica.
-- `CIYA_IGNITE.mount()` dibuja el panel de Encendido dentro de
-  `#encendido-root`. `CIYA_IGNITE.setup()` enlaza el botón y el atajo de
-  teclado. `CIYA_STAGE_RENDER` actualiza la proyección durante la cuenta y la
-  secuencia.
-- `CIYA_DRAW` valida el respaldo sellado versión 2 y gestiona la ruleta.
-
-## Actores del sistema (stakeholders)
-
-| Actor | Acceso y responsabilidad | Implementación |
-| --- | --- | --- |
-| Estudiantes y Docentes (Asistentes) | Portal móvil responsive: Mar de Linternas, inscripción de villancicos, buzón “Compilando Deseos 2027” y Ruta de Códigos QR. | `apps/web/portal.html`, `modules/portal-linterna/`, `modules/formularios-datos/js/inscripciones.js`, `modules/formularios-datos/js/buzon.js` y `qr.html`; acciones públicas `group` y `wish`. |
-| Equipo de Recepción (Delegados Estudiantiles de Industrial) | Panel para acreditar asistentes, confirmar mensajes del muro, registrar donaciones, canjear QR Dorados y gestionar el cierre en cualquier fecha. | `recepcion.html` y `recepcion.js`; rol `recepcion`; acciones `checkin`, `donate`, `redeem` y `seal`; RPC `ciya_reopen_reception`. |
-| Equipo de Producción / Escenario (Sistemas y Software) | Consola de proyección para ranking en vivo, villancicos, Encendido 5 en 1 y Gran Ruleta Digital. | `escenario.html` y `modules/pantalla-gigante/`; rol `escenario`; sorteo conectado y respaldo local. |
-| Docentes Organizadores y Asociación Estudiantil (Curadores) | Vista privada del buzón para moderar, aprobar y exportar las frases en enero. | `admin.html` y `admin.js`; rol `admin`; acción `moderate`; CSV de deseos aprobados o todos. |
-
-Las funciones `ciya_access` y `ciya_write` validan los roles en Supabase.
-`0008_recepcion_sin_horario.sql` habilita la captura de acreditaciones,
-mensajes del muro y donaciones fuera de horario. `0009_registros_sin_horario.sql`
-extiende esa disponibilidad a la inscripción de villancicos y a la emisión y
-el canje de claves de QR Dorados. `0010_qr_dorados_codigo_fijo.sql` hace que
-el código fijo se habilite al escanear el QR oficial y siga aceptándose
-hasta el primer canje o el sellado. `0011_qr_dorados_primer_escaneo.sql`
-reserva cada QR en una transacción y cambia la RPC a
-`ciya_gold(secret, scan_token)`. Los códigos emitidos antes de la migración
-se consideran escaneados y se pueden canjear con la captura original.
-`0013_operacion_sin_fecha.sql` habilita también el sellado en cualquier fecha.
-El cierre y la reapertura se reflejan en las vistas al sincronizar. La curaduría y
-la exportación pueden realizarse desde que se reciben las frases.
-
-## Requisitos funcionales — Módulo A: Portal y Mar de Linternas
-
-| RF | Cumplimiento | Evidencia |
-| --- | --- | --- |
-| RF-01 Acceso inmediato sin instalación | Sí | Sitio estático servido por URL/QR desde GitHub Pages; HTML/CSS/JS puro, sin build, `manifest`, service worker ni tiendas de aplicaciones. |
-| RF-02 Selección de carrera | Sí | Los focos del letrero y su rótulo usan el color de la carrera seleccionada. |
-| RF-03 Mensajes personalizables | Sí | Frases predefinidas o texto libre de hasta 60 caracteres en una matriz de focos. El letrero se adapta automáticamente al giro del dispositivo. En horizontal usa una línea y en vertical aprovecha hasta tres. Los mensajes que exceden el espacio se desplazan con pausa o se muestran por partes si el dispositivo solicita movimiento reducido. |
-| RF-04 Pantalla completa y ejecución local | Sí | El botón “Pantalla completa” usa `requestFullscreen()` con vista CSS de respaldo. El QR `portal.html?modo=linterna#linterna` abre el letrero y el navegador dibuja los focos con recursos locales. |
-| RF-05 Ruta de códigos QR | Sí | `qr.html` y `qr.js` sirven mensajes, trivias y memes; `ciya.gold` tiene 3 ranuras y admin genera las URLs `qr.html#dorado=<secret>` para los QR Dorados. |
-
-Matiz de RF-04: al no existir service worker —la PWA fue excluida del SRS—, la
-continuidad tras cortar el Wi-Fi depende de que la página ya haya sido cargada y
-quede en caché del navegador. La prueba real en Chrome Android, Safari iOS y Edge
-está prevista en el ensayo del 3 de diciembre (`docs/operacion/runbook.md`).
-
-## Cómo ejecutar el proyecto
-
-El frontend **no lee `.env`**: `.env.example` lista las variables y
-`.env.mail` (ignorado por git) guarda las credenciales de correo que se suben
-como secretos de la Edge Function. Los dos valores públicos que necesita el
-navegador **ya están llenos**
-en `apps/web/shared/js/config.js`: la URL del proyecto
-`jrrvsouvnuorzucyeuzf` y su anon key. El intervalo de sincronización es
-`syncIntervalMs: 3000`. No vuelvas a pegar la
-anon key: es pública por diseño y ya activa el modo remoto. **Nunca** pongas
-`service_role`, tokens de Brevo ni secretos en ese archivo ni en el frontend.
-
-### Aplicar migraciones en Supabase
-
-La primera vez, inicia sesión con `supabase login` desde una cuenta con acceso
-para desplegar migraciones en el proyecto CIYA. Usa Supabase CLI 3.4 o posterior.
-Si usas Node.js con `npx`, puedes iniciar sesión con
-`npx --yes supabase@3.4.0 login`. El script usa esa versión cuando la CLI no
-está instalada como comando.
-
-```bash
-bash scripts/migrate.sh              # muestra qué migraciones se aplicarían
-bash scripts/migrate.sh --apply      # aplica solo las pendientes en orden
-bash scripts/migrate.sh --status     # muestra el historial local y remoto
-```
-
-El comando apunta al proyecto CIYA `jrrvsouvnuorzucyeuzf` y usa el historial de
-Supabase para omitir las versiones registradas. Si una migración falla, el
-comando devuelve el error y se detiene. Ejecuta una sola aplicación a la vez en
-el proyecto. Si la CLI solicita la contraseña de la base, puedes proporcionarla
-con `SUPABASE_DB_PASSWORD` en el entorno. Para una ejecución automatizada, la CLI
-puede usar `SUPABASE_ACCESS_TOKEN` desde el almacén de secretos del entorno.
-
-**Si se usó SQL Editor:** un cambio aplicado ahí puede existir en la base y
-aparecer como pendiente. Antes de aplicar, usa `--status` y concilia el historial
-una vez. Comprueba en el proyecto qué archivos completos se ejecutaron y usa
-`supabase migration repair VERSION_VERIFICADA --status applied --remote=jrrvsouvnuorzucyeuzf`
-solo para esas versiones. `VERSION_VERIFICADA` representa el número de migración,
-por ejemplo `0015` si ya comprobaste ese archivo. El comando de reparación registra
-el historial. Mantén como pendientes los archivos que aún falten. Consulta la
-[guía de historial de migraciones de Supabase](https://supabase.com/docs/guides/deployment/database-migrations#diagnosing-and-fixing-sync-errors).
-
-### Ejecutar el sitio con Supabase configurado
-
-No se necesita Node, npm ni build. Con el repositorio ya clonado:
+### Paso 1 · Comprobar que el proyecto esté sano
 
 ```bash
 cd /home/eser/Documentos/GitHub/CIYA-navidad-2026
 git pull --ff-only
-cd apps/web
+bash scripts/check.sh
+```
+
+✅ Resultado esperado: sintaxis JS correcta, todas las pruebas en verde y el mensaje `Estructura y recursos locales correctos.`
+
+> Si clonas en otra máquina: `git clone https://github.com/JorgeTaco/CIYA-navidad-2026.git && cd CIYA-navidad-2026`. El frontend no necesita `npm install` ni compilación.
+
+### Paso 2 · Abrir el sitio en el navegador
+
+```bash
+cd /home/eser/Documentos/GitHub/CIYA-navidad-2026/apps/web
 python3 -m http.server 8000
 ```
 
-Abrir `http://127.0.0.1:8000/index.html`. En el portal y los paneles conectados,
-el indicador muestra **Sincronización activa** cuando `ciya_read` responde y
-**Sin sincronización** si se pierde la conexión.
+Abre estas URL y comprueba que cargan:
 
-En la pantalla de acceso hay dos entradas:
+| URL | Para qué sirve |
+| --- | --- |
+| `http://127.0.0.1:8000/index.html` | Entrada: acceso de asistentes y login de organización |
+| `http://127.0.0.1:8000/portal.html` | Portal del asistente |
+| `http://127.0.0.1:8000/qr.html` | Ruta de Códigos QR |
+| `http://127.0.0.1:8000/cronograma.html` | Programa del evento |
+| `http://127.0.0.1:8000/recepcion.html` | Recepción Solidaria (pide cuenta) |
+| `http://127.0.0.1:8000/escenario.html` | Pantalla gigante (pide cuenta) |
+| `http://127.0.0.1:8000/admin.html` | Administración (pide cuenta) |
 
-- **Estudiantes y Docentes**: botón **Ingresar como Estudiante / Docente**. Lleva
-  a `portal.html`, desde donde se usan la linterna
-  (`portal.html?modo=linterna#linterna`), la Ruta QR (`qr.html`) y el cronograma
-  (`cronograma.html`). El acceso es libre.
-- **Organización**: correo y contraseña de una cuenta creada en Supabase Auth
-  con al menos un rol en `ciya.roles` (`recepcion`, `escenario` o `admin`). Si la
-  cuenta tiene un solo rol, entra directo a ese panel; si tiene varios, muestra
-  las tarjetas de los paneles permitidos.
+Comprobación rápida:
 
-Las URL públicas también se pueden abrir directamente:
-
-```text
-http://127.0.0.1:8000/portal.html
-http://127.0.0.1:8000/qr.html
-http://127.0.0.1:8000/cronograma.html
+```bash
+curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/index.html
 ```
 
-Para copiar el frontend a un servidor estático:
+✅ Debe imprimir `200`.
+
+### Paso 3 · Conectar Supabase
+
+**3.1 Datos del proyecto.** Están en `apps/web/shared/js/config.js`:
+
+- Proyecto: `jrrvsouvnuorzucyeuzf`
+- URL: `https://jrrvsouvnuorzucyeuzf.supabase.co`
+- La *anon key* ya está escrita en ese archivo. **No pegues ahí la `service_role` ni contraseñas.**
+
+**3.2 Iniciar sesión con la CLI.**
 
 ```bash
 cd /home/eser/Documentos/GitHub/CIYA-navidad-2026
-bash scripts/deploy-static.sh /ruta/al/destino
+supabase login
 ```
 
-El script prepara el frontend y las redirecciones de compatibilidad en
-`/ruta/al/destino`. El esquema de Supabase y la Edge Function se despliegan por
-separado.
+Si no tienes la CLI instalada: `npx --yes supabase@3.4.0 login`.
 
-Para la consola de escenario sin red:
+**3.3 Aplicar migraciones.**
+
+```bash
+bash scripts/migrate.sh            # ver pendientes (no cambia nada)
+bash scripts/migrate.sh --status   # comparar local vs remoto
+bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
+```
+
+**3.4 Verificar que quedaron 25/25.** En Supabase → SQL Editor:
+
+```sql
+select version from supabase_migrations.schema_migrations order by version;
+select count(*) as aplicadas from supabase_migrations.schema_migrations;
+```
+
+✅ Esperado: versiones `0001` a `0025` y `aplicadas = 25`.
+
+> Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
+
+**3.5 Quién habilita cada migración** (útil para saber por qué aparece o no un botón):
+
+| Migración | Qué habilita |
+| --- | --- |
+| `0001_schema_core.sql` | Tablas de `ciya`, roles y horarios base |
+| `0002_rpc_read_write.sql` | Lectura, escritura, acceso por rol y sorteo |
+| `0003_receipts.sql` | Cola de comprobantes por correo |
+| `0004_legacy_import.sql` | Importador v1: histórico; RPC retirado por `0025` |
+| `0005_role_discovery.sql` | Detección de roles al iniciar sesión |
+| `0006_ciclo.sql` | Ciclo Nivelación a 8vo en acreditaciones y grupos |
+| `0007_group_details.sql` | Ficha pública de villancicos |
+| `0008_recepcion_sin_horario.sql` | Registros en cualquier fecha hasta el sellado |
+| `0009_registros_sin_horario.sql` | Inscripción y canjes fuera del horario del evento |
+| `0010_qr_dorados_codigo_fijo.sql` | Código fijo `CIYA-ORO-NN` por QR oficial |
+| `0011_qr_dorados_primer_escaneo.sql` | Reserva del código al primer escaneo |
+| `0012_qr_dorados_reinicio_pruebas.sql` | Reinicio de QR para administradores |
+| `0013_operacion_sin_fecha.sql` | Sellado manual en cualquier fecha |
+| `0014_qr_dorados_reinicio_individual.sql` | Reinicio de un QR con revocación de boletos |
+| `0015_donaciones_con_acreditacion.sql` | Búsqueda de estudiante y acreditación obligatoria para donar |
+| `0016_edicion_muro_empatia.sql` | Edición del mensaje del Muro y boleto base único |
+| `0017_habilitar_reinicio_qr_operacion.sql` | Botón **Reiniciar un QR Dorado** en Administración |
+| `0018_reabrir_recepcion.sql` | Botón **Abrir recepción** |
+| `0019_ruleta_oficial_en_linea.sql` | Ruleta conectada: giros y premios guardados en Supabase |
+| `0020_comprobante_solo_acreditacion.sql` | Correo solo al acreditar |
+| `0021_worker_secreto.sql` | Tabla de secretos para la función de correo |
+| `0022_limpieza_ruleta_oficial.sql` | Botón **Limpiar datos** en la ruleta conectada |
+| `0023_limpieza_ruleta_con_boletos.sql` | La limpieza devuelve boletos excepto los entregados |
+| `0024_codigo_boleto_representativo.sql` | Código de boleto `CIYA-2026-000012` |
+| `0025_retirar_importador_v1.sql` | Retiro del RPC del importador antiguo |
+
+**3.6 Desplegar la función de correo.**
+
+```bash
+supabase link --project-ref jrrvsouvnuorzucyeuzf
+supabase functions deploy ciya-receipts
+```
+
+### Paso 4 · Crear cuentas y asignar roles
+
+Los **asistentes no necesitan cuenta**. Solo el personal de organización.
+
+**4.1 Crear el usuario.** En Supabase → **Authentication → Users → Add user**, crea una cuenta con correo y contraseña para cada persona de Recepción, Escenario o Administración.
+
+**4.2 Asignar el rol.** En SQL Editor, ejecuta una de estas según el panel que debe abrir (sustituye el correo):
+
+```sql
+-- Recepción
+insert into ciya.roles (user_id, panel)
+select id, 'recepcion' from auth.users where email = '<correo-del-organizador>';
+
+-- Escenario
+insert into ciya.roles (user_id, panel)
+select id, 'escenario' from auth.users where email = '<correo-del-organizador>';
+
+-- Administración
+insert into ciya.roles (user_id, panel)
+select id, 'admin' from auth.users where email = '<correo-del-organizador>';
+```
+
+Una misma cuenta puede tener varios roles; repite las sentencias que hagan falta.
+
+**4.3 Confirmar los roles asignados:**
+
+```sql
+select u.email, r.panel
+from ciya.roles r
+join auth.users u on u.id = r.user_id
+order by u.email, r.panel;
+```
+
+**4.4 Probar el ingreso.** En `index.html` → tarjeta **Acceso de organización**, escribe el correo en **Correo de organización**, la contraseña en **Contraseña** y pulsa **Iniciar sesión**.
+
+- Con un solo rol entra directo a su panel.
+- Con varios roles aparece **Sesión activa** y la opción **Elige un módulo** con las tarjetas **Portal**, **Recepción**, **Escenario** y **Administración**.
+- Si el correo no existe o la contraseña está mal, el error aparece bajo el formulario.
+- Si la cuenta existe pero no tiene rol: *Esta cuenta no tiene un rol de organización asignado.*
+- Si intentas abrir un panel sin permiso: *Acceso restringido por rol* y botones para ir a un panel permitido o **Cambiar de cuenta**.
+- Para salir: **Cerrar sesión** en la cabecera.
+
+### Paso 5 · Configurar el correo de comprobantes
+
+El correo **se envía solo al acreditar**. Donar, canjear y el Muro muestran el comprobante en pantalla.
+
+**5.1 Preparar Gmail (enviador principal).**
+
+1. Entra a <https://myaccount.google.com/security> y activa **Verificación en 2 pasos**.
+2. En la misma página abre **Contraseñas de aplicaciones** y crea una. Copia las 16 letras que muestra (se ve una sola vez).
+3. El remitente visible debe ser **exactamente** la misma cuenta de Gmail; si no, Gmail rechaza el envío.
+
+**5.2 Preparar Brevo (respaldo automático).**
+
+1. Entra a <https://app.brevo.com> → **SMTP & API → API Keys → Generate a new API key** (v3).
+2. Deja **Emails transaccionales = Todos** y los demás permisos en **Ninguno**.
+3. En **Settings → Senders**, agrega el mismo correo de Gmail y confirma el enlace que llega a ese buzón.
+
+**5.3 Llenar el archivo local.**
+
+```bash
+cd /home/eser/Documentos/GitHub/CIYA-navidad-2026
+cp .env.mail.example .env.mail
+```
+
+Edita `.env.mail` con estos nombres exactos:
+
+```text
+SMTP_USER=tu.correo@gmail.com
+SMTP_PASS=la-contraseña-de-aplicación-de-16-caracteres
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+CIYA_SENDER_EMAIL=tu.correo@gmail.com
+BREVO_API_KEY=la-api-key-de-brevo
+```
+
+⚠️ `.env.mail` está ignorado por git. **Nunca lo pegues en el chat, en el repositorio ni en `config.js`.**
+
+**5.4 Aplicar y verificar.**
+
+```bash
+bash scripts/setup-mail-worker.sh --apply   # sube secretos y programa el cron cada minuto
+bash scripts/setup-mail-worker.sh           # muestra trabajos, secretos y estado de la cola
+```
+
+✅ En la salida debe aparecer el trabajo `ciya-receipts` con `* * * * *` y `active = true`, el secreto `ciya_worker_secret` de 64 caracteres y los secretos `SMTP_*`, `CIYA_SENDER_EMAIL` y `BREVO_API_KEY`.
+
+Comprobación de la función (sin secretos debe responder `403`; `503` significa que faltan secretos; `404` que no está desplegada):
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST \
+  'https://jrrvsouvnuorzucyeuzf.supabase.co/functions/v1/ciya-receipts' \
+  -H 'content-type: application/json' -d '{}'
+```
+
+**5.5 Prueba real.** En `recepcion.html?modo=acreditar`, acredita un estudiante con un correo real. En **Resumen → Asistentes** debe cambiar a **Correo aceptado por el proveedor**, y al buzón debe llegar el asunto **Comprobante · Gran Ruleta Digital CIYA 2026**.
+
+### Paso 6 · Publicar el sitio
+
+1. En GitHub: **Settings → Pages → Build and deployment → Source → GitHub Actions**.
+2. Haz `push` a `main` o ejecuta manualmente el workflow **Deploy Pages** (`.github/workflows/deploy-pages.yml`). El workflow corre `bash scripts/check.sh` y publica `apps/web/` como raíz.
+3. Verifica: <https://jorgetaco.github.io/CIYA-navidad-2026/> y <https://jorgetaco.github.io/CIYA-navidad-2026/portal.html>.
+4. Para publicar en otro servidor: `bash scripts/deploy-static.sh /ruta/al/destino`.
+
+### Paso 7 · Consola local para contingencia (sin internet)
 
 ```bash
 cd /home/eser/Documentos/GitHub/CIYA-navidad-2026
 python3 tools/local-stage.py
 ```
 
-Pedir una contraseña local de al menos 8 caracteres ASCII y abrir
-`http://127.0.0.1:8080/escenario.html?modo=local` con usuario `escenario`. Ese
-servidor sirve únicamente los archivos de escenario y no almacena nada en la nube.
+1. El script pide: `Contraseña local de escenario (mínimo 8 caracteres ASCII):`. Escríbela y recuérdala.
+2. Usuario: `escenario`. Contraseña: la que acabas de escribir.
+3. Abre **exactamente** `http://127.0.0.1:8080/escenario.html?modo=local`.
+   - El «Host» debe ser `127.0.0.1:8080`; con `localhost` da error 400.
+   - Sin credenciales da 401. Solo se sirve esa página; el resto da 404.
+   - En modo local no se usa Supabase: el avance se guarda en este navegador.
 
-### Si el backend aún no está listo
+> El respaldo sellado de la ruleta se carga en **Escenario → Respaldo local** antes de desconectar el internet.
 
-Para preparar el proyecto por primera vez, instala la CLI, inicia sesión, aplica
-las migraciones y vincula la copia local para desplegar la función de
-comprobantes. [Instalación de Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
+---
 
-```bash
-cd /home/eser/Documentos/GitHub/CIYA-navidad-2026
-supabase login
-bash scripts/migrate.sh --apply
-supabase link --project-ref jrrvsouvnuorzucyeuzf
-supabase functions deploy ciya-receipts
-```
+## 2. Uso para asistentes
 
-El historial de `supabase/migrations/` incluye estas versiones.
+### 2.1 Entrar
 
-| Archivo | Qué crea |
-|---------|----------|
-| `0001_schema_core.sql` | Schema `ciya`, tablas, roles y horarios |
-| `0002_rpc_read_write.sql` | Funciones RPC de lectura, escritura, acceso y sorteo |
-| `0003_receipts.sql` | Cola de comprobantes por correo |
-| `0004_legacy_import.sql` | Importador de respaldo v1 (histórico; RPC retirado por `0025`) |
-| `0005_role_discovery.sql` | RPC `ciya_my_roles()` para acceso por rol |
-| `0006_ciclo.sql` | Ciclo de Nivelación a 8vo en acreditaciones y grupos |
-| `0007_group_details.sql` | Ficha pública de villancicos con representante, obra musical y nómina |
-| `0008_recepcion_sin_horario.sql` | Acreditación, registro del muro y donaciones en cualquier fecha hasta el sellado |
-| `0009_registros_sin_horario.sql` | Inscripción de villancicos y emisión y canje de QR Dorados fuera del horario del evento |
-| `0010_qr_dorados_codigo_fijo.sql` | Código fijo por QR oficial, válido desde el escaneo hasta el primer canje o el sellado |
-| `0011_qr_dorados_primer_escaneo.sql` | Reserva del código para el primer navegador y aviso en escaneos posteriores |
-| `0012_qr_dorados_reinicio_pruebas.sql` | Botón de reinicio para administradores en una base habilitada para pruebas |
-| `0013_operacion_sin_fecha.sql` | Sellado manual en cualquier fecha y estado de cierre basado en el respaldo sellado |
-| `0014_qr_dorados_reinicio_individual.sql` | Reinicio de un QR de prueba con revocación de sus boletos |
-| `0015_donaciones_con_acreditacion.sql` | Búsqueda por cédula o nombre, consulta de aportes previos y acreditación obligatoria en Donar |
-| `0016_edicion_muro_empatia.sql` | Consulta y edición del mensaje del Muro para acreditados, con asignación única del boleto base |
-| `0017_habilitar_reinicio_qr_operacion.sql` | Habilita la corrección de canjes de QR Dorados para Administración |
-| `0018_reabrir_recepcion.sql` | Permite reabrir Recepción y generar un respaldo actualizado al volver a cerrar |
-| `0019_ruleta_oficial_en_linea.sql` | Usa el cierre más reciente y guarda los giros y premios del sorteo oficial en Supabase |
-| `0020_comprobante_solo_acreditacion.sql` | El correo del comprobante se emite solo en la acreditación; donar y canjear muestran comprobante en pantalla |
-| `0021_worker_secreto.sql` | Tabla `ciya.secrets` que solo consulta la base para llamar a la función de correo |
-| `0022_limpieza_ruleta_oficial.sql` | Botón de limpieza aplicado al sorteo oficial conectado |
-| `0023_limpieza_ruleta_con_boletos.sql` | La limpieza devuelve los boletos salvo los entregados, sin reabrir Recepción |
-| `0024_codigo_boleto_representativo.sql` | Código `CIYA-2026-000012` y conversión de comprobantes y respaldos anteriores |
-| `0025_retirar_importador_v1.sql` | Retira el RPC `ciya_import_v1` ya sin interfaz ni uso |
+1. Abre `index.html`.
+2. En la tarjeta **Estudiantes y docentes** pulsa **Entrar al portal**. No pide correo ni contraseña.
+3. Accesos directos: `portal.html?modo=linterna#linterna`, `portal.html?modo=villancicos`, `portal.html?modo=buzon` y `qr.html`.
 
-Para cambios posteriores del esquema, agrega una migración nueva y aplica las
-pendientes con `bash scripts/migrate.sh --apply`.
+### 2.2 Portal (`portal.html`)
 
-Crear cuentas en **Authentication → Users** y asignar roles. Ejemplo para
-recepción:
-
-```sql
-insert into ciya.roles (user_id, panel)
-select id, 'recepcion' from auth.users where email = '<correo-del-organizador>';
-```
-
-Repetir con `escenario` y `admin` según corresponda; una misma cuenta puede
-tener varios roles.
-
-### Correos de comprobantes
-
-Acreditación, donación y canje muestran el comprobante en pantalla. El **correo
-solo sale al acreditar** (`0020_comprobante_solo_acreditacion.sql`), de modo que
-el volumen diario alcance para todos los asistentes.
-
-El recorrido completo es:
-
-1. `ciya_write('checkin')` inserta la fila en `ciya.receipts` con estado
-   `pending`.
-2. `pg_cron` ejecuta cada minuto el trabajo `ciya-receipts`, que llama con
-   `pg_net` a la Edge Function usando el secreto de `ciya.secrets` (`0021`).
-3. La función toma hasta 25 comprobantes (`ciya_receipts_take`), los envía por
-   **SMTP de Gmail** con una única sesión TLS reutilizada y, si ese intento
-   queda en `retry`, los reenvía por la **API de Brevo**.
-4. Cada intento se registra con `ciya_receipts_finish` y la recepción muestra
-   el estado en vivo (`Correo pendiente`, `Correo en proceso`, `Correo aceptado
-   por el proveedor`, `No se pudo enviar el correo` o `Envío sin confirmación`).
-
-Ambos proveedores son gratuitos y no piden tarjeta: Gmail aporta **500
-correos/día** y Brevo **300/día**; entre los dos cubren más de 300 asistentes
-por jornada. La cola reintenta durante 10 minutos y después queda en
-`uncertain`, visible en el panel.
-
-**Configuración** (una sola vez, sin tocar el repositorio):
-
-```bash
-cp .env.mail.example .env.mail     # rellena SMTP_USER, SMTP_PASS y, si quieres, BREVO_API_KEY
-bash scripts/setup-mail-worker.sh --apply
-bash scripts/setup-mail-worker.sh          # estado: cron, secretos y cola
-```
-
-El script genera y rota `CIYA_WORKER_SECRET`, sube las credenciales como
-secretos de la función, restringe el acceso a `cron.job` y (re)programa el
-trabajo cada minuto. **Nunca** pongas esas credenciales en
-`apps/web/shared/js/config.js`: ese archivo solo admite la URL y la anon key,
-que son públicas por diseño.
-
-**Gmail (envío principal).** `CIYA_SENDER_EMAIL` debe ser exactamente
-`SMTP_USER`: Gmail rechaza cualquier otro remitente. Activa la verificación en
-2 pasos en https://myaccount.google.com/security y genera una **contraseña de
-aplicación** de 16 caracteres en *Contraseñas de aplicaciones*; se muestra una
-sola vez. Esa contraseña va en `SMTP_PASS` (no la contraseña normal de Gmail).
-
-**Brevo (respaldo).** En https://app.brevo.com ve a *SMTP & API → API Keys →
-Generate a new API key* (v3) y, al crearla, deja **un solo permiso activo**:
-
-| Recurso de la clave | Permiso | Motivo |
+| Sección | Qué ves | De dónde sale |
 | --- | --- | --- |
-| **Emails transaccionales** | **Todos** | La función solo llama a `POST /v3/smtp/email`. En esa pantalla no hay una opción «Enviar» aislada: `Todos` es la que habilita el envío. |
-| SMS y WhatsApp transaccionales | Ninguno | No se usan. |
-| Campañas de email, SMS y WhatsApp | Ninguno | No se usan. |
-| Contacto, oportunidad y conversaciones | Ninguno | No se usan. |
-| E-commerce, fidelización, eventos y objetos | Ninguno | No se usan. |
-| Cuenta, organización, webhooks, wallet y Brevo Functions | Ninguno | No se usan. |
+| **Métricas del evento** | Asistentes, Boletos registrados, Grupos participantes, Deseos aprobados | Datos de Supabase; muestra *En vivo*, *Última consulta* o *Métricas no disponibles* |
+| **Actividades centrales** | **Mar de Linternas**, **Ruta Tecnológica QR**, **Buzón Digital 2027**, **Villancicos CIYA** | Enlaces internos del portal |
+| **Registro para el Gran Sorteo** | 1 boleto por acreditación o Muro; 2 por juguete; 1 por funda de caramelos; 3 por QR Dorado | Reglas del evento |
+| **Muro de la Empatía** | Instrucción para dejar el mensaje y pedir confirmación en Recepción | Mensajes acreditados en Recepción |
+| **Puertas Decoradas por Carrera** | **Espacios asignados** y **Matriz de evaluación** | Datos del evento |
+| **Copa Solidaria Inter-Carreras** | Puntos por carrera | Donaciones contabilizadas en Recepción |
 
-Es una clave de mínimo privilegio: aunque se filtrara, solo podría enviar
-correos transaccionales, no leer contactos ni gastar en SMS. Pega la key en
-`BREVO_API_KEY` de `.env.mail`.
+El indicador de sincronización está arriba: **Consultando**, **Sincronización activa**, **Sin sincronización** o **Configuración requerida**.
 
-Después, en *Settings → Senders*, añade el correo remitente (el mismo que
-`CIYA_SENDER_EMAIL`) y **confirma el enlace de verificación** que Brevo te
-envía. Sin ese paso la API responde error aunque los permisos estén bien.
+### 2.3 Mar de Linternas
 
-`.env.example` y `.env.mail.example` son plantillas **versionadas** y no
-contienen valores reales; los secretos van en `.env.mail` (ignorado por git) y
-de ahí los sube el script. Nunca los pegues en
-`apps/web/shared/js/config.js`.
+Entrar: tarjeta **Mar de Linternas** del portal o botón **Abrir Modo Linterna** en `qr.html`.
 
-**Prueba de extremo a extremo**: en `recepcion.html?modo=acreditar`, acredita un
-estudiante con un correo real y comprueba en **Resumen** que el estado pasa a
-`Correo aceptado por el proveedor`; la bandeja debe recibir el asunto
-«Comprobante · Gran Ruleta Digital CIYA 2026».
+1. En **Carrera** elige uno de los chips: **Electricidad**, **Electromecánica**, **Industrial**, **Hidráulica**, **Sistemas y Software**.
+2. En **Mensaje navideño** elige una frase: *Feliz Navidad CIYA*, *Orgullo Industrial*, *Compilando el 2027*, *5 carreras, 1 energía*, *Ingenio que ilumina* o *Cero errores, mucha luz*.
+3. O escribe tu propio texto en **Mensaje propio (hasta 60 caracteres)**; el contador está junto al campo.
+4. Ajusta **Brillo visual** con **Mín.**, **Med.** o **Máx.**
+5. Pulsa **Pantalla completa** para proyectar. Para salir usa **Salir de pantalla completa** o `Escape`.
+6. Si el texto es largo aparecen **Pausar** / **Reanudar** y **Siguiente parte**.
+7. Para volver: **Volver al portal**.
 
-El resto de la operación está en `docs/operacion/runbook.md`; los nombres de
-variables están en `.env.example` y `.env.mail.example`.
+📌 La selección se conserva al recargar en este navegador. Si se corta el internet con la pestaña abierta, la linterna sigue funcionando: **no recargues la pestaña**. Mar de Linternas no genera QR; los QR están en **Ruta QR**.
 
-### Sin modo demo
+### 2.4 Inscripción de villancicos
 
-El portal, la linterna, el cronograma y los QR informativos pueden abrirse sin
-cuenta ni configuración de Supabase. El ranking en vivo, los formularios, el
-canje y los paneles de organización requieren conexión al proyecto configurado.
-La consola de escenario puede importar un respaldo sellado y operar sin red
-mediante `tools/local-stage.py`.
+Entrar con **Villancicos CIYA** en el portal.
 
-### Publicación en GitHub Pages
+1. En **Orden de presentación** ves los **Turno N** ya inscritos. Pulsa **Ver ficha** para ver representante, carrera, ciclo, **Obra musical** e **Integrantes (N)**; cierra con **Cerrar**.
+2. Para inscribir, llena:
+   - **Nombre artístico del grupo**
+   - **Nómina de integrantes (uno por línea)**
+   - **Representante del grupo**
+   - **Carrera representada** y **Ciclo**
+   - **Obra musical seleccionada**
+   - **Modalidad**: *Acústico / Rock Navideño*, *Villancico Parodia CIYA* o *Coro de Carrera*
+3. Pulsa **Inscribir grupo**. Confirmación: *Grupo inscrito en el orden de presentación.*
 
-El repositorio incluye `.github/workflows/deploy-pages.yml`, que toma `apps/web/`
-y lo publica como raíz del sitio. En GitHub entrar a **Settings → Pages → Build
-and deployment → Source** y elegir **GitHub Actions**. Después, cada push a
-`main` —o la ejecución manual del workflow— actualiza
-`https://jorgetaco.github.io/CIYA-navidad-2026/`.
+El orden y las fichas salen de las inscripciones registradas; en Escenario → **Villancicos** se proyecta el grupo activo.
 
-El workflow ejecuta `scripts/check.sh`, empaqueta el frontend y comprueba las
-rutas publicadas. La entrada está en `/` y el portal en `/portal.html`, ambos
-bajo la URL del proyecto. Los enlaces anteriores bajo `/apps/web/` redirigen a
-la ruta correspondiente y conservan sus parámetros y fragmentos.
+### 2.5 Buzón 2027 — captura de deseos con autor
 
-## Operación
+Entrar con **Buzón Digital 2027** en el portal, con **Ir al Buzón 2027** en `qr.html` o escaneando el QR de la **Zona Instagrameable**.
 
-- El respaldo sellado de la ruleta se carga en **Escenario → Respaldo local**.
-- En **Administración → Curaduría y Evaluación → Buzón «Compilando Deseos
-  2027»**, el botón **Descartar** abre una ventana modal dentro de la
-  aplicación. **Cancelar** o **Escape** cierran la ventana y conservan
-  el mensaje. **Descartar mensaje** confirma la eliminación. **Aprobar**
-  aplica la decisión directamente.
-- El cronograma indica los horarios previstos para la atención presencial.
-  Los formularios admiten registros en cualquier fecha y hora. **Recepción
-  Solidaria** admite acreditaciones, mensajes del Muro de la Empatía,
-  donaciones y canjes hasta sellar los datos.
-- Cuando terminen los registros, pulsa **Marcar cierre de recepción** en
-  **Recepción Solidaria**: la confirmación aparece dentro de la aplicación,
-  sin diálogo del navegador, y puedes aceptar, cancelar, pulsar Escape o
-  tocar fuera del cuadro. **Boletos de Recepción** se actualiza automáticamente
-  con el cierre. Para corregir o agregar registros, usa **Resumen → Abrir
-  recepción**, que usa la misma confirmación integrada.
-  Al cerrar otra vez, los nuevos boletos quedan disponibles para los siguientes
-  giros y se conserva el historial de premios entregados.
-- Sin red: `python3 tools/local-stage.py` y abrir
-  `http://127.0.0.1:8080/escenario.html?modo=local` con usuario `escenario`.
-- 18:20: proyectar el QR de la linterna. 18:25–18:55: acto central.
-  18:55–19:25: ruleta con 45 segundos de comparecencia.
+1. Encabezado: **Buzón «Compilando Deseos 2027»**.
+2. Completa los cuatro campos obligatorios:
+   - **Nombre del autor**
+   - **Rol**: *Estudiante*, *Docente* o *Personal*
+   - **Carrera / Área**: las cinco carreras, *Decanato / Administración*, *Laboratorios CIYA* o *Otra área* (si eliges esta última aparece **Especifica el área**)
+   - **Frase inspiradora o meta para 2027** (hasta 280 caracteres, con contador)
+3. Pulsa **Enviar al buzón**. Confirmación: *Frase enviada a curaduría.*
+4. **Frases aprobadas** muestra las últimas tres con formato *«frase» — nombre*.
 
-Las horas son de Ecuador continental (UTC−05:00). Ante discrepancias entre los
-documentos fuente prevalece el cronograma de las bases oficiales.
+📍 La frase **no aparece de inmediato** en pantalla grande: primero debe ser aprobada en **Administración → Buzón «Compilando Deseos 2027» → Aprobar**. Después se proyecta en **Escenario → Deseos 2027**.
 
-### Preparar la ruleta
+### 2.6 Ruta de Códigos QR (`qr.html`)
 
-- En **Escenario → Gran Ruleta**, selecciona **Lista manual** en **Origen de
-  los participantes**. Escribe cada nombre y pulsa **Agregar participante**.
-  Cada persona de la lista recibe un boleto. Puedes usar **Quitar** para
-  corregir la lista entre giros. La lista y sus resultados se guardan en
-  la pestaña actual y se recuperan al recargar.
-- Escribe el nombre en **Premio en juego**. El campo está disponible desde
-  que abres la ruleta y queda bloqueado durante el giro y los 45 segundos de
-  comparecencia. Pulsa **Girar ruleta**. Después elige **Premio entregado**
-  o **Ausente · volver a girar**. Para sortear otro premio, edita el campo
-  antes del siguiente giro.
-- **Limpiar datos** cancela el giro, limpia el premio escrito y devuelve todos
-  los boletos a la ruleta, salvo los de quien tiene estado **entregado**: ese
-  se mantiene en la lista y en el historial con su etiqueta, pero queda fuera
-  del giro. No reabre Recepción ni pide sellar de nuevo. Se puede pulsar también
-  con **Boletos de Recepción**: la limpieza se aplica al sorteo conectado y se
-  refleja en las pestañas conectadas (migración `0023`). Pide confirmación
-  dentro de la aplicación. La tabla **Participantes y premios**, con el estado
-  de cada boleto, aparece al final de la consola en una sección de todo el
-  ancho, con texto y filas más grandes para facilitar la lectura.
-- Para el sorteo oficial, sella **Recepción Solidaria** y abre **Escenario →
-  Gran Ruleta → Boletos de Recepción**. Los contadores reflejan el último cierre
-  y los boletos extra. Escribe el premio y gira desde esa misma vista.
-- Las pestañas conectadas comparten el giro y sus resultados. Entregar un premio
-  excluye los boletos de esa persona de los siguientes giros. Si Recepción
-  vuelve a abrir, puedes resolver el premio en curso y los siguientes giros
-  quedan disponibles al nuevo cierre.
-- Como contingencia, **Respaldo local** permite descargar el JSON entre giros.
-  La copia incluye las exclusiones de los ganadores registrados al descargarla.
-  El selector de archivo y **Cargar respaldo** están habilitados también con
-  conexión: al validar el JSON, la ruleta de esa pestaña pasa a funcionar con el
-  archivo local; recarga la página para volver al sorteo conectado.
+Barra superior: **Portal**, **Ruta QR**, **Cronograma**. Botón **Volver al portal**.
 
-## Verificación
+| Sección | Qué contiene | QR / acción |
+| --- | --- | --- |
+| **Mensajes navideños** | 7 mensajes en entrada, hall, pasillos, laboratorios y contenedores | Cada tarjeta tiene su QR y la pista *Escanea con tu teléfono para abrir el mensaje* |
+| **Trivias relámpago** | 5 trivias en gradas, cafetería, laboratorios, pasillo de Sistemas y baños | QR con botones **A**, **B**, **C** y respuesta correcta/incorrecta |
+| **Memes de la Ruta QR** | 5 memes: Cheems, Drake, dos botones rojos, Spider-Man y gato | QR que abre la imagen |
+| **QR Dorados** | Explica que hay tres ocultos en la facultad | Aquí **no** está el QR: se imprime desde Administración |
+| **Zona Instagrameable · Buzón 2027** | QR imprimible del buzón | Etiqueta **Código QR del Buzón 2027**, botón **Abrir el buzón** y enlace a `portal.html?modo=buzon` |
+| **Impresión de la ruta** | Instrucción para colocar los QR en los puntos indicados | Botón **Imprimir listado** |
 
-### Corregir un canje de QR Dorado
+Al final están **Abrir Modo Linterna** e **Ir al Buzón 2027**.
 
-La migración `0017` habilita la corrección para las cuentas con rol `admin`
-mientras Recepción siga abierta. La opción está disponible en pruebas y durante
-el evento. Entra en **Administración → Impresión privada de los QR Dorados →
-Reiniciar un QR Dorado**. Elige el QR y revisa cuántos boletos se retirarán antes
-de confirmar.
-Recepción mostrará el QR como **Sin canjear** al sincronizar. Vuelve a escanear
-el mismo QR impreso para habilitar el siguiente canje y valida la identidad del
-estudiante en Recepción. Si un comprobante afectado se está enviando, espera a
-que termine y vuelve a abrir el selector.
-El guion `tests/integration/qr-gold-reset.sql` comprueba el recorrido en una
-base de ensayo recién migrada y revierte sus datos ficticios al terminar.
+**Cómo usar un QR Dorado (lado del estudiante):**
 
-### Comprobaciones del proyecto
+1. Escanea el QR impreso en la facultad; abre `qr.html#dorado=<secreto>`.
+2. En el teléfono aparece **¡BINGO! ENCONTRASTE UN QR DORADO CIYA 2026** y el **Código de canje** (`CIYA-ORO-01`, `02` o `03`). Ese código se genera en el primer escaneo; **no está escrito en el QR**.
+3. Toma una captura y preséntate en **Mesa de Recepción Solidaria** mientras el registro esté abierto. Vale solo para el primer estudiante que lo canjee.
+
+---
+
+## 3. Recepción Solidaria
+
+Entrar desde `index.html` con una cuenta de rol **Recepción**, o desde la opción **Recepción** del menú. Barra de operaciones: **Resumen** (`recepcion.html`), **Acreditar** (`?modo=acreditar`), **Donar** (`?modo=donar`) y **Canjear** (`?modo=canjear`).
+
+### 3.1 Acreditar
+
+1. En **Acreditación presencial** completa:
+   - **Nombre completo**
+   - **Cédula** (exactamente 10 dígitos; el ayudante indica *Falta 1 dígito* o *Faltan N dígitos*)
+   - **Carrera** y **Ciclo** (*Nivelación* a *8vo ciclo*)
+   - **Correo para el comprobante**
+   - **Mensaje verificado en el Muro de la Empatía (opcional)**, hasta 140 caracteres
+2. Marca **Identidad y elegibilidad verificadas en persona**.
+3. Pulsa **Acreditar y emitir comprobante**.
+4. Si la cédula tiene donaciones previas, aparece **Donaciones ya registradas** antes de confirmar.
+5. En **Último comprobante** ves el nombre, el número de boletos y su lista. El botón **Registrar donación de este estudiante** abre **Donar** con la cédula precargada.
+
+📧 Aquí es el **único momento** en que se genera el correo. Los boletos salen de `ciya.tickets` y se muestran como `CIYA-2026-000012`.
+
+### 3.2 Corregir el mensaje del Muro
+
+1. En **Acreditar**, despliega **Modificar mensaje del Muro de la Empatía**.
+2. Busca por **Cédula o nombre del estudiante** (mínimo 3 caracteres) y elige el resultado; muestra nombre, cédula, carrera y ciclo. Usa **Cambiar estudiante** si hace falta.
+3. Escribe el texto en **Mensaje verificado** (hasta 140 caracteres).
+4. Pulsa **Guardar mensaje**. Confirmación: *Mensaje guardado y boleto base asignado.* o *Mensaje actualizado.*
+
+### 3.3 Donar
+
+1. En **Cédula o nombre del estudiante** busca al asistente. Solo se puede donar si ya está acreditado; si no, aparece **Persona sin acreditar** y el diálogo *Primero hay que acreditar al estudiante* con **Ir a Acreditar**.
+2. Elige **Tipo**: *Juguete funcional* o *Funda de caramelos*.
+3. Indica **Cantidad** (1–1000) y **Carrera beneficiada**.
+4. Marca **Aporte válido con mensaje de empatía** y pulsa **Contabilizar donación**.
+
+📍 Cada juguete suma **5 puntos** y cada funda **2 puntos** a la Copa Solidaria; los boletos extra aparecen en el comprobante en pantalla, sin correo.
+
+### 3.4 Canjear un QR Dorado
+
+1. En **Validar QR Dorado**, escribe el **Código de canje** de la captura del estudiante, por ejemplo `CIYA-ORO-01`.
+2. Escribe la **Cédula del estudiante** (10 dígitos).
+3. Marca **Captura del QR Dorado, credencial estudiantil y juego limpio verificados**.
+4. Pulsa **Validar y asignar 3 boletos**.
+
+En **Estado de los QR Dorados** ves **QR 1 · Sin canjear** o **QR 1 · Canjeado** (y así hasta el 3). Si el QR se reinició desde Administración, el comprobante indica: *Este canje se reinició. Sus boletos de QR fueron retirados.*
+
+### 3.5 Comprobante y estado del correo
+
+**Último comprobante** muestra el nombre, los boletos y el botón **Copiar comprobante** (*Copiado al portapapeles*). Estados posibles:
+
+| Estado | Significado |
+| --- | --- |
+| **Correo pendiente** | En cola; el worker lo recoge en menos de un minuto |
+| **Correo en proceso** | El proveedor está enviando |
+| **Correo aceptado por el proveedor** | Enviado correctamente |
+| **No se pudo enviar el correo. Copia el comprobante para entregarlo.** | Falló la autenticación; revisa Gmail/Brevo |
+| **Envío sin confirmación. Entrega el comprobante en pantalla y revisa el panel de Recepción.** | Sin respuesta del proveedor |
+| **Comprobante en pantalla. El correo se emite al acreditar el ingreso.** | Operación de donación o canje |
+
+### 3.6 Resumen, cierre y exportación
+
+En **Resumen**:
+
+- **Descargar ranking CSV** genera `ciya2026-ranking.csv` (*Puesto, Carrera, Puntos, Juguetes, Fundas, Total, Donantes únicos*).
+- **Asistentes registrados** y **Donaciones registradas** se despliegan con sus tablas.
+- **Marcar cierre de recepción** abre el diálogo *Sellar la recepción* → **Sellar recepción**. Confirmación: *Recepción sellada.* El cierre genera el respaldo que Escenario descarga en **Respaldo local**.
+- Para corregir datos después: **Abrir recepción** → diálogo *Abrir Recepción* → **Abrir recepción**. Al volver a cerrar se genera un respaldo actualizado.
+
+---
+
+## 4. Escenario / Pantalla gigante
+
+Entrar desde `index.html` con rol **Escenario**. Botón **Proyección a pantalla completa** en la cabecera.
+
+### 4.1 Pestañas
+
+En este orden: **Villancicos**, **Ranking**, **Deseos 2027**, **Encendido 5 en 1**, **Gran Ruleta**, **Respaldo local**.
+
+- Teclado en la barra: **Izquierda/Derecha** cambian de pestaña; **Home** va a la primera y **End** a la última.
+- El audio se habilita con la primera tecla o clic; no hay botón **Activar audio**.
+
+### 4.2 Villancicos
+
+1. Elige el **Grupo en escenario** de la lista ordenada por turno.
+2. Cronómetro: **Iniciar 3:00**, **Pausar** y **Reiniciar**. Al terminar aparece *Tiempo de presentación agotado*.
+3. **Aplausómetro**: **Activar micrófono** / **Detener**, o mueve **Nivel manual** (0–100). La proyección muestra **Pico del grupo** en dBFS o *Nivel manual N / 100*.
+4. En **Calificación del jurado** llena creatividad (0–30), musicalidad (0–30), escena (0–20) y aplauso (0–20); el total se ve sobre 100. Pulsa **Guardar calificación**.
+5. La tabla de calificaciones y la ficha del grupo se proyectan en pantalla grande.
+
+### 4.3 Ranking
+
+Muestra la **Copa Solidaria Inter-Carreras** con puesto, carrera, puntos, juguetes, fundas y artículos. Regla visible: *juguete 5 pts, funda de caramelos 2 pts; desempate por juguetes operativos y donantes únicos*. Los datos vienen de las donaciones de Recepción o del respaldo sellado.
+
+### 4.4 Deseos 2027
+
+1. Pulsa **Iniciar rotación** para mostrar una frase aprobada cada 8 segundos; **Detener** para parar.
+2. La lista muestra *«frase» — nombre*. Si no hay: *No hay frases aprobadas todavía*.
+3. En proyección se ve **Compilando / Deseos 2027** con la frase y *nombre · rol · carrera*.
+
+📍 Las frases llegan desde **Administración → Buzón «Compilando Deseos 2027»** y fueron escritas en el portal o en el QR de la Zona Instagrameable.
+
+### 4.5 Encendido 5 en 1
+
+1. Pulsa **Iniciar cuenta regresiva**, o la **barra espaciadora** con esta pestaña activa (si el foco está en un campo, botón o enlace, la tecla no dispara).
+2. Opcional con placa: **Conectar sensor serial** (Chrome/Edge de escritorio, 9600 baudios, tokens `SENSOR`, `TRIGGER`, `DISPARO`, `IGNITE`, `1`) y **Armar disparo del sensor** → cambia a **Desarmar disparo**. El estado pasa de **Sin conectar** a **Sensor conectado**.
+3. La cuenta va de 10 a 0, muestra **LISTO** y termina con **¡ENCENDAMOS EL ÁRBOL!**
+4. La secuencia proyectada es **Industrial → Hidráulica → Electromecánica → Sistemas y Software → Electricidad** (primera carrera con el 5, última con el 1).
+
+### 4.6 Gran Ruleta Digital
+
+**Origen de los participantes** (`Boletos de Recepción` o `Lista manual`).
+
+**Con Boletos de Recepción:** al sellar Recepción se cargan automáticamente los boletos del respaldo. Si no está sellada aparece *Cierra Recepción Solidaria…*. Si no hay red, abre el JSON desde **Respaldo local** y aparece *Respaldo local cargado. El giro funciona sin red en esta pestaña.*
+
+**Con Lista manual:**
+
+1. Escribe el **Nombre del participante** y pulsa **Agregar participante**. Cada entrada se puede quitar con **Quitar**.
+2. No se repiten nombres; si ya ganó aparece **Premio entregado** y no vuelve a entrar.
+
+**Para girar:**
+
+1. Revisa los contadores **Boletos válidos**, **Participantes** y **Premios entregados**.
+2. Escribe el **Premio en juego** (por defecto *Premio Sorpresa CIYA 2026*).
+3. Pulsa **Girar ruleta** (o la rueda en proyección). El giro dura unos 4 segundos.
+4. Tras el resultado: **Premio entregado** o **Ausente · volver a girar**. Hay 45 segundos de comparecencia (*Preséntate en N s*); si no comparece, el boleto vuelve al sorteo.
+5. **Limpiar datos** abre el diálogo *Limpiar datos de la ruleta* → **Limpiar datos**. Confirmación: *Datos limpiados. Los premios entregados se conservan.* La limpieza **no reabre Recepción**.
+6. La tabla **Participantes y premios** muestra Participante, Boleto, Premio, Estado y Fecha.
+
+### 4.7 Respaldo local
+
+1. Pulsa **Descargar Respaldo Local (JSON)**. El archivo se llama `ciya2026-escenario-v2.json` y se guarda en la carpeta de descargas del navegador; cópialo a la laptop de escenario.
+   - Si Recepción no cerró: *Recepción debe sellar los datos para generar el respaldo.*
+   - Si hay un giro en curso: *Descarga el respaldo entre premios.*
+2. Para restaurar, elige el archivo en **Restaurar desde archivo** y pulsa **Cargar respaldo**. Confirmación: *Respaldo validado. El giro usa este archivo en esta pestaña; recarga para volver al conectado.*
+3. El JSON contiene ranking, frases aprobadas y boletos con código `CIYA-2026-000001` en adelante y el nombre del asistente.
+
+---
+
+## 5. Administración
+
+Entrar desde `index.html` con rol **admin**. Cabecera: **Curaduría y Evaluación**.
+
+### 5.1 Buzón «Compilando Deseos 2027»
+
+1. Filtros: **Pendientes (N)** (por defecto), **Aprobados** y **Todos**.
+2. Busca por **Buscar por nombre o frase** (sin tildes ni mayúsculas).
+3. Cada tarjeta muestra nombre, rol, carrera/área, frase, fecha y estado.
+4. Pulsa **Aprobar** para publicarla en el portal y en Escenario → **Deseos 2027**. Confirmación: *Decisión guardada.*
+5. Pulsa **Descartar** y confirma en el diálogo *Descartar mensaje* → **Descartar mensaje**.
+6. Exportaciones: **Exportar aprobados CSV** (`ciya2026-deseos-aprobados.csv`) y **Exportar todos CSV** (`ciya2026-deseos-todos.csv`). Columnas: Nombre, Rol, Carrera/Área, Frase, Estado, Fecha.
+
+### 5.2 Evaluación de Puertas Decoradas
+
+1. Elige **Carrera evaluada**.
+2. Llena **Creatividad e identidad de carrera (0–30)**, **Sostenibilidad y uso de reciclaje (0–30)**, **Estética, impacto visual y acabado (0–25)** y **Trabajo en equipo y cumplimiento de normas (0–15)**. El total aparece como *Total: N / 100*.
+3. Escribe **Observaciones** (hasta 400 caracteres) y pulsa **Guardar evaluación**.
+4. **Resultado de puertas** muestra el orden con barras por carrera y las observaciones.
+
+### 5.3 Calificaciones de villancicos
+
+La sección **Calificaciones de villancicos registradas** muestra Grupo, Creatividad, Musical, Escena, Aplauso y Total (sobre 100). Son las notas guardadas en Escenario → **Villancicos**.
+
+### 5.4 Impresión privada de los QR Dorados
+
+1. En **Impresión privada de los QR Dorados** verás **QR Dorado 1**, **2** y **3**. Cada QR codifica `qr.html#dorado=<secreto>` y sale de la base de datos; **mantén privado este listado**.
+2. Pulsa **Imprimir listado privado** → se abre la impresión del navegador con los tres QR en tres columnas.
+3. Coloca los QR impresos en los puntos ocultos de la facultad. El código visible `CIYA-ORO-NN` lo verá el estudiante en su teléfono al escanear.
+
+**Corregir un canje:**
+
+1. En la misma sección, **Reiniciar un QR Dorado** (habilitado con la migración `0017` mientras Recepción esté abierta).
+2. En el diálogo *Reiniciar un QR Dorado*, elige el QR en **QR Dorado** (los disponibles no se pueden elegir) y revisa el aviso de boletos que se retirarán.
+3. Pulsa **Confirmar reinicio**. Confirmación: *QR Dorado N reiniciado. Se retiraron X boletos. Vuelve a escanear el QR impreso.*
+4. En Recepción el QR vuelve a aparecer como **Sin canjear**; pide al estudiante que escanee de nuevo y valida su identidad.
+
+---
+
+## 6. Día del evento y ensayo
+
+### 6.1 Horarios (hora Ecuador, UTC−05:00)
+
+| Hora | Acción |
+| --- | --- |
+| 08:00 – 17:45 | Donaciones y canjes en Recepción |
+| 15:30 – 16:45 | Evaluación de puertas en Administración |
+| 17:00 – 17:45 | Acreditación con carrera y ciclo |
+| 17:45 – 18:25 | Villancicos: cronómetro y aplausómetro en Escenario |
+| 18:20 | Proyectar el QR de la linterna |
+| 18:25 – 18:55 | Acto central y Encendido 5 en 1 |
+| 18:55 – 19:25 | Gran Ruleta (45 s de comparecencia por premio) |
+
+Al terminar la acreditación: **Marcar cierre de recepción** → en Escenario → **Gran Ruleta** elige **Boletos de Recepción**, revisa contadores, escribe el premio y **Girar ruleta**. Guarda el JSON de **Respaldo local** en la laptop de escenario.
+
+### 6.2 Ensayo del 3 de diciembre
+
+1. `bash scripts/check.sh`.
+2. En la instancia de ensayo: sellar Recepción, comprobar boletos en la ruleta conectada, descargar el JSON desde **Respaldo local** y cargarlo en la consola local.
+3. Desconectar el internet de la laptop: comparar marcador y boletos con el cierre; girar, recargar durante los 45 s y comprobar el giro por ausencia; entregar un premio y verificar que no vuelva a salir.
+4. Probar proyección 16:9 y audio. Iniciar los 10 s de Encendido con el botón y con la barra espaciatoria; confirmar las cinco carreras.
+5. Abrir `portal.html?modo=linterna#linterna` desde un QR en Chrome Android y Safari iOS; activar **Modo Avión** con la página cargada y cambiar carrera, frase, brillo, orientación y pantalla completa en la misma pestaña.
+6. Acreditar tres estudiantes con correos reales; confirmar los tres en **Correo aceptado por el proveedor** y revisar cola y cron con `bash scripts/setup-mail-worker.sh`.
+
+---
+
+## 7. Verificación y solución de problemas
+
+### 7.1 Comprobación general
 
 ```bash
 cd /home/eser/Documentos/GitHub/CIYA-navidad-2026
 bash scripts/check.sh
 ```
 
-Ese comando revisa la sintaxis de todos los JS, valida IDs duplicados, recursos
-locales, orden de carga y migraciones. Ejecuta `node --test tests/unit/*.test.cjs`
-y `unittest` de Python. El conjunto offline cubre la linterna, el respaldo
-sellado, la recuperación del sorteo, el audio local y el inicio del encendido.
-Las pruebas Python comprueban la autenticación del servidor de escenario y la
-carga de todos sus archivos mediante una conexión de bucle local.
+### 7.2 Consultas de solo lectura en Supabase → SQL Editor
 
-Para comprobar el rediseño se comparó el portal con la referencia a 390 px. En
-Chromium se recorrieron las vistas públicas y los tres paneles a 360, 768 y
-1440 px, con respuestas de prueba para los roles, los formularios y los QR
-Dorados. También se comprobó la recuperación de las métricas después de un
-corte, el brillo y la orientación de la linterna sin red. La consola de
-laptop se probó sin acceso externo con JSON de prueba, ranking, ruleta, audio
-y la cuenta de Encendido. Las pruebas del servidor local incluyen las fuentes de
-escenario.
+```sql
+-- Conteos generales
+select
+  (select count(*) from ciya.attendees where checked_in_at is not null) as asistentes,
+  (select count(*) from ciya.tickets t join ciya.attendees a on a.id=t.attendee
+    where a.checked_in_at is not null) as boletos,
+  (select count(*) from ciya.donations) as donaciones,
+  (select count(*) from ciya.groups) as grupos,
+  (select count(*) from ciya.deseos where aprobado) as deseos_aprobados;
 
-## Límites y decisiones a vigilar
+-- Asistentes acreditados
+select id, cedula, nombre, email, carrera, ciclo, checked_in_at, wall_message
+from ciya.attendees order by checked_in_at desc nulls last limit 30;
 
-- **Orden de scripts**: sin build, el orden de `<link>` y `<script>` en cada HTML
-  define la cascada. Hoy funciona con este número de archivos; si el proyecto
-  crece, conviene migrar a `type="module"` con `import`, sin necesidad de build.
-- **`shared/`** no debe ser un basurero: solo queda ahí lo usado por dos o más
-  módulos. Lo que usa un solo módulo se queda dentro de ese módulo. Los helpers
-  `format.js` y `dom.js` siguen dentro de `ui.js` porque todavía no hay código
-  suficiente para extraerlos.
-- Las páginas de `apps/web/` cargan CSS y JS y definen contenedores. La lógica
-  y el contenido dinámico viven en `modules/`. En `portal.html` se carga
-  `lantern-matrix.js` antes de `portal.js`, seguido de `inscripciones.js` y
-  `buzon.js`. En `escenario.html`, `encendido.js` se carga antes de `escenario.js`
-  para exponer `CIYA_IGNITE` y permitir `CIYA_STAGE.mount()`.
-- **Migraciones**: nunca editar una migración ya aplicada; agregar una nueva,
-  por ejemplo `0006_...`. Los secretos solo en entorno o Vault, nunca en el
-  repositorio.
-- **Pruebas**: la cobertura actual vive en `tests/unit`. No hay carpetas
-  auxiliares vacías: los nuevos casos se agregan ahí cuando se necesiten.
-- **Offline**: no hay service worker porque el SRS excluyó la PWA. Desconectar
-  la red después de cargar depende de la caché del navegador; está previsto
-  documentar la comprobación en el ensayo del 3 de diciembre.
+-- Boletos con código legible
+select t.id, ciya.ticket_code(t.id) as codigo, a.cedula, a.nombre, t.source, t.item
+from ciya.tickets t join ciya.attendees a on a.id = t.attendee
+order by t.id desc limit 30;
+
+-- Donaciones y puntos
+select d.tipo, d.carrera, d.cantidad, a.nombre,
+       d.cantidad * case d.tipo when 'juguete' then 5 else 2 end as puntos
+from ciya.donations d join ciya.attendees a on a.id = d.attendee
+order by d.creado desc limit 30;
+
+-- Deseos del buzón
+select id, aprobado, data->>'nombre' as nombre, data->>'rol' as rol,
+       data->>'carrera' as carrera, data->>'frase' as frase
+from ciya.deseos order by creado desc limit 30;
+
+-- Correo
+select status, count(*) from ciya.receipts group by status order by status;
+
+-- Cierre y sorteo oficial
+select singleton, snapshot is not null as sellado, sealedAt,
+       official_draw->>'revision' as revision
+from ciya.event;
+```
+
+> Solo hay datos sembrados por las migraciones: cinco carreras, tres QR Dorados y el evento. Asistentes, boletos, grupos, deseos y donaciones se crean desde los formularios.
+
+### 7.3 Síntomas y acción
+
+| Síntoma | Acción |
+| --- | --- |
+| **Configuración requerida** | Revisa `supabaseUrl` y `supabaseAnonKey` en `apps/web/shared/js/config.js` |
+| **Sin sincronización** | Confirma que `ciya_read` responde y que las migraciones están aplicadas |
+| *Esta cuenta no tiene un rol de organización asignado.* | Ejecuta el `insert into ciya.roles …` del Paso 4 |
+| *Acceso restringido por rol* | Inicia sesión con una cuenta que tenga el rol del panel |
+| *Recepción está sellada* | En **Resumen → Abrir recepción** (requiere migración `0018`) |
+| **Correo pendiente** mucho tiempo | `bash scripts/setup-mail-worker.sh`; revisa secretos y que `CIYA_SENDER_EMAIL = SMTP_USER` |
+| *Ese es un código de prueba* | Usa el `CIYA-ORO-NN` que muestra el teléfono, no `DORADO1` |
+| *El reinicio está desactivado* | Aplica la migración `0017` y vuelve a entrar en Administración |
+| Ruleta sin boletos | Cierra Recepción o carga el JSON en **Respaldo local** |
+
+---
+
+## 8. Dónde está cada cosa
+
+```text
+CIYA-navidad-2026/
+├─ README.md                       # este manual
+├─ .env.mail.example               # plantilla de credenciales de correo
+├─ .github/workflows/deploy-pages.yml
+├─ docs/
+│  ├─ arquitectura.md
+│  ├─ decisiones/
+│  ├─ operacion/runbook.md         # guion de operación del 4 de diciembre
+│  └─ fuentes/                     # SRS, bases oficiales y ruta QR
+├─ scripts/
+│  ├─ check.sh                     # comprobación completa
+│  ├─ migrate.sh                   # migraciones de Supabase
+│  ├─ setup-mail-worker.sh         # correo y cron
+│  ├─ deploy-static.sh
+│  └─ ...
+├─ tools/
+│  ├─ check-structure.py
+│  └─ local-stage.py               # consola local sin red (puerto 8080)
+├─ supabase/
+│  ├─ migrations/                  # 0001 … 0025 (históricas; no borrar)
+│  └─ functions/ciya-receipts/     # envío de comprobantes
+└─ apps/web/                       # publicar esta carpeta tal cual
+   ├─ index.html                   # entrada y login
+   ├─ portal.html                  # asistentes
+   ├─ qr.html                      # ruta QR y QR Dorados
+   ├─ cronograma.html
+   ├─ recepcion.html
+   ├─ escenario.html
+   ├─ admin.html
+   └─ modules/
+      ├─ formularios-datos/        # acceso, inscripciones, buzón, recepción, admin
+      ├─ portal-linterna/          # portal, linterna, QR y media
+      └─ pantalla-gigante/         # ranking, villancicos, encendido, ruleta, respaldo
+```
