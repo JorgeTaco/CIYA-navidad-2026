@@ -23,6 +23,10 @@ el backend es el proyecto Supabase de `supabase/`.
   comprobante de la operación. En **Acreditar** se puede registrar el mensaje
   del Muro de la Empatía o buscar a un estudiante acreditado para cargar y editar
   su mensaje. El primer mensaje verificado otorga el boleto base.
+- Cada boleto se identifica con un código corto y legible, por ejemplo
+  `CIYA-2026-000012`: evento, año y consecutivo. Los comprobantes y respaldos
+  guardados con el formato anterior se convierten automáticamente (migración
+  `0024`).
 - Los tres **QR Dorados** oficiales se obtienen en **Administración →
   Impresión privada de los QR Dorados**. Cada tarjeta muestra el número
   y el QR para escanear o imprimir. El primer escaneo de cada QR reserva el código en
@@ -80,7 +84,8 @@ el backend es el proyecto Supabase de `supabase/`.
 - El **Buzón 2027** muestra el conteo de la frase hasta 280 caracteres y lo
   restablece al enviarla. **Mar de Linternas** muestra el conteo del mensaje
   propio hasta 60 caracteres, incluso al recuperar un mensaje guardado o
-  elegir una frase predefinida.
+  elegir una frase predefinida. En **Ruta de Códigos QR → Zona Instagrameable**
+  se genera el QR imprimible que abre directamente el formulario del buzón.
 - En **Escenario**, las flechas izquierda y derecha activan las pestañas
   anterior y siguiente con retorno entre extremos. **Inicio** y **Fin**
   llevan a la primera y a la última. Cada pestaña se identifica con su panel
@@ -113,15 +118,19 @@ el backend es el proyecto Supabase de `supabase/`.
   el botón **Iniciar cuenta regresiva** o con la barra espaciadora al tener
   activa esa pestaña. **Cuando el cronómetro marca 5** se enciende la primera
   carrera y cada segundo se enciende la siguiente, hasta la quinta con el 1;
-  las cinco quedan marcadas al llegar a cero. El control de la cuenta vive en
-  `pantalla-gigante` y también funciona en la consola sin red.
+  las cinco quedan marcadas al llegar a cero. En ese momento la proyección
+  reemplaza el `0` por la frase **¡ENCENDAMOS EL ÁRBOL!**. El control de la
+  cuenta vive en `pantalla-gigante` y también funciona en la consola sin red.
 - El audio del encendido es **un único cue continuo** (`CIYA_SOUND.encendido()`):
   diez pips ascendentes con cascabeles sobre un colchón grave, y termina con la
   cuenta. **No hay pips de carrera, cohete, villancio ni sonido final**: la
   animación de las carreras va dentro del cronómetro y no añade audio fuera de
   él. Todo se agenda en el reloj del `AudioContext`, sin archivos ni descargas,
   así que suena igual con la consola sin red. El cue se puede cortar con
-  `stop()` si se reinicia.
+  `stop()` si se reinicia. No hay botón de **Activar audio**: la consola
+  habilita el sonido con la primera pulsación o tecla, como exigen los
+  navegadores; si el dispositivo la rechaza, lo reintenta en la siguiente
+  interacción.
 - La **Gran Ruleta Digital** usa el marco rojo iluminado, el lazo y el
   puntero verde de `preview.html`. La rueda muestra los nombres abreviados
   de hasta 12 titulares a la vez para que se lean dentro de sus sectores.
@@ -131,9 +140,8 @@ el backend es el proyecto Supabase de `supabase/`.
   la cantidad de boletos reduce el tamaño del texto. La selección incluye
   todos los boletos elegibles.
 - El puntero se detiene en el sector del boleto sorteado y se muestra el
-  nombre completo en un panel a la derecha de la rueda. En pantallas
-  verticales, el panel baja para aprovechar el ancho. El lazo también
-  permite iniciar el sorteo. Los giros oficiales conectados se guardan en
+  nombre completo en un panel centrado debajo de la rueda, que queda en el
+  centro de la proyección. El lazo también permite iniciar el sorteo. Los giros oficiales conectados se guardan en
   Supabase y se recuperan al recargar Escenario o iniciar sesión en otra
   pestaña.
 - En pantalla completa, **Girar ruleta** aparece junto a la rueda. Cuando
@@ -449,7 +457,7 @@ El historial de `supabase/migrations/` incluye estas versiones.
 | `0001_schema_core.sql` | Schema `ciya`, tablas, roles y horarios |
 | `0002_rpc_read_write.sql` | Funciones RPC de lectura, escritura, acceso y sorteo |
 | `0003_receipts.sql` | Cola de comprobantes por correo |
-| `0004_legacy_import.sql` | Importador de respaldo v1 |
+| `0004_legacy_import.sql` | Importador de respaldo v1 (histórico; RPC retirado por `0025`) |
 | `0005_role_discovery.sql` | RPC `ciya_my_roles()` para acceso por rol |
 | `0006_ciclo.sql` | Ciclo de Nivelación a 8vo en acreditaciones y grupos |
 | `0007_group_details.sql` | Ficha pública de villancicos con representante, obra musical y nómina |
@@ -467,6 +475,10 @@ El historial de `supabase/migrations/` incluye estas versiones.
 | `0019_ruleta_oficial_en_linea.sql` | Usa el cierre más reciente y guarda los giros y premios del sorteo oficial en Supabase |
 | `0020_comprobante_solo_acreditacion.sql` | El correo del comprobante se emite solo en la acreditación; donar y canjear muestran comprobante en pantalla |
 | `0021_worker_secreto.sql` | Tabla `ciya.secrets` que solo consulta la base para llamar a la función de correo |
+| `0022_limpieza_ruleta_oficial.sql` | Botón de limpieza aplicado al sorteo oficial conectado |
+| `0023_limpieza_ruleta_con_boletos.sql` | La limpieza devuelve los boletos salvo los entregados, sin reabrir Recepción |
+| `0024_codigo_boleto_representativo.sql` | Código `CIYA-2026-000012` y conversión de comprobantes y respaldos anteriores |
+| `0025_retirar_importador_v1.sql` | Retira el RPC `ciya_import_v1` ya sin interfaz ni uso |
 
 Para cambios posteriores del esquema, agrega una migración nueva y aplica las
 pendientes con `bash scripts/migrate.sh --apply`.
@@ -582,11 +594,7 @@ la ruta correspondiente y conservan sus parámetros y fragmentos.
 
 ## Operación
 
-- En **Administración → Importar respaldo de la primera versión**, el panel
-  explica qué datos recupera el JSON antiguo, cómo revisar el archivo y
-  cuándo se guardan los registros. Las acreditaciones sin marcar quedan
-  pendientes. El respaldo sellado de la ruleta se carga en **Escenario →
-  Respaldo local**.
+- El respaldo sellado de la ruleta se carga en **Escenario → Respaldo local**.
 - En **Administración → Curaduría y Evaluación → Buzón «Compilando Deseos
   2027»**, el botón **Descartar** abre una ventana modal dentro de la
   aplicación. **Cancelar** o **Escape** cierran la ventana y conservan
@@ -596,9 +604,12 @@ la ruta correspondiente y conservan sus parámetros y fragmentos.
   Los formularios admiten registros en cualquier fecha y hora. **Recepción
   Solidaria** admite acreditaciones, mensajes del Muro de la Empatía,
   donaciones y canjes hasta sellar los datos.
-- Cuando terminen los registros, confirma el cierre desde **Recepción
-  Solidaria**. **Boletos de Recepción** se actualiza automáticamente con el
-  cierre. Para corregir o agregar registros, usa **Resumen → Abrir recepción**.
+- Cuando terminen los registros, pulsa **Marcar cierre de recepción** en
+  **Recepción Solidaria**: la confirmación aparece dentro de la aplicación,
+  sin diálogo del navegador, y puedes aceptar, cancelar, pulsar Escape o
+  tocar fuera del cuadro. **Boletos de Recepción** se actualiza automáticamente
+  con el cierre. Para corregir o agregar registros, usa **Resumen → Abrir
+  recepción**, que usa la misma confirmación integrada.
   Al cerrar otra vez, los nuevos boletos quedan disponibles para los siguientes
   giros y se conserva el historial de premios entregados.
 - Sin red: `python3 tools/local-stage.py` y abrir
@@ -621,6 +632,15 @@ documentos fuente prevalece el cronograma de las bases oficiales.
   comparecencia. Pulsa **Girar ruleta**. Después elige **Premio entregado**
   o **Ausente · volver a girar**. Para sortear otro premio, edita el campo
   antes del siguiente giro.
+- **Limpiar datos** cancela el giro, limpia el premio escrito y devuelve todos
+  los boletos a la ruleta, salvo los de quien tiene estado **entregado**: ese
+  se mantiene en la lista y en el historial con su etiqueta, pero queda fuera
+  del giro. No reabre Recepción ni pide sellar de nuevo. Se puede pulsar también
+  con **Boletos de Recepción**: la limpieza se aplica al sorteo conectado y se
+  refleja en las pestañas conectadas (migración `0023`). Pide confirmación
+  dentro de la aplicación. La tabla **Participantes y premios**, con el estado
+  de cada boleto, aparece al final de la consola en una sección de todo el
+  ancho, con texto y filas más grandes para facilitar la lectura.
 - Para el sorteo oficial, sella **Recepción Solidaria** y abre **Escenario →
   Gran Ruleta → Boletos de Recepción**. Los contadores reflejan el último cierre
   y los boletos extra. Escribe el premio y gira desde esa misma vista.
@@ -630,7 +650,9 @@ documentos fuente prevalece el cronograma de las bases oficiales.
   quedan disponibles al nuevo cierre.
 - Como contingencia, **Respaldo local** permite descargar el JSON entre giros.
   La copia incluye las exclusiones de los ganadores registrados al descargarla.
-  Si trasladas la operación a la consola sin conexión, continúa allí el sorteo.
+  El selector de archivo y **Cargar respaldo** están habilitados también con
+  conexión: al validar el JSON, la ruleta de esa pestaña pasa a funcionar con el
+  archivo local; recarga la página para volver al sorteo conectado.
 
 ## Verificación
 

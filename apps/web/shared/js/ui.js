@@ -147,6 +147,48 @@
     location.replace('index.html');
   }
 
+  // Confirmación dentro de la aplicación, en vez del diálogo nativo del
+  // navegador. Devuelve true solo cuando el usuario pulsa Confirmar.
+  function confirmDialog(options) {
+    const config = options || {};
+    return new Promise(function (resolve) {
+      const overlay = document.createElement('div');
+      overlay.className = 'pin-overlay';
+      const id = 'ui-confirm-' + Math.random().toString(36).slice(2);
+      overlay.innerHTML =
+        '<div class="pin-card" role="dialog" aria-modal="true" aria-labelledby="' + id + '-title" aria-describedby="' + id + '-msg">' +
+        '<h2 id="' + id + '-title">' + escapeHtml(config.title || 'Confirmar acción') + '</h2>' +
+        '<p class="muted" id="' + id + '-msg">' + escapeHtml(config.message || '') + '</p>' +
+        '<div class="row" style="margin-top:1rem;justify-content:flex-end">' +
+        '<button class="btn ghost" type="button" data-cancel>' + escapeHtml(config.cancel || 'Cancelar') + '</button>' +
+        '<button class="btn ' + (config.danger ? 'danger' : 'primary') + '" type="button" data-accept>' +
+        escapeHtml(config.accept || 'Confirmar') + '</button></div></div>';
+      document.body.appendChild(overlay);
+
+      let settled = false;
+      function close(value) {
+        if (settled) return;
+        settled = true;
+        document.removeEventListener('keydown', onKeydown, true);
+        overlay.remove();
+        resolve(value);
+      }
+      function onKeydown(event) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          close(false);
+        }
+      }
+      document.addEventListener('keydown', onKeydown, true);
+      const cancel = overlay.querySelector('[data-cancel]');
+      const accept = overlay.querySelector('[data-accept]');
+      cancel.addEventListener('click', function () { close(false); });
+      accept.addEventListener('click', function () { close(true); });
+      overlay.addEventListener('click', function (event) { if (event.target === overlay) close(false); });
+      (config.danger ? cancel : accept).focus();
+    });
+  }
+
   let syncPaintTimer = null;
 
   async function submit(event, action, payload, privateCall, onSuccess, submitButton) {
@@ -392,6 +434,7 @@
     escapeHtml: escapeHtml,
     toast: toast,
     requireAccount: requireAccount,
+    confirm: confirmDialog,
     submit: submit,
     logout: logout,
     download: download,

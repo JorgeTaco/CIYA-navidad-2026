@@ -762,14 +762,27 @@
   function setupOverview() {
     const close = byId('btn-cerrar');
     const reopen = byId('btn-abrir');
-    close.onclick = function () {
-      if (close.disabled || !confirm('¿Sellar la recepción? Se cerrará el registro y se generará un respaldo para Escenario.')) return;
+    close.onclick = async function () {
+      if (close.disabled) return;
+      const accepted = await UI.confirm({
+        title: 'Sellar la recepción',
+        message: 'Se cerrará el registro y se generará un respaldo para Escenario.',
+        accept: 'Sellar recepción',
+        danger: true
+      });
+      if (!accepted) return;
       const attempt = Store.newRequestId();
       changeReception(function () { return Store.action('seal', { attempt }, true); }, 'Recepción sellada.', reopen);
     };
-    reopen.onclick = function () {
+    reopen.onclick = async function () {
+      if (reopen.disabled) return;
+      const accepted = await UI.confirm({
+        title: 'Abrir Recepción',
+        message: 'Se habilitarán los registros. Al cerrar de nuevo, descarga el respaldo actualizado para Escenario.',
+        accept: 'Abrir recepción'
+      });
+      if (!accepted) return;
       const sealedAt = Store.get().sealedAt;
-      if (reopen.disabled || !confirm('¿Abrir Recepción? Se habilitarán los registros. Al cerrar de nuevo, descarga el respaldo actualizado para Escenario.')) return;
       changeReception(function () { return Store.reopenReception(sealedAt); }, 'Recepción abierta. Los registros están habilitados.', close);
     };
     byId('export-ranking').onclick = function () {

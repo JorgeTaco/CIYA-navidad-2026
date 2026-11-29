@@ -8,8 +8,16 @@ function fixture({ storage = new Map(), tabStorage = new Map(), random = [] } = 
   let randomCalls = 0;
   const context = createContext({
     window: {},
-    localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
-    sessionStorage: { getItem: key => tabStorage.get(key) ?? null, setItem: (key, value) => tabStorage.set(key, value) },
+    localStorage: {
+      getItem: key => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: key => storage.delete(key)
+    },
+    sessionStorage: {
+      getItem: key => tabStorage.get(key) ?? null,
+      setItem: (key, value) => tabStorage.set(key, value),
+      removeItem: key => tabStorage.delete(key)
+    },
     crypto: { getRandomValues: values => { values[0] = random[randomCalls++] ?? 0; return values; } }
   });
   const files = [
@@ -20,7 +28,7 @@ function fixture({ storage = new Map(), tabStorage = new Map(), random = [] } = 
     runInContext(readFileSync(filename, 'utf8'), context);
   }
   const careers = context.window.CIYA_DATA.carreras;
-  const ticket = (number, person, nombre) => ({ number: 'CIYA-' + String(number).padStart(19, '0'), person, nombre });
+  const ticket = (number, person, nombre) => ({ number: 'CIYA-2026-' + String(number).padStart(6, '0'), person, nombre });
   const personA = '11111111-1111-4111-8111-111111111111';
   const personB = '22222222-2222-4222-8222-222222222222';
   return {
@@ -126,7 +134,7 @@ test('la rueda con muchos boletos muestra páginas de titulares e incluye al gan
   const { draw, snapshot } = fixture({ random: [24] });
   snapshot.tickets = Array.from({ length: 27 }, (_, index) => ({
     ...snapshot.tickets[index % snapshot.tickets.length],
-    number: 'CIYA-' + String(index + 1).padStart(19, '0'),
+    number: 'CIYA-2026-' + String(index + 1).padStart(6, '0'),
     nombre: 'Estudiante ' + (index + 1)
   }));
   const installed = draw.install(snapshot);
@@ -156,6 +164,38 @@ test('la rueda con muchos boletos muestra páginas de titulares e incluye al gan
   const fullResult = draw.fullWheel(delivered);
   assert.equal(fullResult.names[fullResult.index], 'Estudiante 25');
   assert.deepEqual(fullResult.names, projected.names);
+});
+
+test('la limpieza devuelve los boletos salvo el entregado, sin reabrir Recepción', () => {
+  const { draw, snapshot, storage, tabStorage } = fixture({ random: [0, 0] });
+  draw.install(snapshot);
+  let manual = draw.addParticipant(draw.loadManual(), 'Ana');
+  manual = draw.addParticipant(manual, 'Beto');
+  const pending = draw.start(manual, 1000, 'Audífonos');
+  const delivered = draw.finish(draw.reveal(pending, 1000 + draw.spinDurationMs), 'entregado', 2000);
+  const cleaned = draw.clean(delivered);
+  assert.equal(cleaned.tickets.length, 2);
+  assert.equal(cleaned.nextNumber, 3);
+  assert.equal(cleaned.history.length, 1);
+  assert.equal(cleaned.history[0].estado, 'entregado');
+  assert.equal(cleaned.current, null);
+  assert.equal(cleaned.retry, false);
+  assert.equal(draw.eligible(cleaned).length, 1);
+  assert.equal(draw.eligible(cleaned)[0].nombre, 'Beto');
+  assert.equal(fixture({ tabStorage }).draw.loadManual().tickets.length, 2);
+
+  let official = draw.start(draw.load(), 1000, 'Chocolate');
+  official = draw.finish(draw.reveal(official, 1000 + draw.spinDurationMs), 'entregado', 2000);
+  const officialCleaned = draw.clean(official);
+  assert.equal(officialCleaned.history.length, 1);
+  assert.equal(officialCleaned.cleaned, undefined);
+  assert.equal(officialCleaned.current, null);
+  assert.equal(draw.eligible(officialCleaned).length, 1);
+  const reloaded = fixture({ storage }).draw.load();
+  assert.equal(reloaded.cleaned, undefined);
+  assert.equal(draw.eligible(reloaded).length, 1);
+  const again = draw.start(reloaded, 3000, 'Otro premio');
+  assert.equal(again.current.nombre, 'Beto');
 });
 
 test('rechaza un respaldo con un boleto duplicado', () => {
@@ -260,8 +300,8 @@ test('un respaldo de un nuevo cierre conserva los premios previos y admite nuevo
   const finished = draw.finish(draw.reveal(pending, 4100), 'entregado', 5000);
   const updated = { ...snapshot, sealedAt: '2026-12-04T17:47:00-05:00', tickets: [
     ...snapshot.tickets,
-    { number: 'CIYA-0000000000000000004', person: personA, nombre: 'Ana' },
-    { number: 'CIYA-0000000000000000005', person: '33333333-3333-4333-8333-333333333333', nombre: 'Caro' }
+    { number: 'CIYA-2026-000004', person: personA, nombre: 'Ana' },
+    { number: 'CIYA-2026-000005', person: '33333333-3333-4333-8333-333333333333', nombre: 'Caro' }
   ] };
   const installed = draw.install(updated, finished);
   assert.equal(installed.history.length, 1);
@@ -292,10 +332,24 @@ for (const [label, mutate, message] of [
   });
 }
 
+test('acepta el código de boleto representativo del evento', () => {
+  const { draw, snapshot } = fixture();
+  const installed = draw.install(snapshot);
+  assert.deepEqual(installed.snapshot.tickets.map(ticket => ticket.number),
+    ['CIYA-2026-000001', 'CIYA-2026-000002', 'CIYA-2026-000003']);
+  assert.equal(draw.start(installed, 0).current.number, 'CIYA-2026-000001');
+});
+
+test('un boleto antiguo y su equivalente nuevo cuentan como duplicado', () => {
+  const { draw, snapshot } = fixture();
+  snapshot.tickets[1].number = 'CIYA-' + String(1).padStart(19, '0');
+  assert.throws(() => draw.install(snapshot), /boleto inválido o duplicado/);
+});
+
 test('rechaza un estado guardado que apunta a un boleto ausente', () => {
   const { draw, snapshot, storage } = fixture();
   const pending = draw.start(draw.install(snapshot), 0);
-  pending.current.number = 'CIYA-9999999999999999999';
+  pending.current.number = 'CIYA-2026-999999';
   storage.set('ciya2026:draw:v2', JSON.stringify(pending));
   assert.throws(() => fixture({ storage }).draw.load(), /avance guardado/);
 });

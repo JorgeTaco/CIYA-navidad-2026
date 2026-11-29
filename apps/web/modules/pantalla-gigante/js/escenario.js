@@ -43,6 +43,7 @@
   let drawSource = 'recepcion';
   let drawTimer = null;
   let officialRequest = false;
+  let backupLoaded = false;
   let nextOfficialAdvance = 0;
   let lastDrawFrame = '';
   let lastTick = 0;
@@ -59,7 +60,7 @@
     return `
       <div class="section-head">
         <div><span class="kicker">Laptop + proyector · 16:9</span><h1>Consola de Pantalla Gigante</h1></div>
-        <div class="row"><button class="btn small ghost" id="audio-toggle">Activar audio</button><button class="btn small" id="project-fullscreen">Proyección a pantalla completa</button></div>
+        <div class="row"><button class="btn small" id="project-fullscreen">Proyección a pantalla completa</button></div>
       </div>
       <div id="locked" hidden><p class="empty">Esta consola requiere una cuenta de escenario.</p></div>
 
@@ -80,7 +81,6 @@
               <div class="stage-sparkles" aria-hidden="true"><span>✦</span><span>✧</span><span>✦</span><span>✧</span></div>
               <div class="stage-content" id="stage-content"></div>
             </div>
-            <p class="hint" style="margin-top:0.6rem">Vista optimizada para proyector HD/Full HD. Mantén esta pestaña visible; el contenido se actualiza en tiempo real.</p>
           </div>
           <div>
             <section class="card tab-panel" id="panel-villancicos" data-panel="villancicos" role="tabpanel" aria-labelledby="tab-villancicos">
@@ -146,8 +146,8 @@
               <div class="row between"><span>Premios entregados</span><strong id="ruleta-entregados">0</strong></div>
               <div class="field"><label for="ruleta-premio">Premio en juego</label><input id="ruleta-premio" maxlength="120" placeholder="Premio Sorpresa CIYA 2026"></div>
               <button class="btn primary wide" id="ruleta-girar" style="margin-top:0.9rem">Girar ruleta</button>
+              <button class="btn danger wide" id="ruleta-limpiar" style="margin-top:0.6rem">Limpiar datos</button>
               <div id="ruleta-resultado" style="margin-top:1rem"></div>
-              <div id="ruleta-historial" style="margin-top:1rem"></div>
             </section>
 
             <section class="card tab-panel" id="panel-respaldo" data-panel="respaldo" role="tabpanel" aria-labelledby="tab-respaldo" hidden>
@@ -156,11 +156,17 @@
               <button class="btn primary wide" id="backup-download" disabled>Descargar Respaldo Local (JSON)</button>
               <div class="field" style="margin-top:1rem"><label for="backup-file">Restaurar desde archivo</label><input id="backup-file" type="file" accept="application/json,.json"></div>
               <button class="btn wide" id="backup-load">Cargar respaldo</button>
-              <p class="hint" style="margin-top:1rem">${localMode ? 'Selecciona el JSON descargado al cambiar al modo sin conexión.' :
-                'Para el sorteo conectado, abre Gran Ruleta. Descarga el respaldo si necesitas preparar la contingencia.'}</p>
+              <p class="hint" style="margin-top:1rem">Descarga el JSON del cierre y selecciónalo aquí para validarlo y cargarlo, incluso con conexión. Mientras esté cargado, la ruleta funciona con ese archivo; recarga la página para volver al sorteo conectado.</p>
             </section>
           </div>
         </div>
+        <section class="card tab-panel stage-wide-panel" id="panel-ruleta-tabla" data-panel="ruleta" role="tabpanel" aria-labelledby="tab-ruleta" hidden>
+          <div class="row between">
+            <h2>Participantes y premios</h2>
+            <span class="muted">Historial de la ruleta</span>
+          </div>
+          <div id="ruleta-historial"></div>
+        </section>
       </div>`;
   }
 
@@ -384,8 +390,10 @@
       renderProjectedWish(screen);
     } else if (activeTab === 'encendido') {
       const estado = Ignite.status();
+      const cerrado = !estado.running && estado.step >= 0;
+      const lema = estado.running ? estado.count : cerrado ? '¡ENCENDAMOS EL ÁRBOL!' : 'LISTO';
       screen.innerHTML = projectHeading('5 carreras, 1 energía', 'Encendido del Árbol CIYA 2026', 'lightbulb') +
-        '<div class="stage-ignition-count big-number">' + (estado.running ? estado.count : estado.step >= 0 ? '0' : 'LISTO') + '</div>' +
+        '<div class="stage-ignition-count big-number' + (cerrado ? ' is-message' : '') + '">' + esc(lema) + '</div>' +
         '<div class="stage-careers">' + Data.secuenciaEncendido.map(function (id, index) {
           const c = Store.carrera(id);
           const cls = index === estado.step ? 'active' : index < estado.step ? 'done' : '';
@@ -407,7 +415,7 @@
       });
     } else {
       screen.innerHTML = projectHeading('Respaldo local', 'Modo contingencia', 'dashboard') + bow +
-        '<p class="stage-backup-note">' + (localMode && draws.recepcion ? 'Respaldo cargado. Ranking y sorteo disponibles sin red.' :
+        '<p class="stage-backup-note">' + ((localMode || backupLoaded) && draws.recepcion ? 'Respaldo cargado. Ranking y sorteo disponibles sin red.' :
           officialSnapshot() ? 'Respaldo del cierre disponible para descarga.' :
           'Descarga el JSON cuando Recepción selle los datos.') + '</p>';
     }
@@ -597,12 +605,12 @@
   }
 
   function connectedOfficial() {
-    return !localMode && drawSource === 'recepcion';
+    return !backupLoaded && !localMode && drawSource === 'recepcion';
   }
 
   function syncOfficialDraw(state) {
     const official = state.officialDraw;
-    if (!localMode && official && official.revision >= (draws.recepcion?.revision ?? -1)) {
+    if (!backupLoaded && !localMode && official && official.revision >= (draws.recepcion?.revision ?? -1)) {
       draws.recepcion = { ...official, snapshot: state.snapshot };
     }
   }
@@ -664,7 +672,8 @@
   }
 
   function canDownloadOfficialSnapshot() {
-    return Boolean(officialSnapshot() && (localMode || (!draws.recepcion?.current && !draws.recepcion?.retry && !officialRequest)));
+    return Boolean(officialSnapshot() && (backupLoaded || localMode ||
+      (!draws.recepcion?.current && !draws.recepcion?.retry && !officialRequest)));
   }
 
   function downloadOfficialSnapshot() {
@@ -682,7 +691,9 @@
   function renderOfficialInstructions(draw) {
     const hint = document.getElementById('ruleta-recepcion-ayuda');
     let message;
-    if (localMode) {
+    if (backupLoaded) {
+      message = 'Respaldo local cargado. El giro funciona sin red en esta pestaña.';
+    } else if (localMode) {
       message = draw ? 'Boletos del respaldo sellado cargados.' :
         'Importa el JSON sellado de Recepción para cargar los boletos del sorteo oficial.';
     } else {
@@ -765,6 +776,7 @@
       });
     }
     document.getElementById('ruleta-girar').addEventListener('click', spin);
+    document.getElementById('ruleta-limpiar').addEventListener('click', cleanRuleta);
   }
 
   function spin() {
@@ -802,6 +814,30 @@
     });
   }
 
+  async function cleanRuleta() {
+    if (officialRequest) return UI.toast('Espera a que termine la operación del sorteo.', 'warn');
+    if (!draws[drawSource]) return UI.toast('No hay una ruleta cargada para limpiar.', 'warn');
+    const accepted = await UI.confirm({
+      title: 'Limpiar datos de la ruleta',
+      message: 'Se limpiarán los datos de la ruleta.',
+      accept: 'Limpiar datos',
+      danger: true
+    });
+    if (!accepted) return;
+    if (connectedOfficial() && Store.isRemote()) {
+      await requestOfficialDraw('clean');
+    } else if (!drawSafely(function () {
+      draws[drawSource] = Draw.clean(draws[drawSource]);
+    })) return;
+    prizeDrafts[drawSource] = '';
+    try { sessionStorage.removeItem(prizeDraftKey + drawSource); } catch {}
+    lastDrawFrame = '';
+    document.getElementById('ruleta-premio').value = '';
+    renderRuleta();
+    if (activeTab === 'ruleta') renderStage();
+    UI.toast('Datos limpiados. Los premios entregados se conservan.');
+  }
+
   function renderRuleta() {
     const draw = draws[drawSource];
     const eligible = Draw.eligible(draw);
@@ -821,6 +857,7 @@
     if (prize.value !== prizeValue) prize.value = prizeValue;
     document.getElementById('ruleta-girar').disabled = !draw || busy || !eligible.length ||
       (connectedOfficial() && (!Store.isRemote() || !draw.snapshot));
+    document.getElementById('ruleta-limpiar').disabled = officialRequest;
     if (manual) renderManualParticipants(draw, busy);
     else renderOfficialInstructions(draw);
     document.getElementById('ruleta-boletos').textContent = eligible.length;
@@ -889,7 +926,9 @@
         button.classList.toggle('active', active);
         button.setAttribute('aria-selected', String(active));
         button.tabIndex = active ? 0 : -1;
-        document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+      });
+      document.querySelectorAll('[data-panel]').forEach(function (panel) {
+        panel.hidden = panel.dataset.panel !== activeTab;
       });
       renderStage();
     }
@@ -916,15 +955,26 @@
     });
   }
 
+  // Los navegadores solo permiten audio tras una interacción del usuario. Se
+  // habilita con la primera pulsación o tecla de la consola, sin botón aparte.
+  function activateAudio() {
+    function unlock() {
+      Sound.enable().then(function (enabled) {
+        if (!enabled) return;
+        document.removeEventListener('pointerdown', unlock, true);
+        document.removeEventListener('keydown', unlock, true);
+      });
+    }
+    document.addEventListener('pointerdown', unlock, true);
+    document.addEventListener('keydown', unlock, true);
+  }
+
   function setup() {
     renderScoreFields();
     Ignite.renderSequence();
     setupStageTabs();
+    activateAudio();
 
-    document.getElementById('audio-toggle').addEventListener('click', async function () {
-      if (await Sound.enable()) UI.toast('Audio del navegador habilitado');
-      else UI.toast('El navegador no pudo activar el audio.', 'warn');
-    });
     document.getElementById('cronometro-start').addEventListener('click', startCronometro);
     document.getElementById('cronometro-pause').addEventListener('click', stopCronometro);
     document.getElementById('cronometro-reset').addEventListener('click', resetCronometro);
@@ -970,14 +1020,18 @@
     setupDrawControls();
     document.getElementById('backup-download').onclick = downloadOfficialSnapshot;
     document.getElementById('backup-load').onclick = async function () {
-      const file = document.getElementById('backup-file').files[0];
+      const input = document.getElementById('backup-file');
+      const file = input.files[0];
       if (!file) return UI.toast('Selecciona un archivo JSON.', 'warn');
       try {
-        draws.recepcion = Draw.install(JSON.parse(await file.text()), draws.recepcion);
+        const snapshot = JSON.parse(await file.text());
+        draws.recepcion = Draw.install(snapshot);
+        backupLoaded = true;
+        input.value = '';
         if (!draws[drawSource]?.current && !draws[drawSource]?.retry) selectDrawSource('recepcion');
         render(Store.get());
         updateDraw();
-        UI.toast('Respaldo validado. Ranking y sorteo disponibles sin red.');
+        UI.toast('Respaldo validado. El giro usa este archivo en esta pestaña; recarga para volver al conectado.');
       } catch (error) {
         UI.toast(error.message, 'bad');
       }
@@ -1010,8 +1064,6 @@
       return;
     }
     document.getElementById('panel').hidden = false;
-    document.getElementById('backup-load').disabled = !localMode;
-    document.getElementById('backup-file').disabled = !localMode;
     document.getElementById('sync-status').textContent = localMode ? 'Escenario local' : 'Conectando';
     UI.initNav('escenario', { local: localMode });
     try {

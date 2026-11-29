@@ -10,6 +10,7 @@
 
   function link(item) { return 'qr.html?id=' + encodeURIComponent(item.id); }
   function fullLink(item) { return new URL(link(item), location.href).href; }
+  function buzonUrl() { return new URL('portal.html?modo=buzon', location.href).href; }
 
   function renderQrCard(item, badge, title, qrLabel, hint) {
     const qrMarkup = QRCode
@@ -51,6 +52,7 @@
           <a href="#trivias">Trivias</a>
           <a href="#memes">Memes</a>
           <a href="#dorados">QR Dorados</a>
+          <a href="#zona-instagrameable">Zona Instagrameable</a>
         </nav>
       </div>
       <section class="section" id="mensajes">
@@ -68,6 +70,13 @@
       <section class="section card" id="dorados">
         <h2>QR Dorados</h2>
         <p>Escanea uno de los tres QR Dorados impresos en la facultad para ver tu código de canje. El primer estudiante que valide cada hallazgo en Recepción Solidaria gana tres boletos extra.</p>
+      </section>
+      <section class="section card" id="zona-instagrameable">
+        <h2>Zona Instagrameable · Buzón 2027</h2>
+        <p>Imprime este código QR y colócalo junto al Rincón Instagrameable para enviar frases a «Compilando Deseos 2027».</p>
+        ${QRCode ? '<div class="qr-code-box">' + QRCode.toSvg(buzonUrl(), { label: 'Código QR del Buzón 2027', margin: 4 }) +
+          '<span class="qr-scan-hint">Escanea con tu teléfono para abrir el buzón</span></div>' : ''}
+        <a class="btn" href="portal.html?modo=buzon">Abrir el buzón</a>
       </section>
       <section class="section card">
         <h2>Impresión de la ruta</h2>

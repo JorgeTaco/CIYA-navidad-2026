@@ -86,24 +86,6 @@
             </dialog>` : ''}
           <div class="grid auto gold-print-grid" id="gold-links"></div>
         </section>
-        <section class="section card" id="admin-import" aria-labelledby="legacy-import-title">
-          <h2 id="legacy-import-title">Importar respaldo de la primera versión</h2>
-          <p>Recupera asistentes, donaciones, canjes, grupos de villancicos, deseos y evaluaciones desde un archivo JSON de la primera versión de CIYA Navidad.</p>
-          <p class="hint">La importación se realiza una sola vez en una base de datos vacía, antes de sellar Recepción.</p>
-          <ol>
-            <li>Selecciona el archivo y pulsa <strong>Revisar archivo</strong> para ver el resumen de los datos.</li>
-            <li>Marca solo las acreditaciones que ya se verificaron presencialmente. Los demás asistentes quedarán pendientes de acreditar.</li>
-            <li>Pulsa <strong>Importar respaldo revisado</strong> para guardar los registros.</li>
-          </ol>
-          <div class="field">
-            <label for="legacy-file">Archivo de respaldo de la primera versión (.json)</label>
-            <input type="file" id="legacy-file" accept=".json,application/json" aria-describedby="legacy-file-help">
-            <p class="hint" id="legacy-file-help">El respaldo sellado para la ruleta se carga en <strong>Escenario → Respaldo local</strong>.</p>
-          </div>
-          <button class="btn" id="legacy-preview">Revisar archivo</button>
-          <div id="legacy-report" aria-live="polite"></div>
-          <button class="btn primary" id="legacy-apply" hidden>Importar respaldo revisado</button>
-        </section>
       </div>`;
   }
 
@@ -117,104 +99,6 @@
       rows.push([d.nombre, d.rol, d.carrera, d.frase, d.aprobado ? 'Aprobado' : 'Pendiente', UI.dateTime(d.creado)]);
     });
     UI.download(OnlyApproved ? 'ciya2026-deseos-aprobados.csv' : 'ciya2026-deseos-todos.csv', UI.csv(rows), 'text/csv;charset=utf-8');
-  }
-
-  function setupImport() {
-    let preview;
-    const input = document.getElementById('legacy-file');
-    const report = document.getElementById('legacy-report');
-    const apply = document.getElementById('legacy-apply');
-
-    function reset() {
-      preview = null;
-      report.replaceChildren();
-      apply.hidden = true;
-    }
-    input.addEventListener('change', reset);
-    document.getElementById('legacy-preview').onclick = async function () {
-      reset();
-      try {
-        const file = input.files[0];
-        if (!file) throw new Error('Selecciona un respaldo de la primera versión.');
-        const backup = JSON.parse(await file.text());
-        if (backup?.version === 2) {
-          throw new Error('Carga el respaldo sellado de la ruleta desde Escenario → Respaldo local.');
-        }
-        if (!backup || !Array.isArray(backup.attendees)) {
-          throw new Error('El archivo debe contener la lista de asistentes de la primera versión.');
-        }
-        const records = ['donations', 'groups', 'deseos', 'scores', 'puertas', 'qrClaims', 'muro', 'winners'];
-        records.forEach(function (key) {
-          if (backup[key] === undefined) backup[key] = [];
-          if (!Array.isArray(backup[key])) throw new Error('Lista inválida en el respaldo: ' + key);
-        });
-        const ids = new Set();
-        const emails = new Map();
-        const checks = [];
-        for (const person of backup.attendees) {
-          const cedula = String(person.cedula == null ? '' : person.cedula).trim();
-          if (!/^\d{10}$/.test(cedula) || ids.has(cedula)) throw new Error('Cédula inválida o duplicada: ' + cedula);
-          ids.add(cedula);
-          const email = String(person.email == null ? '' : person.email).trim().toLowerCase();
-          if (email) emails.set(email, (emails.get(email) || 0) + 1);
-          const label = document.createElement('label');
-          const checkbox = document.createElement('input');
-          checkbox.type = 'checkbox';
-          checkbox.value = cedula;
-          checkbox.disabled = !person.nombre || !email || !Data.carreras.some(function (career) { return career.id === person.carrera; });
-          label.append(checkbox, ' ' + (person.nombre || 'Registro pendiente') + ' · ' + cedula);
-          checks.push({ label, checkbox, email });
-        }
-        const donations = backup.donations;
-        const claims = backup.qrClaims.filter(function (claim) { return claim.canjeado === true; });
-        for (const item of [...donations, ...claims]) {
-          if (!ids.has(String(item.cedula == null ? '' : item.cedula).trim())) throw new Error('Hay aportes o canjes sin asistente asociado.');
-        }
-        if (new Set(claims.map(function (claim) { return claim.codigo; })).size !== claims.length ||
-          new Set(claims.map(function (claim) { return claim.cedula; })).size !== claims.length) {
-          throw new Error('Hay canjes duplicados. Revisa el respaldo antes de continuar.');
-        }
-        const summary = document.createElement('p');
-        summary.textContent = ids.size + ' asistentes, ' + donations.length + ' donaciones, ' + claims.length + ' canjes, ' +
-          backup.groups.length + ' grupos y ' + backup.deseos.length + ' deseos. Marca solo los ingresos verificados.';
-        report.append(summary);
-        if (Array.from(emails.values()).some(function (count) { return count > 1; })) {
-          const warning = document.createElement('p');
-          warning.textContent = 'Hay correos repetidos. Solo se puede confirmar un registro por correo.';
-          report.append(warning);
-        }
-        if (backup.groups.some(function (group) { return group.carreras && group.carreras.length > 1; })) {
-          const warning = document.createElement('p');
-          warning.textContent = 'Los grupos con varias carreras se importarán con la primera carrera registrada.';
-          report.append(warning);
-        }
-        checks.forEach(function ({ label }) { report.append(label, document.createElement('br')); });
-        preview = { backup, checks, id: Store.newRequestId() };
-        apply.hidden = false;
-      } catch (error) {
-        report.textContent = error.message;
-      }
-    };
-
-    apply.onclick = async function () {
-      if (!preview) return;
-      const verified = preview.checks.filter(function (entry) { return entry.checkbox.checked; });
-      if (new Set(verified.map(function (entry) { return entry.email; })).size !== verified.length) {
-        return UI.toast('Selecciona un solo registro por correo.', 'bad');
-      }
-      if (!confirm('¿Importar el archivo con ' + verified.length + ' acreditaciones verificadas?')) return;
-      apply.disabled = true;
-      try {
-        await Store.importLegacy(preview.backup, verified.map(function (entry) { return entry.checkbox.value; }), preview.id);
-        reset();
-        input.value = '';
-        UI.toast('Respaldo importado.');
-      } catch (error) {
-        UI.toast(error.message, 'bad');
-      } finally {
-        apply.disabled = false;
-      }
-    };
   }
 
   function findWishAction(list, wishId, action) {
@@ -469,7 +353,6 @@
       window.print();
     };
     window.addEventListener('afterprint', function () { document.body.classList.remove('print-gold'); });
-    setupImport();
     setupWishReview();
     if (goldTestResetUi) setupGoldTestReset();
 

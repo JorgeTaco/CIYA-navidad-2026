@@ -344,11 +344,6 @@
       pending.set(key, entry);
       return entry.promise;
     },
-    async importLegacy(backup, verified, importId) {
-      const result = await rpc('ciya_import_v1', { backup, verified, import_id: importId }, true);
-      await load();
-      return result;
-    },
     async reopenReception(sealedAt) {
       try {
         return await rpc('ciya_reopen_reception', { expected_sealed_at: sealedAt }, true);

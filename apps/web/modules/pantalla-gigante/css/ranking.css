@@ -173,6 +173,13 @@
   color: var(--green);
   font-size: clamp(2rem, min(13cqw, 23cqh), 9rem);
 }
+.stage-content .stage-ignition-count.is-message {
+  font-size: clamp(1.1rem, 5.5cqw, 3.4rem);
+  font-variant-numeric: normal;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-wrap: balance;
+}
 .stage-careers { display: flex; flex-wrap: wrap; justify-content: center; gap: .45em; }
 .stage-career {
   padding: .35em .8em;

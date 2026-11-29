@@ -6,6 +6,14 @@
   const maxWheelSlices = 12;
   const spinDurationMs = 4100;
   const personId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  const ticketNumber = /^(?:CIYA-\d{19}|CIYA-2026-\d{6,})$/;
+
+  // Los respaldos antiguos siguen siendo válidos, pero se comparan por el
+  // consecutivo para no admitir el mismo boleto en dos formatos distintos.
+  function ticketKey(number) {
+    const legacy = /^CIYA-(\d{19})$/.exec(number);
+    return legacy ? 'CIYA-2026-' + legacy[1].slice(-6) : number;
+  }
 
   function validate(snapshot) {
     const careerIds = window.CIYA_DATA.carreras.map(function (career) { return career.id; });
@@ -31,12 +39,12 @@
     });
     const numbers = new Set();
     snapshot.tickets.forEach(function (ticket) {
-      if (!ticket || !/^CIYA-\d{19}$/.test(ticket.number) || numbers.has(ticket.number) ||
+      if (!ticket || !ticketNumber.test(ticket.number) || numbers.has(ticketKey(ticket.number)) ||
           typeof ticket.person !== 'string' || !personId.test(ticket.person) ||
           typeof ticket.nombre !== 'string' || !ticket.nombre.trim() || ticket.nombre.length > 120) {
         throw new Error('El respaldo contiene un boleto inválido o duplicado.');
       }
-      numbers.add(ticket.number);
+      numbers.add(ticketKey(ticket.number));
     });
     return snapshot;
   }
@@ -229,8 +237,20 @@
       history: [...draw.history, record], excluded: delivered ? [] : [...draw.excluded, record.person], retry: !delivered });
   }
 
+  // Limpieza: cancela el giro y deja todos los boletos disponibles salvo los
+  // de quien ya recibió un premio, que se conserva entregado fuera del giro.
+  function clean(draw) {
+    const delivered = (draw?.history || []).filter(function (record) { return record.estado === 'entregado'; });
+    if (draw?.source === 'manual') {
+      return save({ ...emptyDraw(), source: 'manual', tickets: draw.tickets || [],
+        nextNumber: draw.nextNumber, history: delivered });
+    }
+    if (!draw?.snapshot) throw new Error('No hay un sorteo para limpiar.');
+    return save({ ...emptyDraw(), snapshot: draw.snapshot, history: delivered });
+  }
+
   window.CIYA_DRAW = {
     validate, load, loadManual, install, addParticipant, removeParticipant,
-    eligible, start, reveal, finish, wheel, fullWheel, maxWheelSlices, spinDurationMs
+    eligible, start, reveal, finish, clean, wheel, fullWheel, maxWheelSlices, spinDurationMs
   };
 })();

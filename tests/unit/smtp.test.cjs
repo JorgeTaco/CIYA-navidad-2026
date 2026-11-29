@@ -57,7 +57,7 @@ const receipt = {
   id: '11111111-2222-3333-4444-555555555555',
   email: 'estudiante@utc.edu.ec',
   nombre: 'Joel Punina',
-  tickets: ['CIYA-0000000000000000001', 'CIYA-0000000000000000002'],
+  tickets: ['CIYA-2026-000001', 'CIYA-2026-000002'],
   created_at: '2026-12-04T18:00:00.000Z'
 };
 

@@ -262,3 +262,52 @@ test('QR Dorados: muestran el mensaje y el código oficial por separado mientras
   assert.match(legacy.elements.get('ruta-detalle').innerHTML, /Escanea el QR Dorado impreso/);
   assert.doesNotMatch(legacy.elements.get('ruta-detalle').innerHTML, /CIYA-ORO-01|gold-code|de prueba/i);
 });
+
+test('RF-12: la Zona Instagrameable muestra un QR imprimible del buzón con sus tres campos obligatorios', () => {
+  const elements = ['qr-root', 'ruta-index', 'ruta-detalle', 'lista-mensajes', 'lista-trivias', 'lista-memes']
+    .map(id => ({
+      id,
+      innerHTML: '',
+      hidden: false,
+      querySelector() { return { onclick: null }; },
+      querySelectorAll() { return []; },
+      addEventListener() {}
+    }));
+  const byId = id => elements.find(element => element.id === id);
+  const href = 'https://jorgetaco.github.io/CIYA-navidad-2026/qr.html';
+  const context = createContext({
+    window: {},
+    location: { href, search: '', hash: '' },
+    URL,
+    URLSearchParams,
+    document: {
+      title: '',
+      getElementById: byId,
+      querySelectorAll: () => []
+    },
+    addEventListener() {},
+    CIYA_UI: { escapeHtml: String, icon: () => '', initNav() {} },
+    CIYA_STORE: { configured: () => false },
+    CIYA_SOUND: { enable() {}, success() {}, beep() {} },
+    CIYA_QR_CODE: QRCode
+  });
+  context.window = context;
+  runInContext(readFileSync(join(__dirname, '..', '..', 'apps', 'web', 'shared', 'js', 'data.js'), 'utf8'), context);
+  runInContext(readFileSync(join(__dirname, '..', '..', 'apps', 'web', 'modules', 'portal-linterna', 'js', 'qr.js'), 'utf8'), context);
+
+  const zona = byId('ruta-index').innerHTML.match(/<section[^>]+id="zona-instagrameable">[\s\S]*?<\/section>/)[0];
+  assert.match(zona, /Imprime este código QR y colócalo junto al Rincón Instagrameable/);
+  assert.match(zona, /Código QR del Buzón 2027/);
+  assert.match(zona, /Escanea con tu teléfono para abrir el buzón/);
+  assert.match(zona, /href="portal\.html\?modo=buzon"/);
+  const esperado = QRCode.toSvg(new URL('portal.html?modo=buzon', href).href, {
+    label: 'Código QR del Buzón 2027', margin: 4
+  });
+  assert.ok(zona.includes(esperado), 'El QR debe codificar la URL del formulario del buzón');
+
+  const buzon = readFileSync(join(__dirname, '..', '..', 'apps', 'web', 'modules', 'formularios-datos', 'js', 'buzon.js'), 'utf8');
+  assert.match(buzon, /id="des-nombre"[^>]*required/);
+  assert.match(buzon, /id="des-rol"[^>]*required[\s\S]*?estudiante[\s\S]*?docente[\s\S]*?personal/);
+  assert.match(buzon, /id="des-carrera"[^>]*required/);
+  assert.match(buzon, /id="des-frase"[^>]*required/);
+});
