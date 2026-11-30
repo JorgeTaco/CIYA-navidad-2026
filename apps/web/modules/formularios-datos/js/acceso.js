@@ -26,7 +26,7 @@
       </section>
 
       <div class="access-choices" id="acceso-grid">
-        <section class="card access-signin" id="acceso-login" aria-labelledby="access-staff">
+        <section class="card access-signin" id="acceso-login" aria-labelledby="access-staff" tabindex="-1">
           <div class="access-card-heading">
             <span class="feature-icon">${UI.icon('admin_panel_settings')}</span>
             <div>
@@ -129,6 +129,7 @@
     byId('acceso-config').hidden = true;
     byId('acceso-panels').hidden = true;
     byId('acceso-grid').hidden = false;
+    if (location.hash === '#acceso-login') byId('acceso-login').focus();
   }
 
   async function submitCredentials(email, password) {

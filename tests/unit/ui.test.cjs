@@ -253,6 +253,17 @@ test('las vistas públicas dirigen al selector a la cuenta con varios módulos',
   }
 });
 
+test('las vistas públicas ofrecen acceso de organización a invitados y asistentes', () => {
+  const { ui, store, roleLinksEl } = loadShared();
+  for (const session of ['invitado', 'asistente']) {
+    if (session === 'asistente') store.enterAsistente();
+    for (const page of ['portal', 'qr', 'cronograma']) {
+      ui.initNav(page);
+      assert.match(roleLinksEl.innerHTML, /href="index\.html\?modo=acceso#acceso-login"[^>]*>.*Iniciar sesión/);
+    }
+  }
+});
+
 test('la navegación pública funciona sin sesión ni configuración de Supabase', () => {
   const { ui, roleLinksEl, logoutBtn } = loadShared({ configured: false });
   for (const page of ['portal', 'qr', 'cronograma']) {
