@@ -45,7 +45,7 @@ Abre estas URL y comprueba que cargan:
 
 | URL | Para qué sirve |
 | --- | --- |
-| `http://127.0.0.1:8000/index.html` | Abre el Portal y ofrece el botón **Iniciar sesión** en su navegación |
+| `http://127.0.0.1:8000/index.html` | Abre el Portal, con **Acceso de organización** al pie de página |
 | `http://127.0.0.1:8000/portal.html` | Portal del asistente |
 | `http://127.0.0.1:8000/qr.html` | Ruta de Códigos QR |
 | `http://127.0.0.1:8000/cronograma.html` | Programa del evento |
@@ -167,7 +167,7 @@ join auth.users u on u.id = r.user_id
 order by u.email, r.panel;
 ```
 
-**4.4 Probar el ingreso.** En el Portal, pulsa **Iniciar sesión**. En el formulario de organización, escribe tu correo y contraseña y pulsa **Iniciar sesión**.
+**4.4 Probar el ingreso.** Al pie del Portal, pulsa **Acceso de organización**. En el formulario, escribe tu correo y contraseña y pulsa **Iniciar sesión**. El equipo puede guardar el enlace en favoritos. [Acceso de organización](https://jorgetaco.github.io/CIYA-navidad-2026/index.html?modo=acceso#acceso-login)
 
 - Con un solo rol entra directo a su panel.
 - Con varios roles aparece **Sesión activa** y la opción **Elige un módulo** con las tarjetas **Portal**, **Recepción**, **Escenario** y **Administración**.
@@ -261,7 +261,7 @@ python3 tools/local-stage.py
 ### 2.1 Entrar
 
 1. Abre la portada. El Portal se muestra directamente y tiene acceso libre para estudiantes y docentes.
-2. Usa **Inscribirse a villancicos** para registrar a tu grupo. **Iniciar sesión** abre el acceso de organización.
+2. Usa **Inscribirse a villancicos** para registrar a tu grupo.
 3. También puedes abrir `portal.html?modo=linterna#linterna`, `portal.html?modo=villancicos`, `portal.html?modo=buzon` y `qr.html`.
 
 ### 2.2 Portal (`portal.html`)
@@ -347,7 +347,7 @@ Al final están **Abrir Modo Linterna** e **Ir al Buzón 2027**.
 
 ## 3. Recepción Solidaria
 
-Pulsa **Iniciar sesión** en el Portal y usa una cuenta con rol **Recepción**. La barra de operaciones ofrece **Resumen** (`recepcion.html`), **Acreditar** (`?modo=acreditar`), **Donar** (`?modo=donar`) y **Canjear** (`?modo=canjear`).
+Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **Recepción**. La barra de operaciones ofrece **Resumen** (`recepcion.html`), **Acreditar** (`?modo=acreditar`), **Donar** (`?modo=donar`) y **Canjear** (`?modo=canjear`).
 
 ### 3.1 Acreditar
 
@@ -415,7 +415,7 @@ En **Resumen**:
 
 ## 4. Escenario / Pantalla gigante
 
-Pulsa **Iniciar sesión** en el Portal y usa una cuenta con rol **Escenario**. La cabecera tiene el botón **Proyección a pantalla completa**.
+Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **Escenario**. La cabecera tiene el botón **Proyección a pantalla completa**.
 
 ### 4.1 Pestañas
 
@@ -483,7 +483,7 @@ Muestra la **Copa Solidaria Inter-Carreras** con puesto, carrera, puntos, juguet
 
 ## 5. Administración
 
-Pulsa **Iniciar sesión** en el Portal y usa una cuenta con rol **admin**. El panel abre **Curaduría y Evaluación**.
+Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **admin**. El panel abre **Curaduría y Evaluación**.
 
 ### 5.1 Buzón «Compilando Deseos 2027»
 

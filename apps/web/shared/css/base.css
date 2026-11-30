@@ -243,7 +243,6 @@ small, .muted { color: var(--muted); }
 
 .nav-links a:hover { background: var(--bg-soft); color: var(--primary); }
 .nav-links a.active { background: var(--bg-soft); color: var(--red); }
-.nav-links a[data-nav="acceso"] { background: var(--panel-2); color: var(--primary); }
 .nav-links .material-symbols-outlined { font-size: 1.12rem; }
 
 .nav-links .session-return {

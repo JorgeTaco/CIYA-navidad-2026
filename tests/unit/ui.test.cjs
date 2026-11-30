@@ -27,6 +27,7 @@ function loadShared({ configured = true, storedSession = null, storedRoles = nul
     }
   };
   const roleLinksEl = { innerHTML: '' };
+  const organizationAccess = { hidden: true };
   const logoutBtn = { hidden: true, dataset: {}, addEventListener() {} };
   const timers = [];
   const docListeners = [];
@@ -47,6 +48,7 @@ function loadShared({ configured = true, storedSession = null, storedRoles = nul
       hidden: false,
       querySelectorAll: sel => {
         if (sel === '[data-role-links]') return [roleLinksEl];
+        if (sel === '[data-organization-access]') return [organizationAccess];
         if (sel === '[data-logout-btn]') return [logoutBtn];
         return [];
       },
@@ -80,6 +82,7 @@ function loadShared({ configured = true, storedSession = null, storedRoles = nul
     data: context.CIYA_DATA,
     statusEl,
     roleLinksEl,
+    organizationAccess,
     logoutBtn,
     timers,
     docListeners,
@@ -191,6 +194,7 @@ test('initNav oculta pestañas de otros roles en asistente, recepción y modo lo
   localStage.ui.initNav('escenario', { local: true });
   assert.deepEqual(Array.from(localStage.roleLinksEl.innerHTML.matchAll(/data-nav="([^"]+)"/g), match => match[1]), ['escenario']);
   assert.equal(localStage.roleLinksEl.hidden, true);
+  assert.equal(localStage.organizationAccess.hidden, true);
   assert.equal(localStage.logoutBtn.hidden, true);
 });
 
@@ -242,7 +246,7 @@ test('una sesión con varios roles vuelve al selector desde cualquier panel auto
 });
 
 test('las vistas públicas dirigen al selector a la cuenta con varios módulos', () => {
-  const { ui, roleLinksEl } = loadShared({
+  const { ui, roleLinksEl, organizationAccess, logoutBtn } = loadShared({
     storedSession: { access_token: 'token', expires_at: 4102444800 },
     storedRoles: { email: 'organizacion@example.test', roles: ['recepcion', 'escenario'], mode: 'staff' }
   });
@@ -250,29 +254,34 @@ test('las vistas públicas dirigen al selector a la cuenta con varios módulos',
     ui.initNav(page);
     assert.deepEqual(Array.from(roleLinksEl.innerHTML.matchAll(/data-nav="([^"]+)"/g), match => match[1]),
       ['portal', 'qr', 'cronograma', 'sesion']);
+    assert.equal(organizationAccess.hidden, true);
+    assert.equal(logoutBtn.hidden, false);
   }
 });
 
-test('las vistas públicas ofrecen acceso de organización a invitados y asistentes', () => {
-  const { ui, store, roleLinksEl, logoutBtn } = loadShared();
+test('el acceso para invitados y asistentes queda en el pie de las vistas públicas', () => {
+  const { ui, store, roleLinksEl, organizationAccess, logoutBtn } = loadShared();
   for (const session of ['invitado', 'asistente']) {
     if (session === 'asistente') store.enterAsistente();
     for (const page of ['portal', 'qr', 'cronograma']) {
       ui.initNav(page);
-      assert.match(roleLinksEl.innerHTML, /href="index\.html\?modo=acceso#acceso-login"[^>]*>.*Iniciar sesión/);
+      assert.deepEqual(Array.from(roleLinksEl.innerHTML.matchAll(/data-nav="([^"]+)"/g), match => match[1]),
+        ['portal', 'qr', 'cronograma']);
+      assert.equal(organizationAccess.hidden, false);
       assert.equal(logoutBtn.hidden, true);
     }
   }
 });
 
 test('la navegación pública funciona sin sesión ni configuración de Supabase', () => {
-  const { ui, roleLinksEl, logoutBtn } = loadShared({ configured: false });
+  const { ui, roleLinksEl, organizationAccess, logoutBtn } = loadShared({ configured: false });
   for (const page of ['portal', 'qr', 'cronograma']) {
     ui.initNav(page);
     assert.match(roleLinksEl.innerHTML, /portal\.html/);
     assert.match(roleLinksEl.innerHTML, /qr\.html/);
     assert.match(roleLinksEl.innerHTML, /cronograma\.html/);
     assert.doesNotMatch(roleLinksEl.innerHTML, /recepcion\.html|escenario\.html|admin\.html/);
+    assert.equal(organizationAccess.hidden, true);
     assert.equal(logoutBtn.hidden, true);
   }
 });

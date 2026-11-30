@@ -282,7 +282,6 @@
     portal: ['portal.html', 'Portal', 'holiday_village'],
     qr: ['qr.html', 'Ruta QR', 'qr_code_scanner'],
     cronograma: ['cronograma.html', 'Cronograma', 'schedule'],
-    acceso: ['index.html?modo=acceso#acceso-login', 'Iniciar sesión', 'admin_panel_settings'],
     sesion: [sessionMenuHref, 'Sesión activa', 'dashboard']
   };
   staffPanels.forEach(function (role) {
@@ -310,7 +309,7 @@
     return staffPanels.filter(function (role) { return roles.includes(role); });
   }
 
-  function buildNavLinks(roles, active, isLocal, showLogin) {
+  function buildNavLinks(roles, active, isLocal) {
     const staff = staffPanelsFor(roles);
     const publicLinks = ['portal', 'qr', 'cronograma'];
     const isPublic = active === 'acceso' || publicLinks.includes(active);
@@ -321,7 +320,7 @@
         icon('arrow_forward_ios') + '<span>' + sessionReturnLabel + '</span></a>';
     } else if (staff.length > 1) items = [...publicLinks, 'sesion'];
     else if (staff.length) items = [...staff, 'cronograma'];
-    else if (isPublic || roles.includes('asistente')) items = showLogin ? [...publicLinks, 'acceso'] : publicLinks;
+    else if (isPublic || roles.includes('asistente')) items = publicLinks;
     else items = ['cronograma'];
 
     return items.map(function (id) {
@@ -334,12 +333,15 @@
     const isLocal = Boolean(options && options.local);
     const roles = isLocal ? ['escenario'] : (typeof Store.sessionRoles === 'function' ? Store.sessionRoles() : []);
     const hasStaffSession = !isLocal && Store.hasSession();
-    const showLogin = !isLocal && active !== 'acceso' && Store.configured() && !hasStaffSession;
-    const html = buildNavLinks(roles, active, isLocal, showLogin);
+    const showOrganizationAccess = !isLocal && !hasStaffSession && Store.configured();
+    const html = buildNavLinks(roles, active, isLocal);
 
     document.querySelectorAll('[data-role-links]').forEach(function (container) {
       container.innerHTML = html;
       container.hidden = isLocal;
+    });
+    document.querySelectorAll('[data-organization-access]').forEach(function (link) {
+      link.hidden = !showOrganizationAccess;
     });
     document.querySelectorAll('[data-logout-btn]').forEach(function (btn) {
       btn.hidden = !hasStaffSession;
