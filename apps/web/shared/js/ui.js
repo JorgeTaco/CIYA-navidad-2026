@@ -282,7 +282,7 @@
     portal: ['portal.html', 'Portal', 'holiday_village'],
     qr: ['qr.html', 'Ruta QR', 'qr_code_scanner'],
     cronograma: ['cronograma.html', 'Cronograma', 'schedule'],
-    acceso: ['index.html?modo=acceso#acceso-login', 'Iniciar sesión', 'login'],
+    acceso: ['index.html?modo=acceso#acceso-login', 'Iniciar sesión', 'admin_panel_settings'],
     sesion: [sessionMenuHref, 'Sesión activa', 'dashboard']
   };
   staffPanels.forEach(function (role) {
