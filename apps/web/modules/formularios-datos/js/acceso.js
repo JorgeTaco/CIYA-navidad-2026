@@ -58,21 +58,7 @@
           </div>
         </section>
 
-        <section class="card access-guest" id="acceso-asistente" aria-labelledby="access-guest">
-          <div class="access-card-heading">
-            <span class="feature-icon">${UI.icon('groups')}</span>
-            <div>
-              <h2 id="access-guest">Estudiantes y docentes</h2>
-              <p>Acceso libre al portal del evento</p>
-            </div>
-          </div>
-          <ul class="access-activities" aria-label="Actividades del portal">
-            <li>${UI.icon('lightbulb')} Mar de Linternas</li>
-            <li>${UI.icon('qr_code_scanner')} Ruta QR</li>
-            <li>${UI.icon('mark_email_unread')} Buzón 2027</li>
-          </ul>
-          <button class="btn wide access-submit" id="btn-asistente" type="button"><span>Entrar al portal</span>${UI.icon('arrow_forward_ios')}</button>
-        </section>
+        <a class="btn ghost access-back" href="portal.html">Volver al portal</a>
       </div>
 
       <section class="card access-signin access-signed-in" id="acceso-panels" aria-labelledby="access-session" hidden>
@@ -106,7 +92,7 @@
   }
 
   function showAuthorized(info) {
-    Store.onAccountChange(function () { location.replace('index.html'); });
+    Store.onAccountChange(function () { location.replace('portal.html'); });
     UI.initNav('acceso');
     byId('acceso-config').hidden = true;
     byId('acceso-grid').hidden = true;
@@ -157,18 +143,15 @@
 
   async function init() {
     const mode = new URLSearchParams(location.search).get('modo');
-    if (mode === 'linterna') {
+    const accessAnchor = location.hash === '#acceso-login' || location.hash === '#acceso-panels';
+    const isOrganizationAccess = mode === 'acceso' || (mode === null && accessAnchor);
+    if (!isOrganizationAccess) {
       location.replace('portal.html' + location.search + location.hash);
       return;
     }
 
     mount();
     UI.initNav('acceso');
-
-    byId('btn-asistente').addEventListener('click', function () {
-      if (Store.configured()) Store.enterAsistente();
-      location.replace('portal.html');
-    });
 
     if (!Store.configured()) {
       byId('acceso-login').hidden = true;
@@ -200,9 +183,6 @@
           byId('acceso-error').hidden = false;
         }
       }
-    } else if (mode !== 'acceso' && Store.sessionRoles().includes('asistente')) {
-      location.replace('portal.html');
-      return;
     }
 
     showLogin();

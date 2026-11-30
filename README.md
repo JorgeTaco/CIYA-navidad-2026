@@ -45,7 +45,7 @@ Abre estas URL y comprueba que cargan:
 
 | URL | Para qué sirve |
 | --- | --- |
-| `http://127.0.0.1:8000/index.html` | Entrada: acceso de asistentes y login de organización |
+| `http://127.0.0.1:8000/index.html` | Abre el Portal y ofrece el botón **Iniciar sesión** en su navegación |
 | `http://127.0.0.1:8000/portal.html` | Portal del asistente |
 | `http://127.0.0.1:8000/qr.html` | Ruta de Códigos QR |
 | `http://127.0.0.1:8000/cronograma.html` | Programa del evento |
@@ -167,7 +167,7 @@ join auth.users u on u.id = r.user_id
 order by u.email, r.panel;
 ```
 
-**4.4 Probar el ingreso.** En `index.html` → tarjeta **Acceso de organización**, escribe el correo en **Correo de organización**, la contraseña en **Contraseña** y pulsa **Iniciar sesión**.
+**4.4 Probar el ingreso.** En el Portal, pulsa **Iniciar sesión**. En el formulario de organización, escribe tu correo y contraseña y pulsa **Iniciar sesión**.
 
 - Con un solo rol entra directo a su panel.
 - Con varios roles aparece **Sesión activa** y la opción **Elige un módulo** con las tarjetas **Portal**, **Recepción**, **Escenario** y **Administración**.
@@ -260,9 +260,9 @@ python3 tools/local-stage.py
 
 ### 2.1 Entrar
 
-1. Abre `index.html`.
-2. En la tarjeta **Estudiantes y docentes** pulsa **Entrar al portal**. No pide correo ni contraseña.
-3. Accesos directos: `portal.html?modo=linterna#linterna`, `portal.html?modo=villancicos`, `portal.html?modo=buzon` y `qr.html`.
+1. Abre la portada. El Portal se muestra directamente y tiene acceso libre para estudiantes y docentes.
+2. Usa **Inscribirse a villancicos** para registrar a tu grupo. **Iniciar sesión** abre el acceso de organización.
+3. También puedes abrir `portal.html?modo=linterna#linterna`, `portal.html?modo=villancicos`, `portal.html?modo=buzon` y `qr.html`.
 
 ### 2.2 Portal (`portal.html`)
 
@@ -293,7 +293,7 @@ Entrar: tarjeta **Mar de Linternas** del portal o botón **Abrir Modo Linterna**
 
 ### 2.4 Inscripción de villancicos
 
-Entrar con **Villancicos CIYA** en el portal.
+Entrar con **Inscribirse a villancicos** en el Portal.
 
 1. En **Orden de presentación** ves los **Turno N** ya inscritos. Pulsa **Ver ficha** para ver representante, carrera, ciclo, **Obra musical** e **Integrantes (N)**; cierra con **Cerrar**.
 2. Para inscribir, llena:
@@ -347,7 +347,7 @@ Al final están **Abrir Modo Linterna** e **Ir al Buzón 2027**.
 
 ## 3. Recepción Solidaria
 
-Entrar desde `index.html` con una cuenta de rol **Recepción**, o desde la opción **Recepción** del menú. Barra de operaciones: **Resumen** (`recepcion.html`), **Acreditar** (`?modo=acreditar`), **Donar** (`?modo=donar`) y **Canjear** (`?modo=canjear`).
+Pulsa **Iniciar sesión** en el Portal y usa una cuenta con rol **Recepción**. La barra de operaciones ofrece **Resumen** (`recepcion.html`), **Acreditar** (`?modo=acreditar`), **Donar** (`?modo=donar`) y **Canjear** (`?modo=canjear`).
 
 ### 3.1 Acreditar
 
@@ -415,7 +415,7 @@ En **Resumen**:
 
 ## 4. Escenario / Pantalla gigante
 
-Entrar desde `index.html` con rol **Escenario**. Botón **Proyección a pantalla completa** en la cabecera.
+Pulsa **Iniciar sesión** en el Portal y usa una cuenta con rol **Escenario**. La cabecera tiene el botón **Proyección a pantalla completa**.
 
 ### 4.1 Pestañas
 
@@ -483,7 +483,7 @@ Muestra la **Copa Solidaria Inter-Carreras** con puesto, carrera, puntos, juguet
 
 ## 5. Administración
 
-Entrar desde `index.html` con rol **admin**. Cabecera: **Curaduría y Evaluación**.
+Pulsa **Iniciar sesión** en el Portal y usa una cuenta con rol **admin**. El panel abre **Curaduría y Evaluación**.
 
 ### 5.1 Buzón «Compilando Deseos 2027»
 
@@ -640,7 +640,7 @@ CIYA-navidad-2026/
 │  ├─ migrations/                  # 0001 … 0025 (históricas; no borrar)
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
-   ├─ index.html                   # entrada y login
+   ├─ index.html                   # enlace al Portal y acceso de organización
    ├─ portal.html                  # asistentes
    ├─ qr.html                      # ruta QR y QR Dorados
    ├─ cronograma.html

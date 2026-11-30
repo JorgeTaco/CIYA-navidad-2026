@@ -144,7 +144,7 @@
 
   async function logout() {
     await Store.logout();
-    location.replace('index.html');
+    location.replace('portal.html');
   }
 
   // Confirmación dentro de la aplicación, en vez del diálogo nativo del
@@ -333,7 +333,8 @@
   function renderRoleNav(active, options) {
     const isLocal = Boolean(options && options.local);
     const roles = isLocal ? ['escenario'] : (typeof Store.sessionRoles === 'function' ? Store.sessionRoles() : []);
-    const showLogin = !isLocal && active !== 'acceso' && Store.configured() && !Store.hasSession();
+    const hasStaffSession = !isLocal && Store.hasSession();
+    const showLogin = !isLocal && active !== 'acceso' && Store.configured() && !hasStaffSession;
     const html = buildNavLinks(roles, active, isLocal, showLogin);
 
     document.querySelectorAll('[data-role-links]').forEach(function (container) {
@@ -341,7 +342,7 @@
       container.hidden = isLocal;
     });
     document.querySelectorAll('[data-logout-btn]').forEach(function (btn) {
-      btn.hidden = isLocal || !roles.length;
+      btn.hidden = !hasStaffSession;
       if (!btn.dataset.logoutBound) {
         btn.dataset.logoutBound = '1';
         btn.addEventListener('click', logout);

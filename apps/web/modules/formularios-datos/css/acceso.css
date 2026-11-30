@@ -108,56 +108,25 @@
 
 .access-choices { display: grid; align-content: start; gap: .85rem; }
 
-.access-signin, .access-guest {
+.access-signin {
   position: relative;
   min-width: 0;
   padding: clamp(1rem, 2.5vw, 1.65rem);
   border-radius: 1.05rem;
-}
-
-.access-signin { border-top: 3px solid var(--red); }
-.access-guest {
-  overflow: hidden;
-  border-color: var(--line);
-  border-inline-start: 4px solid var(--green);
+  border-top: 3px solid var(--red);
 }
 
 .access-card-heading { display: flex; align-items: center; gap: .65rem; margin-bottom: .9rem; }
 .access-card-heading .feature-icon { width: 2.65rem; height: 2.65rem; background: var(--red-soft); color: var(--danger-ink); }
 .access-card-heading h2 { margin: 0 0 .15rem; }
 .access-card-heading p { margin: 0; color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
-.access-guest .feature-icon { background: var(--green-soft); color: var(--green); }
 
 .access-signin form { padding-top: .8rem; border-top: 1px solid var(--line); }
 .access-signin input { min-height: 46px; }
 .access-signin .pin-error { padding: .55rem .65rem; border-radius: .45rem; background: var(--red-soft); }
 .access-submit { position: relative; padding-inline: 2rem; }
 .access-submit > .material-symbols-outlined { position: absolute; inset-inline-end: .8rem; top: 50%; transform: translateY(-50%); font-size: 1rem; }
-.access-guest .access-submit { border-color: transparent; background: var(--green); color: var(--action-ink); }
-
-.access-activities {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .36rem;
-  margin: 0 0 .9rem;
-  padding: 0;
-  list-style: none;
-}
-
-.access-activities li {
-  display: inline-flex;
-  align-items: center;
-  gap: .22rem;
-  padding: .24rem .46rem;
-  border: 1px solid var(--green-soft);
-  border-radius: 999px;
-  background: var(--green-soft);
-  color: var(--green);
-  font-size: .68rem;
-  font-weight: 750;
-}
-
-.access-activities .material-symbols-outlined { font-size: .95rem; }
+.access-back { justify-self: start; }
 .access-signed-in { align-self: start; order: -1; }
 .access-signed-in > .btn { margin-top: .85rem; }
 .access-signed-in .access-card-heading { margin-bottom: 1.1rem; }

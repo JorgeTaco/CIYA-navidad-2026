@@ -23,7 +23,7 @@
     ['lantern-link', 'portal.html?modo=linterna#linterna', 'wb_twilight', 'Mar de Linternas', 'Ilumina el evento con el color de tu carrera.'],
     ['route-link', 'qr.html', 'qr_code_scanner', 'Ruta Tecnológica QR', 'Explora los códigos del campus.'],
     ['wishes-link', 'portal.html?modo=buzon', 'mark_email_unread', 'Buzón Digital 2027', 'Comparte un deseo para el próximo año.'],
-    ['music-link', 'portal.html?modo=villancicos', 'music_note', 'Villancicos CIYA', 'Inscribe a tu grupo y consulta el orden.']
+    ['music-link', 'portal.html?modo=villancicos', 'music_note', 'Inscribirse a villancicos', 'Registra a tu grupo y consulta el orden de presentación.']
   ];
   const backArrowSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
   let lanternMatrix;

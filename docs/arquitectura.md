@@ -57,13 +57,13 @@ datos lo entrega.
   `#recepcion-root`, `#admin-root`, `#escenario-root` y `#schedule-list`
   (`cronograma.html`). Cada módulo renderiza su vista dinámica. El cronograma
   toma los horarios de `CIYA_DATA.cronograma` y los agrupa por fase.
-- `index.html` autentica las cuentas de organización mediante
-  `CIYA_STORE.loginAccount()` y muestra los paneles asignados al rol. El portal y
-  la ruta QR admiten acceso directo. `CIYA_UI.initNav()` adapta el menú al rol y
-  permite navegar entre las páginas públicas sin sesión.
+- `index.html` abre el Portal. Con `?modo=acceso` autentica las cuentas de
+  organización mediante `CIYA_STORE.loginAccount()` y muestra los paneles
+  asignados al rol. Conserva los enlaces `#acceso-login` y `#acceso-panels`.
+  `CIYA_UI.initNav()` adapta el menú al rol y solo muestra **Cerrar sesión**
+  cuando hay una cuenta de organización autenticada.
   Las cuentas de organización conservan la sesión y los roles en `localStorage`
-  para compartirlos entre pestañas. El acceso de visitante y las claves de
-  reintento duran lo que dura cada pestaña.
+  para compartirlos entre pestañas. Las claves de reintento se guardan por pestaña.
 - `CIYA_PORTAL.mount()` crea además `#inscripciones-root` y `#buzon-root`, donde
   `CIYA_INSCRIPCIONES.init()` y `CIYA_BUZON.init()` colocan sus formularios.
 - `CIYA_RECEPCION.mount()` y `CIYA_ADMIN.mount()` renderizan sus paneles antes de

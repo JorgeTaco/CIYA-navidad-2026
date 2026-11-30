@@ -175,7 +175,7 @@ test('initNav oculta pestañas de otros roles en asistente, recepción y modo lo
   assert.match(guest.roleLinksEl.innerHTML, /portal\.html/);
   assert.match(guest.roleLinksEl.innerHTML, /qr\.html/);
   assert.doesNotMatch(guest.roleLinksEl.innerHTML, /recepcion\.html|escenario\.html|admin\.html/);
-  assert.equal(guest.logoutBtn.hidden, false);
+  assert.equal(guest.logoutBtn.hidden, true);
 
   const recepcion = loadShared({
     storedSession: { access_token: 'token', expires_at: 4102444800 },
@@ -254,12 +254,13 @@ test('las vistas públicas dirigen al selector a la cuenta con varios módulos',
 });
 
 test('las vistas públicas ofrecen acceso de organización a invitados y asistentes', () => {
-  const { ui, store, roleLinksEl } = loadShared();
+  const { ui, store, roleLinksEl, logoutBtn } = loadShared();
   for (const session of ['invitado', 'asistente']) {
     if (session === 'asistente') store.enterAsistente();
     for (const page of ['portal', 'qr', 'cronograma']) {
       ui.initNav(page);
       assert.match(roleLinksEl.innerHTML, /href="index\.html\?modo=acceso#acceso-login"[^>]*>.*Iniciar sesión/);
+      assert.equal(logoutBtn.hidden, true);
     }
   }
 });
