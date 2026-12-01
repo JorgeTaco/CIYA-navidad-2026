@@ -27,19 +27,21 @@
   function wallTemplate() {
     return `
       <div class="card">
-        <p class="hint">Verifica el mensaje que el estudiante dejó en el Muro de la Empatía. El primer mensaje confirmado asigna el boleto base.</p>
+        <p class="hint">Selecciona a un estudiante acreditado para añadir su mensaje o corregir el texto confirmado.</p>
         <form id="form-wall">
-          ${UI.personLookupTemplate('wall')}
+          ${UI.personLookupTemplate('wall', {
+            missing: '<p class="hint" id="wall-missing" hidden>Si aún falta la acreditación, pide al estudiante que complete el formulario del Portal. <a href="portal.html#acreditacion" target="_blank" rel="noopener">Abrir acreditación</a></p>'
+          })}
           <p class="hint student-search-status" id="wall-status" role="status"></p>
-          <button class="btn ghost" id="wall-retry" type="button" hidden>Volver a cargar el mensaje</button>
+          <button class="btn ghost" id="wall-retry" type="button" hidden>Cargar mensaje guardado</button>
           <fieldset class="reception-fields" id="wall-fields" disabled hidden>
             <div class="field">
-              <label for="wall-mensaje">Mensaje verificado</label>
+              <label for="wall-mensaje">Mensaje del Muro</label>
               <textarea class="wall-message" id="wall-mensaje" rows="5" maxlength="140" required aria-describedby="wall-hint wall-mensaje-counter"></textarea>
               <p class="hint" id="wall-hint"></p>
               <p class="hint character-counter" id="wall-mensaje-counter"></p>
             </div>
-            <button class="btn primary wide" id="wall-save" type="submit" disabled>Guardar mensaje</button>
+            <button class="btn primary wide" id="wall-save" type="submit" disabled>Confirmar mensaje</button>
           </fieldset>
         </form>
       </div>`;
@@ -266,36 +268,53 @@
     const updateCounter = UI.bindCounter(message, byId('wall-mensaje-counter'), 140);
     let selected;
     let savedMessage;
+    let loading = false;
+    let saving = false;
+
+    function showStatus(text, error = false) {
+      status.textContent = text;
+      status.classList.toggle('pin-error', error);
+    }
 
     function showSavedMessage() {
       message.value = savedMessage || '';
       updateCounter();
-      byId('wall-hint').textContent = savedMessage ? 'Hasta 140 caracteres.' :
-        'Aún no hay un mensaje registrado. Al guardarlo se asignará el boleto base.';
+      save.textContent = savedMessage ? 'Confirmar cambios' : 'Añadir y confirmar mensaje';
+      byId('wall-hint').textContent = savedMessage ? 'Este es el mensaje confirmado en Recepción.' :
+        'Aún no hay un mensaje. La primera confirmación asigna el boleto base.';
       fields.hidden = fields.disabled = false;
-      updateSaveButton();
     }
 
-    function updateSaveButton() {
+    function updateControls() {
       const text = message.value.trim();
+      message.readOnly = loading || saving;
+      lookup.change.disabled = saving;
+      retry.disabled = loading || saving;
       save.disabled = fields.disabled || message.readOnly || !text || text === savedMessage;
     }
 
     async function loadMessage(person, focus) {
       selected = person;
+      loading = true;
       retry.hidden = true;
-      status.textContent = 'Cargando el mensaje…';
+      updateControls();
+      showStatus('Cargando el mensaje…');
       try {
         const result = await Store.receptionWall(person.cedula);
         if (selected !== person) return;
         savedMessage = result.message;
-        status.textContent = '';
+        showStatus('');
         showSavedMessage();
         if (focus && document.activeElement === lookup.change) message.focus();
-      } catch {
+      } catch (error) {
         if (selected !== person) return;
-        status.textContent = 'No se pudo cargar el mensaje del estudiante.';
+        showStatus(error.message || 'No se pudo cargar el mensaje del estudiante.', true);
         retry.hidden = false;
+      } finally {
+        if (selected === person) {
+          loading = false;
+          updateControls();
+        }
       }
     }
 
@@ -309,37 +328,44 @@
       onClear: function () {
         selected = null;
         savedMessage = null;
+        loading = false;
         message.value = '';
         updateCounter();
-        status.textContent = '';
+        showStatus('');
         retry.hidden = true;
         fields.hidden = fields.disabled = true;
+        updateControls();
       }
     });
     retry.onclick = function () {
       lookup.change.focus();
       loadMessage(selected, true);
     };
-    message.addEventListener('input', updateSaveButton);
+    message.addEventListener('input', updateControls);
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       if (!selected || save.disabled) return;
       const payload = { cedula: selected.cedula, wall: message.value.trim(), previous_wall: savedMessage };
-      message.readOnly = true;
-      lookup.change.disabled = true;
-      status.textContent = '';
-      await UI.submit(event, 'wall', payload, true, function (result) {
+      saving = true;
+      updateControls();
+      retry.hidden = true;
+      showStatus('Confirmando mensaje…');
+      try {
+        const result = await Store.action('wall', payload, true);
         savedMessage = result.message;
-        status.textContent = result.receipt ? 'Mensaje guardado y boleto base asignado.' : 'Mensaje actualizado.';
+        showStatus(result.receipt ? 'Mensaje confirmado. Se asignó el boleto base.' : 'Cambios confirmados.');
         showSavedMessage();
         if (result.receipt) {
           displayedGoldClaim = null;
           showReceipt(result.receipt);
         }
-      });
-      message.readOnly = false;
-      lookup.change.disabled = false;
-      updateSaveButton();
+      } catch (error) {
+        showStatus(error.message || 'No se pudo confirmar el mensaje.', true);
+        retry.hidden = false;
+      } finally {
+        saving = false;
+        updateControls();
+      }
     });
   }
 

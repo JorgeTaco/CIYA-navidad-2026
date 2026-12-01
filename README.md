@@ -383,8 +383,8 @@ Cada estudiante completa su acreditación en [la portada del Portal](apps/web/po
 
 1. En **Recepción → Inicio**, usa la sección **Muro de la Empatía**.
 2. Busca por **Cédula o nombre del estudiante** desde el primer dígito o letra y elige el resultado. La ficha muestra nombre, cédula, carrera y ciclo. Usa **Cambiar estudiante** si hace falta.
-3. Escribe el texto en **Mensaje verificado** (hasta 140 caracteres).
-4. Pulsa **Guardar mensaje**. Confirmación: *Mensaje guardado y boleto base asignado.* o *Mensaje actualizado.*
+3. Escribe o corrige el texto en **Mensaje del Muro** (hasta 140 caracteres).
+4. Pulsa **Añadir y confirmar mensaje** para registrar el primero y asignar el boleto base. Para una edición, pulsa **Confirmar cambios**.
 
 ### 3.3 Donar
 
