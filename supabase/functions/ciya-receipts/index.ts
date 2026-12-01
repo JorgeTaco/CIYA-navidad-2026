@@ -1,4 +1,5 @@
 import { SmtpSession } from './smtp.js';
+import { formatReceipt, receiptSubject } from './receipt.js';
 
 type Receipt = {
   id: string;
@@ -24,15 +25,8 @@ async function sendViaBrevo(receipt: Receipt, apiKey: string, sender: string): P
       body: JSON.stringify({
         sender: { name: 'CIYA Navidad 2026', email: sender },
         to: [{ email: receipt.email, name: receipt.nombre }],
-        subject: 'Comprobante · Gran Ruleta Digital CIYA 2026',
-        textContent: [
-          'Hola ' + receipt.nombre + ',',
-          'Tus boletos vigentes al ' + new Date(receipt.created_at).toLocaleString('es-EC', {
-            timeZone: 'America/Guayaquil', dateStyle: 'short', timeStyle: 'medium'
-          }) + ' (hora de Ecuador):',
-          receipt.tickets.join('\n') || 'Todavía no tienes boletos.',
-          'Si ganas, presenta tu identificación ante la Comisión en 45 segundos.'
-        ].join('\n\n'),
+        subject: receiptSubject,
+        htmlContent: formatReceipt(receipt).html,
         headers: { idempotencyKey: receipt.id }
       })
     });

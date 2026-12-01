@@ -86,14 +86,14 @@ bash scripts/migrate.sh --status   # comparar local vs remoto
 bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
 ```
 
-**3.4 Verificar que quedaron 34/34.** En Supabase → SQL Editor:
+**3.4 Verificar que quedaron 35/35.** En Supabase → SQL Editor:
 
 ```sql
 select version from supabase_migrations.schema_migrations order by version;
 select count(*) as aplicadas from supabase_migrations.schema_migrations;
 ```
 
-✅ Esperado: versiones `0001` a `0034` y `aplicadas = 34`.
+✅ Esperado: versiones `0001` a `0035` y `aplicadas = 35`.
 
 > Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
 
@@ -135,6 +135,7 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0032_nombres_y_apellidos_acreditacion.sql` | Validación de dos nombres y dos apellidos para acreditarse desde el Portal |
 | `0033_correccion_boletos_qr.sql` | Retiro de boletos revocados al corregir un canje y conservación del consecutivo completo |
 | `0034_comprobante_resultado_incierto.sql` | Registro de envíos SMTP cuya aceptación no se puede confirmar |
+| `0035_claves_aleatorias_qr_dorados.sql` | Claves aleatorias para los QR Dorados y sustitución de reservas con código fijo |
 
 **3.6 Desplegar la función de correo.**
 
@@ -187,7 +188,7 @@ order by u.email, r.panel;
 
 ### Paso 5 · Configurar el correo de comprobantes
 
-El correo **se envía solo al acreditar**. Donar, canjear y el Muro muestran el comprobante en pantalla.
+El correo **se envía solo al acreditar**. Confirma el registro, indica la fecha y hora de Ecuador y muestra los boletos registrados en ese momento. Si aún no hay boletos, indica cómo obtener el boleto base en Recepción Solidaria. Donar, canjear y el Muro muestran el comprobante en pantalla.
 
 **5.1 Preparar Gmail (enviador principal).**
 
@@ -305,7 +306,7 @@ Entrar: tarjeta **Mar de Linternas** del portal o botón **Abrir Modo Linterna**
 6. Si el texto es largo aparecen **Pausar** / **Reanudar** y **Siguiente parte**.
 7. Para volver: **Volver al portal**.
 
-📌 La selección se conserva al recargar en este navegador. Si se corta el internet con la pestaña abierta, la linterna sigue funcionando: **no recargues la pestaña**. Mar de Linternas no genera QR; los QR están en **Ruta QR**.
+📌 La selección se conserva al recargar en este navegador. Si se corta el internet con la pestaña abierta, la linterna sigue funcionando. El QR para imprimir o proyectar está en **Ruta QR**.
 
 ### 2.4 Inscripción de villancicos
 
@@ -354,14 +355,15 @@ Barra superior: **Portal**, **Ruta QR**, **Cronograma**. Botón **Volver al port
 | **Memes de la Ruta QR** | 5 memes: Cheems, Drake, dos botones rojos, Spider-Man y gato | QR que abre la imagen |
 | **QR Dorados** | Explica que hay tres ocultos en la facultad | Aquí **no** está el QR: se imprime desde Administración |
 | **Zona Instagrameable · Buzón 2027** | QR imprimible del buzón | Etiqueta **Código QR del Buzón 2027**, botón **Abrir el buzón** y enlace a `portal.html?modo=buzon` |
-| **Impresión de la ruta** | Instrucción para colocar los QR en los puntos indicados | Botón **Imprimir listado** |
+| **Mar de Linternas** | QR para proyectar antes del apagón | Abre `portal.html?modo=linterna#linterna` |
+| **Impresión de la ruta** | Una hoja A4 por código | Botón **Imprimir códigos QR** |
 
 Al final están **Abrir Modo Linterna** e **Ir al Buzón 2027**.
 
 **Cómo usar un QR Dorado (lado del estudiante):**
 
 1. Escanea el QR impreso en la facultad; abre `qr.html#dorado=<secreto>`.
-2. En el teléfono aparece **¡BINGO! ENCONTRASTE UN QR DORADO CIYA 2026** y el **Código de canje** (`CIYA-ORO-01`, `02` o `03`). Ese código se genera en el primer escaneo; **no está escrito en el QR**.
+2. En el teléfono aparece **¡BINGO! ENCONTRASTE UN QR DORADO CIYA 2026** y la clave de canje, por ejemplo `CIYA-ORO-01-A7D409BC82`. El primer escaneo genera la clave y el mismo navegador puede volver a consultarla.
 3. Toma una captura y preséntate en **Mesa de Recepción Solidaria** mientras el registro esté abierto. Vale solo para el primer estudiante que lo canjee.
 
 ---
@@ -392,7 +394,7 @@ Cada estudiante completa su acreditación en [la portada del Portal](apps/web/po
 
 ### 3.4 Canjear un QR Dorado
 
-1. En **Validar QR Dorado**, escribe el **Código de canje** de la captura del estudiante, por ejemplo `CIYA-ORO-01`.
+1. En **Validar QR Dorado**, escribe el código completo de la captura del estudiante, por ejemplo `CIYA-ORO-01-A7D409BC82`.
 2. En **Cédula del estudiante**, escribe los primeros dígitos para ver coincidencias de personas acreditadas. Selecciona un resultado para completar la cédula o escribe los 10 dígitos manualmente. La búsqueda usa la migración `0027`.
 3. Marca **Captura del QR Dorado, credencial estudiantil y juego limpio verificados**.
 4. Pulsa **Validar y asignar 3 boletos**.
@@ -513,8 +515,8 @@ Aplica la migración `0028` al publicar para que el orden y la nómina se consul
 ### 5.4 Impresión privada de los QR Dorados
 
 1. En **Impresión privada de los QR Dorados** verás **QR Dorado 1**, **2** y **3**. Cada QR codifica `qr.html#dorado=<secreto>` y sale de la base de datos; **mantén privado este listado**.
-2. Pulsa **Imprimir listado privado** → se abre la impresión del navegador con los tres QR en tres columnas.
-3. Coloca los QR impresos en los puntos ocultos de la facultad. El código visible `CIYA-ORO-NN` lo verá el estudiante en su teléfono al escanear.
+2. Pulsa **Imprimir QR Dorados**. La impresión se abre con un QR por hoja A4.
+3. Coloca los QR impresos en los puntos ocultos de la facultad. El estudiante verá su clave de canje en el teléfono al escanear.
 
 **Corregir un canje:**
 
@@ -614,7 +616,7 @@ from ciya.event;
 | *Acceso restringido por rol* | Inicia sesión con una cuenta que tenga el rol del panel |
 | *Recepción está sellada* | En **Resumen → Abrir recepción** (requiere migración `0018`) |
 | **Correo pendiente** mucho tiempo | `bash scripts/setup-mail-worker.sh`; revisa secretos y que `CIYA_SENDER_EMAIL = SMTP_USER` |
-| *Ese es un código de prueba* | Usa el `CIYA-ORO-NN` que muestra el teléfono, no `DORADO1` |
+| *Ese es un código de prueba* | Usa la clave completa que muestra el teléfono, con los 10 caracteres aleatorios al final |
 | *El reinicio está desactivado* | Aplica la migración `0017` y vuelve a entrar en Administración |
 | Ruleta sin boletos | Cierra Recepción o carga el JSON en **Respaldo local** |
 
@@ -642,7 +644,7 @@ CIYA-navidad-2026/
 │  ├─ check-structure.py
 │  └─ local-stage.py               # consola local sin red (puerto 8080)
 ├─ supabase/
-│  ├─ migrations/                  # 0001 … 0034 (históricas; no borrar)
+│  ├─ migrations/                  # 0001 … 0035 (históricas; no borrar)
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización

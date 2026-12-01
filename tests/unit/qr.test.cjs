@@ -86,6 +86,8 @@ test('qr.js renderiza código QR en cada tarjeta de mensajes navideños y muestr
 
   const index = elements.get('ruta-index').innerHTML;
   assert.match(index, /QR Dorados impresos en la facultad/);
+  assert.match(index, /aria-label="Código QR del Mar de Linternas"/);
+  assert.match(index, /aria-label="Código QR del Buzón 2027"/);
   assert.doesNotMatch(index, /CIYA-ORO-0[1-3]|lista-dorados|reset-dorados/);
   assert.doesNotMatch(index.match(/<section[^>]+id="dorados">[\s\S]*?<\/section>/)[0], /<svg|de prueba/i);
 
@@ -230,7 +232,7 @@ test('QR Dorados: muestran el mensaje y el código oficial por separado mientras
   }
 
   for (const slot of [1, 2, 3]) {
-    const code = 'CIYA-ORO-0' + slot;
+    const code = 'CIYA-ORO-0' + slot + '-A1234F7890';
     const { elements, requests } = await runQr({ status: 'available', code });
     assert.deepEqual(requests, [secret]);
     assert.equal(elements.get('gold-title').textContent, '¡BINGO! ENCONTRASTE UN QR DORADO CIYA 2026');
@@ -244,6 +246,9 @@ test('QR Dorados: muestran el mensaje y el código oficial por separado mientras
     assert.match(html, /válido únicamente para el primer estudiante que lo complete/);
     assert.doesNotMatch(html, /17:45|de hoy/);
   }
+
+  const shortCode = await runQr({ status: 'available', code: 'CIYA-ORO-01' });
+  assert.equal(shortCode.elements.get('gold-reward').hidden, true);
 
   for (const [status, message] of [
     ['invalid', 'Código no válido.'],

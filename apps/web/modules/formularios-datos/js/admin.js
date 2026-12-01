@@ -82,9 +82,9 @@
         </section>
         <section class="section card" id="admin-gold">
           <h2 id="admin-gold-title" tabindex="-1">Impresión privada de los QR Dorados</h2>
-          <p>Imprime los tres QR oficiales para colocarlos en la facultad. El primer escaneo reserva el código de canje. Mantén privado este listado.</p>
+          <p>Imprime los tres QR oficiales, uno por hoja A4, para colocarlos en la facultad. El primer escaneo reserva el código de canje. Mantén privado este listado.</p>
           <div class="row">
-            <button class="btn" id="print-gold" type="button">Imprimir listado privado</button>
+            <button class="btn" id="print-gold" type="button" disabled>Imprimir QR Dorados</button>
             ${goldTestResetUi ? '<button class="btn ghost" id="reset-gold-tests" type="button" aria-describedby="gold-test-reset-status" disabled>Reiniciar un QR Dorado</button>' : ''}
           </div>
           ${goldTestResetUi ? '<p class="hint" id="gold-test-reset-status" role="status">Comprobando si el reinicio está habilitado en la base conectada…</p>' : ''}
@@ -466,11 +466,12 @@
       try {
         qr = QRCode.toSvg(url, { label: 'Código oficial del ' + title, margin: 4 });
       } catch {}
-      return `<article class="card gold-print-card">
+      return `<article class="card gold-print-card qr-sheet">
         <h3>${esc(title)}</h3>
         ${qr}
       </article>`;
     }).join('');
+    document.getElementById('print-gold').disabled = container.querySelectorAll('.qr-svg').length !== 3;
   }
 
   function renderDoors(container, doors) {

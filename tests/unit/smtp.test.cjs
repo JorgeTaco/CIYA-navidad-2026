@@ -80,19 +80,51 @@ test('classifyReply separa éxito, rechazo transitorio y rechazo permanente', as
   assert.equal(mod.classifyReply({ code: 550, text: '550 5.1.1 The email account does not exist' }), 'failed');
 });
 
-test('el mensaje lleva cabeceras UTF-8 y protege los puntos iniciales', async () => {
+test('el mensaje incluye las versiones HTML y de texto en UTF-8', async () => {
   const mod = await smtp();
   const message = mod.buildMessage(
-    { id: 'abc', email: 'alguien@utc.edu.ec', nombre: 'María José', tickets: ['CIYA-1'] },
-    'ciya@example.test',
-    new Date('2026-12-04T23:00:00Z')
+    { id: 'abc', email: 'alguien@utc.edu.ec', nombre: 'María José <CIYA>', tickets: ['CIYA-2026-000001'],
+      created_at: '2026-12-04T22:05:00Z' },
+    'ciya@example.test', new Date('2026-12-05T16:00:00Z')
   );
   assert.match(message, /^From: CIYA Navidad 2026 <ciya@example\.test>\r\n/);
   assert.match(message, /Subject: =\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=/);
-  assert.match(message, /Content-Type: text\/plain; charset=utf-8/);
-  assert.match(message, /María José/);
+  const boundary = /multipart\/alternative; boundary="([^"]+)"/.exec(message)[1];
+  const [plain, html] = message.split('--' + boundary).slice(1, 3).map(part => {
+    const [headers, body] = part.split('\r\n\r\n');
+    assert.match(headers, /charset=utf-8/);
+    assert.match(headers, /base64/);
+    assert.ok(body.split('\r\n').every(line => line.length <= 76));
+    return Buffer.from(body, 'base64').toString('utf8');
+  });
+  assert.match(plain, /María José <CIYA>/);
+  assert.match(html, /María José &lt;CIYA&gt;/);
+  for (const body of [plain, html]) {
+    assert.match(body, /Acreditación confirmada/);
+    assert.match(body, /4 de diciembre de 2026.*17:05/u);
+    assert.match(body, /1 boleto/);
+    assert.match(body, /CIYA-2026-000001/);
+  }
   assert.match(message, /\r\n$/);
   assert.equal(mod.dotStuff('.inicio\r\nnormal\r\n..ya escapado'), '..inicio\r\nnormal\r\n...ya escapado');
+});
+
+test('la acreditación sin boletos explica cómo obtener el boleto base', async () => {
+  const { formatReceipt } = await import(new URL('./receipt.js', moduleUrl));
+  const { text, html } = formatReceipt({ ...receipt, tickets: [] });
+  for (const body of [text, html]) {
+    assert.match(body, /Todavía no tienes boletos/);
+    assert.match(body, /Confirma tu mensaje del Muro de la Empatía en Recepción Solidaria/);
+  }
+});
+
+test('la cabecera UTF-8 conserva los nombres largos con acentos', async () => {
+  const mod = await smtp();
+  const name = 'María Fernanda de los Ángeles Del Parque del Castillo García López';
+  const words = mod.encodeHeader(name).split('\r\n ');
+  assert.ok(words.length > 1);
+  assert.ok(words.every(word => word.length <= 75));
+  assert.equal(words.map(word => Buffer.from(word.slice(10, -2), 'base64').toString('utf8')).join(''), name);
 });
 
 test('una sesión completa acepta el comprobante y reutiliza el socket', async () => {

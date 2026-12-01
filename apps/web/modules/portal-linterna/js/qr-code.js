@@ -371,7 +371,7 @@
 
   function toSvg(text, options) {
     const opts = options || {};
-    const margin = typeof opts.margin === 'number' ? opts.margin : 2;
+    const margin = typeof opts.margin === 'number' ? opts.margin : 4;
     const label = opts.label || 'Código QR';
     const matrix = encode(text);
     const size = matrix.length;

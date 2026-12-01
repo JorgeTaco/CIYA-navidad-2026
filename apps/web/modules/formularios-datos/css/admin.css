@@ -132,11 +132,3 @@
 @media (max-width: 360px) {
   .villancico-entry .villancico-details > div:first-child { grid-column: 1 / -1; }
 }
-
-@media print {
-  body.print-gold header, body.print-gold footer, body.print-gold main > :not(#panel),
-  body.print-gold #panel > :not(#admin-gold), body.print-gold button,
-  body.print-gold #gold-test-reset-status, body.print-gold .gold-reset-dialog { display: none !important; }
-  body.print-gold .gold-print-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .gold-print-card { break-inside: avoid; }
-}

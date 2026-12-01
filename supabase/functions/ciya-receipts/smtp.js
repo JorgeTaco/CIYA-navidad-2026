@@ -4,6 +4,8 @@
 // probarlo con Node sin sockets reales y con Deno.connectTls en producción
 // (Gmail SMTP sobre TLS implícito, puerto 465).
 
+import { formatReceipt, receiptSubject } from './receipt.js';
+
 const encoder = new TextEncoder();
 
 export function utf8(text) {
@@ -25,7 +27,21 @@ export function isAscii(text) {
 }
 
 export function encodeHeader(text) {
-  return isAscii(text) ? text : '=?UTF-8?B?' + base64(utf8(text)) + '?=';
+  const value = String(text ?? '');
+  if (isAscii(value)) return value;
+  const words = [];
+  let chunk = [];
+  for (const char of value) {
+    const bytes = utf8(char);
+    // Cada palabra codificada admite hasta 75 caracteres, incluidos los delimitadores.
+    if (chunk.length + bytes.length > 45) {
+      words.push(base64(chunk));
+      chunk = [];
+    }
+    chunk.push(...bytes);
+  }
+  words.push(base64(chunk));
+  return words.map((word) => '=?UTF-8?B?' + word + '?=').join('\r\n ');
 }
 
 // Cada línea que empieza con un punto se duplica para no cerrar el DATA.
@@ -33,32 +49,32 @@ export function dotStuff(message) {
   return String(message).replace(/(^|\r\n)\./g, '$1..');
 }
 
-export function receiptBody(receipt, now = new Date()) {
-  const fecha = now.toLocaleString('es-EC', {
-    timeZone: 'America/Guayaquil', dateStyle: 'short', timeStyle: 'medium'
-  });
-  const boletos = receipt.tickets && receipt.tickets.length
-    ? receipt.tickets.join('\n') : 'Todavía no tienes boletos.';
+function mimePart(boundary, mediaType, content) {
   return [
-    'Hola ' + receipt.nombre + ',',
-    'Tus boletos vigentes al ' + fecha + ' (hora de Ecuador):',
-    boletos,
-    'Si ganas, presenta tu identificación ante la Comisión en 45 segundos.'
-  ].join('\r\n\r\n');
+    '--' + boundary,
+    'Content-Type: ' + mediaType + '; charset=utf-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    base64(utf8(content)).match(/.{1,76}/g).join('\r\n')
+  ].join('\r\n');
 }
 
 export function buildMessage(receipt, sender, now = new Date(), messageId) {
+  const boundary = 'ciya_receipt_alternative';
+  const body = formatReceipt(receipt, now);
   const headers = [
     'From: CIYA Navidad 2026 <' + sender + '>',
     'To: ' + encodeHeader(receipt.nombre || '') + ' <' + receipt.email + '>',
-    'Subject: ' + encodeHeader('Comprobante · Gran Ruleta Digital CIYA 2026'),
+    'Subject: ' + encodeHeader(receiptSubject),
     'Date: ' + now.toUTCString(),
     'Message-ID: <' + (messageId || receipt.id || String(now.getTime())) + '@ciya.navidad.ec>',
     'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=utf-8',
-    'Content-Transfer-Encoding: 8bit'
+    'Content-Type: multipart/alternative; boundary="' + boundary + '"'
   ];
-  return headers.join('\r\n') + '\r\n\r\n' + receiptBody(receipt, now) + '\r\n';
+  return [
+    headers.join('\r\n'), '', mimePart(boundary, 'text/plain', body.text),
+    mimePart(boundary, 'text/html', body.html), '--' + boundary + '--', ''
+  ].join('\r\n');
 }
 
 // Devuelve una respuesta SMTP completa o null si aún está incompleta.

@@ -1,0 +1,53 @@
+@page qr-sheet { size: A4 portrait; margin: 0; }
+
+#ruta-index > :not(.qr-print-group, .qr-sheet),
+#ruta-index .qr-print-group > h2,
+#ruta-index .qr-sheet > :not(.qr-code-box),
+#ruta-index .qr-code-box > :not(.qr-svg),
+.print-gold #admin-root > :not(#panel),
+.print-gold #panel > :not(#admin-gold),
+.print-gold #admin-gold > :not(#gold-links),
+.print-gold #gold-links .qr-sheet > :not(.qr-svg) {
+  display: none !important;
+}
+
+#ruta-index, .print-gold #admin-root, .print-gold #admin-gold {
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+#ruta-index, .print-gold #admin-root { page: qr-sheet; }
+
+#ruta-index .qr-print-group, #ruta-index .qr-print-group > .grid, .print-gold #gold-links {
+  display: block;
+  margin: 0;
+}
+
+#ruta-index .qr-sheet, .print-gold #gold-links .qr-sheet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 296mm;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  break-before: page;
+  break-inside: avoid;
+}
+
+#ruta-index #lista-mensajes > .qr-sheet:first-child,
+.print-gold #gold-links > .qr-sheet:first-child {
+  break-before: auto;
+}
+
+.qr-sheet .qr-code-box { padding: 0; border: 0; }
+#ruta-index .qr-sheet .qr-svg, .print-gold #gold-links .qr-svg {
+  width: 158mm;
+  height: 158mm;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}

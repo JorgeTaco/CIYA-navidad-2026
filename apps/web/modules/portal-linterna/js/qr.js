@@ -9,18 +9,17 @@
   let activeGold;
 
   function link(item) { return 'qr.html?id=' + encodeURIComponent(item.id); }
-  function fullLink(item) { return new URL(link(item), location.href).href; }
-  function buzonUrl() { return new URL('portal.html?modo=buzon', location.href).href; }
+  function activityQr(href, label, hint) {
+    if (!QRCode) return '';
+    const caption = hint ? '<span class="qr-scan-hint">' + esc(hint) + '</span>' : '';
+    return '<div class="qr-code-box">' + QRCode.toSvg(new URL(href, location.href).href, { label }) + caption + '</div>';
+  }
 
   function renderQrCard(item, badge, title, qrLabel, hint) {
-    const qrMarkup = QRCode
-      ? '<div class="qr-code-box">' + QRCode.toSvg(fullLink(item), { label: qrLabel }) +
-      '<span class="qr-scan-hint">' + esc(hint) + '</span></div>'
-      : '';
-    return '<article class="card qr-message-card">' +
+    return '<article class="card qr-message-card qr-sheet">' +
       '<div class="qr-card-body"><span class="badge">' + esc(badge) + '</span>' +
       '<h3 style="margin-top:0.7rem">' + esc(title) + '</h3></div>' +
-      qrMarkup + '</article>';
+      activityQr(link(item), qrLabel, hint) + '</article>';
   }
 
   function shell() {
@@ -55,15 +54,15 @@
           <a href="#zona-instagrameable">Zona Instagrameable</a>
         </nav>
       </div>
-      <section class="section" id="mensajes">
+      <section class="section qr-print-group" id="mensajes">
         <h2>Mensajes navideños</h2>
         <div class="grid auto" id="lista-mensajes"></div>
       </section>
-      <section class="section" id="trivias">
+      <section class="section qr-print-group" id="trivias">
         <h2>Trivias relámpago</h2>
         <div class="grid auto" id="lista-trivias"></div>
       </section>
-      <section class="section" id="memes">
+      <section class="section qr-print-group" id="memes">
         <h2>Memes de la Ruta QR</h2>
         <div class="grid auto" id="lista-memes"></div>
       </section>
@@ -71,17 +70,22 @@
         <h2>QR Dorados</h2>
         <p>Escanea uno de los tres QR Dorados impresos en la facultad para ver tu código de canje. El primer estudiante que valide cada hallazgo en Recepción Solidaria gana tres boletos extra.</p>
       </section>
-      <section class="section card" id="zona-instagrameable">
+      <section class="section card qr-sheet" id="zona-instagrameable">
         <h2>Zona Instagrameable · Buzón 2027</h2>
         <p>Imprime este código QR y colócalo junto al Rincón Instagrameable para enviar frases a «Compilando Deseos 2027».</p>
-        ${QRCode ? '<div class="qr-code-box">' + QRCode.toSvg(buzonUrl(), { label: 'Código QR del Buzón 2027', margin: 4 }) +
-          '<span class="qr-scan-hint">Escanea con tu teléfono para abrir el buzón</span></div>' : ''}
+        ${activityQr('portal.html?modo=buzon', 'Código QR del Buzón 2027', 'Escanea con tu teléfono para abrir el buzón')}
         <a class="btn" href="portal.html?modo=buzon">Abrir el buzón</a>
+      </section>
+      <section class="section card qr-sheet" id="qr-linterna">
+        <h2>Mar de Linternas</h2>
+        <p>Escanea el QR y elige tu carrera y un mensaje para el encendido.</p>
+        ${activityQr('portal.html?modo=linterna#linterna', 'Código QR del Mar de Linternas')}
+        <a class="btn" href="portal.html?modo=linterna#linterna">Abrir Modo Linterna</a>
       </section>
       <section class="section card">
         <h2>Impresión de la ruta</h2>
-        <p class="muted">Imprime esta ruta con los códigos QR ya generados y colócalos en los puntos indicados de la facultad.</p>
-        <div class="row"><button class="btn" data-print-route>Imprimir listado</button></div>
+        <p class="muted">Cada código QR ocupa una hoja A4.</p>
+        <div class="row"><button class="btn" type="button" data-print-route>Imprimir códigos QR</button></div>
       </section>`;
 
     document.getElementById('lista-mensajes').innerHTML = Data.mensajesQR.map(function (m) {
@@ -194,7 +198,7 @@
           status.textContent = labels[result.status];
           return;
         }
-        if (result.status !== 'available' || !/^CIYA-ORO-0[1-3]$/.test(result.code)) {
+        if (result.status !== 'available' || !/^CIYA-ORO-0[1-3]-[A-F0-9]{10}$/.test(result.code)) {
           throw new Error('La clave de canje no está disponible en este momento.');
         }
         title.textContent = '¡BINGO! ENCONTRASTE UN QR DORADO CIYA 2026';
