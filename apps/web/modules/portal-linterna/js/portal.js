@@ -41,14 +41,13 @@
               <textarea id="portal-wall-message" rows="4" maxlength="140" required aria-describedby="portal-wall-count"></textarea>
               <p class="hint character-counter" id="portal-wall-count"></p>
             </div>
-            <div class="field">
-              <label for="portal-wall-document">Cédula de acreditación</label>
-              <input id="portal-wall-document" inputmode="numeric" pattern="[0-9]{10}" autocomplete="off" required
-                aria-describedby="portal-wall-document-info portal-wall-document-state">
-              <p class="hint" id="portal-wall-document-info">Usa la cédula con la que te registraste. <a href="#acreditacion">Completar acreditación</a></p>
-              <p class="hint" id="portal-wall-document-state"></p>
-              <button class="btn ghost small" type="button" id="portal-wall-use-document" hidden>Usar mi cédula acreditada</button>
-            </div>
+            ${UI.personLookupTemplate('portal-wall-person', {
+              label: 'Cédula o nombre del asistente acreditado',
+              hint: 'Escribe tu cédula o tu nombre y elige tu registro entre las coincidencias.',
+              resultsLabel: 'Asistentes acreditados',
+              changeLabel: 'Cambiar asistente',
+              missing: '<p class="hint" id="portal-wall-person-missing" hidden>No encontramos tu registro. <a href="#acreditacion">Acredita tu ingreso</a> y vuelve a buscar.</p>'
+            })}
             <button class="btn primary" type="submit">Enviar a revisión</button>
           </fieldset>
           <p class="hint" id="portal-wall-status" role="status"></p>
@@ -62,43 +61,48 @@
     const form = document.getElementById('portal-wall-form');
     const fields = document.getElementById('portal-wall-fields');
     const message = document.getElementById('portal-wall-message');
-    const cedula = document.getElementById('portal-wall-document');
-    const suggestion = document.getElementById('portal-wall-use-document');
+    const submitButton = form.querySelector('[type=submit]');
     const availability = document.getElementById('portal-wall-availability');
     const feedback = document.getElementById('portal-wall-status');
     const updateCount = UI.bindCounter(message, document.getElementById('portal-wall-count'), 140);
-    UI.bindStudentDocument(cedula, document.getElementById('portal-wall-document-state'));
     const documentKey = 'ciya2026:wall:accredited-document';
     let accreditedDocument = '';
     try {
       const remembered = sessionStorage.getItem(documentKey);
       if (/^[0-9]{10}$/.test(remembered || '')) accreditedDocument = remembered;
     } catch {}
+    let selectedDocument = '';
     let submitting = false;
 
-    function showSuggestion() {
-      const typed = cedula.value;
-      suggestion.hidden = typed.length < 3 || typed === accreditedDocument || !accreditedDocument.startsWith(typed);
+    function syncSubmit() {
+      submitButton.disabled = !selectedDocument || submitting || !Store.configured();
     }
 
-    function fillDocument() {
-      cedula.value = accreditedDocument;
-      cedula.dispatchEvent(new Event('input', { bubbles: true }));
-    }
+    const lookup = UI.bindPersonLookup('portal-wall-person', {
+      searchPeople: Store.searchWallPeople,
+      renderIdentity: function (person) {
+        return '<strong>' + esc(person.nombre || 'Asistente registrado') + '</strong><small>' + esc(person.cedula) + '</small>';
+      },
+      prefill: accreditedDocument,
+      resetFormOnChange: false,
+      searchError: 'No se pudieron buscar asistentes acreditados. Revisa la conexión y vuelve a intentar.',
+      onSelect: function (person, focus) {
+        selectedDocument = person.cedula;
+        syncSubmit();
+        if (focus) message.focus();
+      },
+      onClear: function () {
+        selectedDocument = '';
+        syncSubmit();
+      }
+    });
 
     function rememberDocument(documentNumber) {
+      if (!/^[0-9]{10}$/.test(documentNumber || '')) return;
       accreditedDocument = documentNumber;
       try { sessionStorage.setItem(documentKey, documentNumber); } catch {}
-      if (!cedula.value || documentNumber.startsWith(cedula.value)) fillDocument();
-      else showSuggestion();
+      lookup.selectByDocument(documentNumber);
     }
-
-    cedula.addEventListener('input', showSuggestion);
-    suggestion.addEventListener('click', function () {
-      fillDocument();
-      cedula.focus();
-    });
-    if (accreditedDocument) fillDocument();
 
     function renderAvailability(state) {
       const reason = !Store.configured() ? 'El envío requiere conexión con Supabase.' :
@@ -106,6 +110,7 @@
       fields.disabled = submitting || !Store.configured();
       availability.textContent = reason;
       availability.hidden = !reason;
+      syncSubmit();
     }
     Store.subscribe(renderAvailability);
 
@@ -113,11 +118,16 @@
       event.preventDefault();
       if (fields.disabled) return;
       const text = message.value.trim();
-      const documentNumber = cedula.value;
       if (!text) {
         feedback.classList.add('pin-error');
         feedback.textContent = 'Escribe tu mensaje antes de enviarlo.';
         message.focus();
+        return;
+      }
+      if (!selectedDocument) {
+        feedback.classList.add('pin-error');
+        feedback.textContent = 'Elige tu registro acreditado para enviar el mensaje.';
+        lookup.input.focus();
         return;
       }
       submitting = true;
@@ -125,8 +135,8 @@
       feedback.classList.remove('pin-error');
       feedback.textContent = 'Enviando mensaje…';
       try {
-        await Store.action('wall_submit', { message: text, cedula: documentNumber }, false);
-        rememberDocument(documentNumber);
+        await Store.action('wall_submit', { message: text, cedula: selectedDocument }, false);
+        rememberDocument(selectedDocument);
         message.value = '';
         updateCount();
         feedback.textContent = 'Mensaje enviado. Quedó pendiente de revisión.';
@@ -138,6 +148,7 @@
         renderAvailability(Store.get());
       }
     });
+    syncSubmit();
     return rememberDocument;
   }
 

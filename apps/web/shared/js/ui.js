@@ -301,6 +301,7 @@
       }
       onSelect(person, focus);
       resetSearch();
+      return true;
     }
 
     function clearSelection() {
@@ -322,11 +323,10 @@
           status.textContent = 'No se encontraron personas acreditadas.';
           if (missing) missing.hidden = false;
           if (documentPattern.test(term) && onMissing) onMissing();
-          return;
+          return false;
         }
         if (selectExact && people.length === 1 && people[0].cedula === term) {
-          selectPerson(people[0], false);
-          return;
+          return selectPerson(people[0], false);
         }
         status.textContent = people.length === 1 ? '1 coincidencia.' : people.length + ' coincidencias.';
         if (people.length === 8) status.textContent = 'Mostrando hasta 8 coincidencias. Escribe más para precisar la búsqueda.';
@@ -342,9 +342,10 @@
         });
         results.hidden = false;
       } catch {
-        if (request !== searchRequest) return;
+        if (request !== searchRequest) return false;
         status.textContent = searchError;
       }
+      return false;
     }
 
     function queueSearch(event) {
@@ -385,12 +386,22 @@
       input.form.addEventListener('submit', resetSearch);
       input.form.addEventListener('reset', resetSearch);
     }
+    function selectByDocument(documentNumber) {
+      const term = personSearchTerm(documentNumber || '');
+      if (!term) return Promise.resolve(false);
+      clearTimeout(timer);
+      ++searchRequest;
+      input.value = term;
+      status.textContent = 'Buscando persona acreditada…';
+      return search(term, searchRequest, true);
+    }
+
     input.value = prefill;
     if (prefill) {
       status.textContent = 'Buscando persona acreditada…';
       search(prefill, searchRequest, true);
     }
-    return { input, change, clearSelection };
+    return { input, change, clearSelection, selectByDocument };
   }
 
   function bindCounter(inputEl, counterEl, max) {

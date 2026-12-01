@@ -10,18 +10,21 @@ Supabase en `supabase/`. No hay servidor propio ni build.
 - `CIYA_STORE.init(panel)` con `public`, `qr`, `recepcion`, `escenario`, `admin` o `deseos`.
 - `CIYA_STORE.action(accion, payload, privada)` para `wish`, `group`, `checkin`,
   `donate`, `redeem`, `seal`, `score`, `door` y `moderate`.
-- `CIYA_STORE.gold(secret)`, `CIYA_STORE.ranking()` y `CIYA_STORE.subscribe()`.
+- `CIYA_STORE.gold(secret)`, `CIYA_STORE.ranking()`, `CIYA_STORE.subscribe()` y
+  `CIYA_STORE.searchWallPeople(term)` (búsqueda pública para el Muro).
 - Administración usa las inscripciones completas de `ciya_read('admin')` para
   el orden, las fichas y el reporte `.xlsx` de villancicos. El reporte se genera
   en el navegador con `xlsx.js`.
 
 Las RPC están definidas en `supabase/migrations/0002_rpc_read_write.sql`,
 `0005_role_discovery.sql`, `0006_ciclo.sql`, `0028_orden_villancicos_administracion.sql`
-y `0040_rol_deseos_buzon.sql`. El acceso se controla con
-`ciya.roles`, `ciya_access(panel)` y `ciya_my_roles()`. La migración `0006`
-agrega el ciclo (Nivelación a 8vo) a acreditaciones y grupos inscritos. La
-`0040` añade el valor `deseos` a `ciya.roles.panel` y reserva la acción
-`moderate` para ese rol; Administración ya no aprueba deseos.
+`0040_rol_deseos_buzon.sql` y `0041_muro_buscar_acreditados.sql`. El acceso se
+controla con `ciya.roles`, `ciya_access(panel)` y `ciya_my_roles()`. La migración
+`0006` agrega el ciclo (Nivelación a 8vo) a acreditaciones y grupos inscritos.
+La `0040` añade el valor `deseos` a `ciya.roles.panel` y reserva la acción
+`moderate` para ese rol; Administración ya no aprueba deseos. La `0041` expone
+`ciya_wall_people(term)` a `anon` para buscar asistentes acreditados por cédula
+o nombre; `ciya_wall_submit` sigue validando la cédula en el servidor.
 
 | Vista | Datos que entrega `ciya_read` |
 | --- | --- |

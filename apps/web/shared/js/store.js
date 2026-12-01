@@ -387,6 +387,9 @@
     searchWishAuthors: function (term) {
       return rpc('ciya_wish_authors', { term }, false);
     },
+    searchWallPeople: function (term) {
+      return rpc('ciya_wall_people', { term }, false);
+    },
     ranking: function () {
       return state.ranking.length ? state.ranking : window.CIYA_DATA.carreras.map(function (carrera) {
         return { ...carrera, puntos: 0, juguetes: 0, caramelos: 0, total: 0, donantes: 0, puesto: 1 };
