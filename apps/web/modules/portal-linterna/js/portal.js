@@ -33,7 +33,7 @@
       <section class="section" id="muro" aria-labelledby="portal-wall-title">
         <div class="section-head"><h2 id="portal-wall-title">Muro de la Empatía</h2></div>
         <form class="card" id="portal-wall-form">
-          <p>Comparte tu mensaje. Aparecerá en el Muro cuando Recepción lo apruebe.</p>
+          <p>Si ya te acreditaste, comparte tu mensaje. Aparecerá en el Muro cuando Recepción lo apruebe.</p>
           <p class="hint" id="portal-wall-availability" role="status" hidden></p>
           <fieldset id="portal-wall-fields">
             <div class="field">
@@ -41,10 +41,13 @@
               <textarea id="portal-wall-message" rows="4" maxlength="140" required aria-describedby="portal-wall-count"></textarea>
               <p class="hint character-counter" id="portal-wall-count"></p>
             </div>
-            <div class="field" id="portal-wall-document-field">
-              <label for="portal-wall-document">Cédula (opcional)</label>
-              <input id="portal-wall-document" inputmode="numeric" pattern="[0-9]{10}" autocomplete="off" aria-describedby="portal-wall-document-info">
-              <p class="hint" id="portal-wall-document-info">Si te acreditaste, indica tu cédula y presenta tu credencial en Recepción para confirmar el boleto base.</p>
+            <div class="field">
+              <label for="portal-wall-document">Cédula de acreditación</label>
+              <input id="portal-wall-document" inputmode="numeric" pattern="[0-9]{10}" autocomplete="off" required
+                aria-describedby="portal-wall-document-info portal-wall-document-state">
+              <p class="hint" id="portal-wall-document-info">Usa la cédula con la que te registraste. <a href="#acreditacion">Completar acreditación</a></p>
+              <p class="hint" id="portal-wall-document-state"></p>
+              <button class="btn ghost small" type="button" id="portal-wall-use-document" hidden>Usar mi cédula acreditada</button>
             </div>
             <button class="btn primary" type="submit">Enviar a revisión</button>
           </fieldset>
@@ -60,18 +63,47 @@
     const fields = document.getElementById('portal-wall-fields');
     const message = document.getElementById('portal-wall-message');
     const cedula = document.getElementById('portal-wall-document');
-    const documentField = document.getElementById('portal-wall-document-field');
+    const suggestion = document.getElementById('portal-wall-use-document');
     const availability = document.getElementById('portal-wall-availability');
     const feedback = document.getElementById('portal-wall-status');
     const updateCount = UI.bindCounter(message, document.getElementById('portal-wall-count'), 140);
-    UI.bindFilteredText(cedula, function (raw) { return raw.replace(/\D/g, ''); }, 10);
+    UI.bindStudentDocument(cedula, document.getElementById('portal-wall-document-state'));
+    const documentKey = 'ciya2026:wall:accredited-document';
+    let accreditedDocument = '';
+    try {
+      const remembered = sessionStorage.getItem(documentKey);
+      if (/^[0-9]{10}$/.test(remembered || '')) accreditedDocument = remembered;
+    } catch {}
     let submitting = false;
+
+    function showSuggestion() {
+      const typed = cedula.value;
+      suggestion.hidden = typed.length < 3 || typed === accreditedDocument || !accreditedDocument.startsWith(typed);
+    }
+
+    function fillDocument() {
+      cedula.value = accreditedDocument;
+      cedula.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function rememberDocument(documentNumber) {
+      accreditedDocument = documentNumber;
+      try { sessionStorage.setItem(documentKey, documentNumber); } catch {}
+      if (!cedula.value || documentNumber.startsWith(cedula.value)) fillDocument();
+      else showSuggestion();
+    }
+
+    cedula.addEventListener('input', showSuggestion);
+    suggestion.addEventListener('click', function () {
+      fillDocument();
+      cedula.focus();
+    });
+    if (accreditedDocument) fillDocument();
 
     function renderAvailability(state) {
       const reason = !Store.configured() ? 'El envío requiere conexión con Supabase.' :
         state.sealed ? 'La asignación de boletos cerró. Puedes seguir enviando mensajes al Muro.' : '';
       fields.disabled = submitting || !Store.configured();
-      documentField.hidden = cedula.disabled = state.sealed;
       availability.textContent = reason;
       availability.hidden = !reason;
     }
@@ -81,6 +113,7 @@
       event.preventDefault();
       if (fields.disabled) return;
       const text = message.value.trim();
+      const documentNumber = cedula.value;
       if (!text) {
         feedback.classList.add('pin-error');
         feedback.textContent = 'Escribe tu mensaje antes de enviarlo.';
@@ -92,8 +125,9 @@
       feedback.classList.remove('pin-error');
       feedback.textContent = 'Enviando mensaje…';
       try {
-        await Store.action('wall_submit', { message: text, cedula: cedula.disabled ? null : cedula.value || null }, false);
-        form.reset();
+        await Store.action('wall_submit', { message: text, cedula: documentNumber }, false);
+        rememberDocument(documentNumber);
+        message.value = '';
         updateCount();
         feedback.textContent = 'Mensaje enviado. Quedó pendiente de revisión.';
       } catch (error) {
@@ -104,6 +138,7 @@
         renderAvailability(Store.get());
       }
     });
+    return rememberDocument;
   }
 
   function lanternTemplate(heading) {
@@ -228,7 +263,7 @@
       </section>`;
   }
 
-  function setupCheckin() {
+  function setupCheckin(rememberWallDocument) {
     const byId = function (id) { return document.getElementById(id); };
     const form = byId('form-checkin');
     const fields = byId('checkin-fields');
@@ -294,6 +329,7 @@
       feedback.textContent = 'Registrando tu acreditación…';
       try {
         await Store.action('public_checkin', payload, false);
+        rememberWallDocument(payload.cedula);
         form.reset();
         feedback.textContent = 'Tu acreditación quedó registrada. Revisa tu correo para ver el comprobante. Envía tu mensaje desde el Muro de la Empatía y confírmalo en Recepción para obtener el boleto base.';
       } catch (error) {
@@ -570,8 +606,7 @@
       return '<p><strong>' + esc(c.nombre) + '</strong><br><small>' + esc(c.detalle) + '</small></p>';
     }).join('');
     UI.bindCareerRecords(document.getElementById('ranking-portal'), { load: Store.publicCareerRecords });
-    setupCheckin();
-    setupPublicWall();
+    setupCheckin(setupPublicWall());
   }
 
   function render(state) {

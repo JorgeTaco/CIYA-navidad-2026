@@ -87,14 +87,14 @@ bash scripts/migrate.sh --status   # comparar local vs remoto
 bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
 ```
 
-**3.4 Verificar que quedaron 38/38.** En Supabase → SQL Editor:
+**3.4 Verificar que quedaron 39/39.** En Supabase → SQL Editor:
 
 ```sql
 select version from supabase_migrations.schema_migrations order by version;
 select count(*) as aplicadas from supabase_migrations.schema_migrations;
 ```
 
-✅ Esperado: versiones `0001` a `0038` y `aplicadas = 38`.
+✅ Esperado: versiones `0001` a `0039` y `aplicadas = 39`.
 
 > Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
 
@@ -140,6 +140,7 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0036_un_correo_por_acreditacion.sql` | Evita encolar otro correo al confirmar el Muro desde un cliente antiguo |
 | `0037_canje_qr_con_codigo_visible.sql` | Canje de los QR Dorados con los diez caracteres visibles en la captura |
 | `0038_muro_publico_revisado.sql` | Envío público, revisión y publicación de mensajes del Muro de la Empatía |
+| `0039_muro_solo_personas_acreditadas.sql` | Cédula acreditada obligatoria para enviar y publicar mensajes del Muro |
 
 **3.6 Desplegar la función de correo.**
 
@@ -286,7 +287,7 @@ python3 tools/local-stage.py
 | **Acreditación** | Formulario de registro individual y comprobante por correo | Formulario debajo de la cabecera de la portada. Requiere las migraciones `0031` y `0032` |
 | **Actividades centrales** | **Mar de Linternas**, **Ruta Tecnológica QR**, **Buzón Digital 2027**, **Villancicos CIYA** | Enlaces internos del portal |
 | **Registro para el Gran Sorteo** | 1 boleto por acreditación y mensaje confirmado del Muro, 2 por juguete, 1 por funda de caramelos y 3 por QR Dorado | Reglas del evento |
-| **Muro de la Empatía** | Formulario público y mensajes aprobados | Usa la cédula de forma opcional para confirmar el boleto base en Recepción |
+| **Muro de la Empatía** | Mensajes aprobados y formulario para personas acreditadas | Requiere la cédula de acreditación |
 | **Puertas Decoradas por Carrera** | **Espacios asignados** y **Matriz de evaluación** | Datos del evento |
 | **Copa Solidaria Inter-Carreras** | Puntos por carrera y botón **Ver registros** | Donaciones contabilizadas en Recepción |
 
@@ -382,7 +383,7 @@ Cada estudiante completa su acreditación en [la portada del Portal](apps/web/po
 
 ### 3.2 Revisar mensajes del Muro
 
-1. Desde [el Muro del Portal](apps/web/portal.html#muro), cualquier visitante puede enviar un texto de hasta 140 caracteres. La cédula es opcional.
+1. Desde [el Muro del Portal](apps/web/portal.html#muro), las personas acreditadas pueden enviar un texto de hasta 140 caracteres con su cédula. El formulario recupera la cédula que se usó en la misma pestaña.
 2. En **Recepción → Inicio → Mensajes pendientes de revisión**, aprueba o descarta cada texto. **Verificar y aprobar** asocia el mensaje a una acreditación después de comprobar la identidad y asigna un único boleto base.
 3. Para corregir un mensaje de un estudiante, búscalo por cédula o nombre. Envía la corrección a revisión. Al aprobar la versión nueva con identidad verificada, el Portal la muestra en lugar de la anterior.
 4. El Portal muestra el texto aprobado. Recepción puede seguir publicando mensajes sin boleto después del sellado.
@@ -648,7 +649,7 @@ CIYA-navidad-2026/
 │  ├─ check-structure.py
 │  └─ local-stage.py               # consola local sin red (puerto 8080)
 ├─ supabase/
-│  ├─ migrations/                  # 0001 … 0038 (históricas; no borrar)
+│  ├─ migrations/                  # 0001 … 0039 (históricas; no borrar)
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización

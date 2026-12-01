@@ -401,7 +401,7 @@
           <p class="wall-message-text">${esc(entry.message)}</p>
           <div class="row">
             ${canVerify ? '<button class="btn small primary" type="button" data-wall-decision="verify"' + disabled + '>Verificar y aprobar</button>' : ''}
-            <button class="btn small" type="button" data-wall-decision="approve"${disabled}>${approvalLabel}</button>
+            ${entry.accredited ? '<button class="btn small" type="button" data-wall-decision="approve"' + disabled + '>' + approvalLabel + '</button>' : ''}
             <button class="btn small ghost" type="button" data-wall-decision="reject"${disabled}>Descartar</button>
           </div>
         </article>`;

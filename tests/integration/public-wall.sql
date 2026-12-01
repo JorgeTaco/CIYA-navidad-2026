@@ -9,7 +9,7 @@ declare
   first_submission uuid := gen_random_uuid();
   correction uuid := gen_random_uuid();
   rejected uuid := gen_random_uuid();
-  anonymous_submission uuid := gen_random_uuid();
+  legacy_submission uuid := gen_random_uuid();
   later_submission uuid := gen_random_uuid();
   initial_payload jsonb := jsonb_build_object('message','Compartimos la Navidad','cedula',document_number);
   review jsonb;
@@ -28,6 +28,10 @@ begin
   perform public.ciya_write('checkin',jsonb_build_object('cedula',document_number,'nombre','Ana Ensayo',
     'email','publico-muro@example.invalid','carrera','sistemas','ciclo','ciclo3','confirmed',true),gen_random_uuid());
   select id into strict student from ciya.attendees where cedula=document_number;
+  insert into ciya.attendees(cedula) values ('0920260881');
+  insert into ciya.wall_submissions(id,message,status) values
+    (legacy_submission,'Envío anterior sin cédula','pending'),
+    (gen_random_uuid(),'Publicación anterior sin cédula','approved');
 
   perform set_config('request.jwt.claim.sub','',true);
   set local role anon;
@@ -39,8 +43,25 @@ begin
     or public.ciya_read('public') ? 'wallPending' then
     raise exception 'Se publicó un mensaje pendiente o se expuso la cola.';
   end if;
-  perform public.ciya_wall_submit('{"message":"Un mensaje sin cédula"}',anonymous_submission);
-  perform public.ciya_wall_submit('{"message":"Mensaje descartado"}',rejected);
+  perform public.ciya_wall_submit(initial_payload || '{"message":"Mensaje descartado"}',rejected);
+  begin
+    perform public.ciya_wall_submit('{"message":"Un mensaje sin cédula"}',gen_random_uuid());
+    raise exception 'Se admitió un mensaje sin cédula.';
+  exception when raise_exception then
+    if sqlerrm <> 'Ingresa tu cédula de 10 dígitos.' then raise; end if;
+  end;
+  begin
+    perform public.ciya_wall_submit(initial_payload || '{"cedula":"0920260881"}',gen_random_uuid());
+    raise exception 'Se admitió un mensaje sin acreditación.';
+  exception when raise_exception then
+    if sqlerrm <> 'Acredita tu ingreso antes de enviar un mensaje al Muro.' then raise; end if;
+  end;
+  begin
+    perform public.ciya_wall_submit(initial_payload || '{"cedula":"0920260882"}',gen_random_uuid());
+    raise exception 'Se admitió una cédula inexistente.';
+  exception when raise_exception then
+    if sqlerrm <> 'Acredita tu ingreso antes de enviar un mensaje al Muro.' then raise; end if;
+  end;
   begin
     perform public.ciya_wall_submit('{"message":"   "}',gen_random_uuid());
     raise exception 'Se admitió un mensaje vacío.';
@@ -87,11 +108,17 @@ begin
   end if;
 
   perform public.ciya_wall_review(jsonb_build_object('id',rejected,'decision','reject','verified',false),gen_random_uuid());
-  perform public.ciya_wall_review(jsonb_build_object('id',anonymous_submission,'decision','approve','verified',false),gen_random_uuid());
-  if public.ciya_read('public')->'wallApproved' is distinct from '["Un mensaje sin cédula","Compartimos para ayudar"]'::jsonb
+  begin
+    perform public.ciya_wall_review(jsonb_build_object('id',legacy_submission,'decision','approve','verified',false),gen_random_uuid());
+    raise exception 'Se publicó un envío anterior sin cédula.';
+  exception when raise_exception then
+    if sqlerrm <> 'Solo se pueden aprobar mensajes de personas acreditadas.' then raise; end if;
+  end;
+  perform public.ciya_wall_review(jsonb_build_object('id',legacy_submission,'decision','reject','verified',false),gen_random_uuid());
+  if public.ciya_read('public')->'wallApproved' is distinct from '["Compartimos para ayudar"]'::jsonb
     or public.ciya_read('recepcion')->'wallPending' is distinct from '[]'::jsonb
     or (select count(*) from ciya.receipts where attendee=student) <> 1 then
-    raise exception 'Se publicó un descarte, faltó un mensaje sin cédula o se encoló otro correo.';
+    raise exception 'Se publicó un descarte o un mensaje sin cédula, o se encoló otro correo.';
   end if;
 
   perform public.ciya_write('seal','{}',gen_random_uuid());
