@@ -16,7 +16,7 @@
       href: 'recepcion.html',
       symbol: 'groups',
       actor: 'Equipo de Recepción (Industrial)',
-      description: 'Acreditación presencial, donaciones por carrera, canje de QR Dorados y cierre de recepción.'
+      description: 'Muro de la Empatía, donaciones por carrera, canje de QR Dorados y cierre de recepción.'
     },
     escenario: {
       id: 'escenario',
@@ -387,6 +387,75 @@
     return update;
   }
 
+  function bindFilteredText(input, normalize, max = Infinity) {
+    let previousValue = '';
+
+    input.addEventListener('beforeinput', function (event) {
+      if (event.isComposing || !event.inputType.startsWith('insert')) return;
+      const data = event.data ?? event.dataTransfer?.getData('text/plain');
+      if (!data) return;
+      const insertion = normalize(data);
+      const selectionLength = input.selectionEnd - input.selectionStart;
+      if (!insertion || input.value.length - selectionLength + insertion.length > max) event.preventDefault();
+    });
+
+    function normalizeValue(event) {
+      if (event?.isComposing) return;
+      const { value: raw, selectionStart, selectionEnd, selectionDirection } = input;
+      const filtered = normalize(raw);
+      const next = filtered.length <= max ? filtered : previousValue;
+      if (next !== raw) {
+        input.value = next;
+        input.setSelectionRange(
+          normalize(raw.slice(0, selectionStart)).length,
+          normalize(raw.slice(0, selectionEnd)).length,
+          selectionDirection
+        );
+      }
+      previousValue = next;
+    }
+
+    input.addEventListener('input', normalizeValue);
+    input.addEventListener('compositionend', normalizeValue);
+    input.form.addEventListener('reset', function () { setTimeout(normalizeValue, 0); });
+    normalizeValue();
+  }
+
+  function bindStudentDocument(input, hint) {
+    bindFilteredText(input, function (raw) { return raw.replace(/\D/g, ''); }, 10);
+    let checkedFormat = false;
+
+    function update(event) {
+      if (event?.isComposing) return;
+      const digits = input.value;
+      const valid = /^[0-9]{10}$/.test(digits);
+      if (checkedFormat && !valid) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+
+      const missing = 10 - digits.length;
+      if (valid) hint.textContent = '10 dígitos válidos';
+      else if (!digits || missing <= 0) hint.textContent = 'Escribe exactamente 10 dígitos.';
+      else hint.textContent = missing === 1 ? 'Falta 1 dígito' : 'Faltan ' + missing + ' dígitos';
+    }
+
+    function validate() {
+      checkedFormat = true;
+      update();
+    }
+
+    input.addEventListener('input', update);
+    input.addEventListener('compositionend', update);
+    input.addEventListener('blur', validate);
+    input.addEventListener('invalid', validate);
+    input.form.addEventListener('reset', function () {
+      setTimeout(function () {
+        checkedFormat = false;
+        update();
+      }, 0);
+    });
+    update();
+  }
+
   function bindIntegerInput(input) {
     input.addEventListener('beforeinput', function (event) {
       if (!event.isComposing && event.data && /\D/.test(event.data)) event.preventDefault();
@@ -709,6 +778,8 @@
     personLookupTemplate,
     bindPersonLookup,
     personSearchTerm,
+    bindFilteredText,
+    bindStudentDocument,
     bindIntegerInput,
     panels: PANELS,
     icon: icon,

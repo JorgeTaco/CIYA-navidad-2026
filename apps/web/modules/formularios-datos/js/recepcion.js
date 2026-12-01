@@ -7,24 +7,14 @@
   const value = function (id) { return byId(id).value.trim(); };
   const checked = function (id) { return byId(id).checked; };
   const operations = [
-    { id: 'acreditar', label: 'Acreditar', title: 'Acreditación presencial', template: checkinTemplate, setup: setupCheckin },
+    { id: 'muro', label: 'Muro', title: 'Muro de la Empatía', template: wallTemplate, setup: setupWallEditor },
     { id: 'donar', label: 'Donar', title: 'Registrar una donación', template: donationTemplate, setup: setupDonation },
     { id: 'canjear', label: 'Canjear', title: 'Validar QR Dorado', template: goldTemplate, setup: setupGold }
   ];
   const params = new URLSearchParams(location.search);
-  const mode = params.get('modo');
+  const requestedMode = params.get('modo');
+  const mode = requestedMode === 'acreditar' ? 'muro' : requestedMode;
   const operation = operations.find(function (item) { return item.id === mode; });
-  const prefillKey = 'ciya:recepcion:prefill';
-  const documentPattern = /^[0-9]{10}$/;
-  const donationTypes = { juguete: 'Juguete funcional', caramelos: 'Funda de caramelos' };
-  const receiptStatus = {
-    pending: 'Correo pendiente',
-    sending: 'Correo en proceso',
-    accepted: 'Correo aceptado por el proveedor',
-    failed: 'No se pudo enviar el correo. Copia el comprobante para entregarlo.',
-    uncertain: 'Envío sin confirmación. Entrega el comprobante en pantalla y revisa el panel de Recepción.'
-  };
-  let displayedReceipt;
   let displayedGoldSlot;
   let changingReception = false;
 
@@ -34,36 +24,10 @@
     }).join('');
   }
 
-  function checkinTemplate() {
-    const careers = selectOptions(Data.carreras);
+  function wallTemplate() {
     return `
-      <form class="card" id="form-checkin" aria-labelledby="reception-title">
-        <p class="hint">Verifica la identidad y matrícula del estudiante.</p>
-        <div class="field"><label for="chk-nombre">Nombre completo</label><input id="chk-nombre" maxlength="120" required autocomplete="name"></div>
-        <div class="form-row">
-          <div class="grow field">
-            <label for="chk-cedula">Cédula</label>
-            <input id="chk-cedula" required inputmode="numeric" pattern="[0-9]{10}" aria-describedby="chk-cedula-hint">
-            <p class="hint" id="chk-cedula-hint"></p>
-          </div>
-          <div class="grow field"><label for="chk-carrera">Carrera</label><select id="chk-carrera" required>${careers}</select></div>
-        </div>
-        <div class="donor-history" id="chk-donation-history" aria-live="polite" hidden></div>
-        <div class="form-row">
-          <div class="grow field"><label for="chk-ciclo">Ciclo</label><select id="chk-ciclo" required>${selectOptions(Data.ciclos)}</select></div>
-          <div class="grow field"><label for="chk-email">Correo para el comprobante</label><input id="chk-email" type="email" maxlength="254" required></div>
-        </div>
-        <div class="field">
-          <label for="chk-muro">Mensaje verificado en el Muro de la Empatía (opcional)</label>
-          <textarea class="wall-message" id="chk-muro" rows="5" maxlength="140" aria-describedby="chk-muro-hint chk-muro-counter"></textarea>
-          <p class="hint" id="chk-muro-hint">Hasta 140 caracteres. El mensaje verificado otorga el boleto base.</p>
-          <p class="hint character-counter" id="chk-muro-counter"></p>
-        </div>
-        <label><input id="chk-confirm" type="checkbox" required> Identidad y elegibilidad verificadas en persona</label>
-        <button class="btn primary wide" type="submit">Acreditar y emitir comprobante</button>
-      </form>
-      <details class="card wall-confirmation">
-        <summary>Modificar mensaje del Muro de la Empatía</summary>
+      <div class="card">
+        <p class="hint">Verifica el mensaje que el estudiante dejó en el Muro de la Empatía. El primer mensaje confirmado asigna el boleto base.</p>
         <form id="form-wall">
           ${UI.personLookupTemplate('wall')}
           <p class="hint student-search-status" id="wall-status" role="status"></p>
@@ -78,7 +42,7 @@
             <button class="btn primary wide" id="wall-save" type="submit" disabled>Guardar mensaje</button>
           </fieldset>
         </form>
-      </details>`;
+      </div>`;
   }
 
   function donationTemplate() {
@@ -98,9 +62,9 @@
       </form>
       <dialog class="card donor-dialog" id="don-register" aria-labelledby="don-register-title" aria-describedby="don-register-help">
         <h2 id="don-register-title">Primero hay que acreditar al estudiante</h2>
-        <p id="don-register-help">Registra el ingreso en Acreditar. Después podrás buscar al estudiante y contabilizar su donación.</p>
+        <p id="don-register-help">Pide al estudiante que se registre desde su dispositivo en el Portal. Después, vuelve a buscarlo para contabilizar su donación.</p>
         <div class="donor-dialog-actions">
-          <button class="btn primary" id="don-accredit" type="button">Ir a Acreditar</button>
+          <a class="btn primary" href="portal.html#acreditacion" target="_blank" rel="noopener">Abrir acreditación del Portal</a>
           <button class="btn ghost" id="don-back" type="button" autofocus>Volver a la búsqueda</button>
         </div>
       </dialog>`;
@@ -198,16 +162,7 @@
     document.title = title + ' | CIYA Navidad 2026';
   }
 
-  function paintMailStatus(state) {
-    const status = byId('receipt-status');
-    if (status && displayedReceipt) {
-      const nextStatus = receiptStatus[state.receipts[displayedReceipt]];
-      if (nextStatus || !status.textContent) status.textContent = nextStatus || receiptStatus.pending;
-    }
-  }
-
   function showReceipt(result) {
-    displayedReceipt = result.id;
     byId('receipt-card').hidden = false;
     if (result.pendiente) {
       byId('chk-result').textContent = 'Operación registrada. Los boletos serán válidos al acreditar el ingreso.';
@@ -218,31 +173,9 @@
     const text = result.nombre + ' · ' + summary + '\n' + result.tickets.join('\n');
     byId('chk-result').innerHTML = '<p><strong>' + esc(result.nombre) + '</strong> · ' + summary +
       '</p><p class="ticket-list">' + result.tickets.map(esc).join('<br>') +
-      '</p><p id="receipt-status"></p><div class="receipt-actions"><button class="btn small" id="copy-receipt" type="button">Copiar comprobante</button></div>';
+      '</p><p>Comprobante en pantalla. El correo se envía al acreditar el ingreso en el Portal.</p>' +
+      '<div class="receipt-actions"><button class="btn small" id="copy-receipt" type="button">Copiar comprobante</button></div>';
     byId('copy-receipt').onclick = function () { UI.copy(text); };
-    if (result.id) {
-      paintMailStatus(Store.get());
-    } else {
-      byId('receipt-status').textContent = 'Comprobante en pantalla. El correo se emite al acreditar el ingreso.';
-    }
-  }
-
-  function openOperation(nextMode, cedula) {
-    if (documentPattern.test(cedula)) {
-      try { sessionStorage.setItem(prefillKey, JSON.stringify({ mode: nextMode, cedula })); } catch {}
-    }
-    location.assign('recepcion.html?modo=' + nextMode);
-  }
-
-  function takePrefill() {
-    try {
-      const prefill = JSON.parse(sessionStorage.getItem(prefillKey));
-      if (prefill?.mode === mode) {
-        sessionStorage.removeItem(prefillKey);
-        if (documentPattern.test(prefill.cedula)) return prefill.cedula;
-      }
-    } catch {}
-    return '';
   }
 
   function bind(id, action, payload, completed, busyControl) {
@@ -300,127 +233,9 @@
       }).join('');
       if (state.qrClaims.some(function (gold) { return gold.slot === displayedGoldSlot && !gold.canjeado; })) {
         displayedGoldSlot = null;
-        displayedReceipt = null;
         byId('chk-result').textContent = 'Este canje se reinició. Sus boletos de QR fueron retirados.';
       }
     }
-    paintMailStatus(state);
-  }
-
-  function bindFilteredText(input, normalize, max = Infinity) {
-    let previousValue = '';
-
-    input.addEventListener('beforeinput', function (event) {
-      if (event.isComposing || !event.inputType.startsWith('insert')) return;
-      const data = event.data ?? event.dataTransfer?.getData('text/plain');
-      if (!data) return;
-      const insertion = normalize(data);
-      const selectionLength = input.selectionEnd - input.selectionStart;
-      if (!insertion || input.value.length - selectionLength + insertion.length > max) event.preventDefault();
-    });
-
-    function normalizeValue(event) {
-      if (event?.isComposing) return;
-      const { value: raw, selectionStart, selectionEnd, selectionDirection } = input;
-      const filtered = normalize(raw);
-      const next = filtered.length <= max ? filtered : previousValue;
-      if (next !== raw) {
-        input.value = next;
-        input.setSelectionRange(
-          normalize(raw.slice(0, selectionStart)).length,
-          normalize(raw.slice(0, selectionEnd)).length,
-          selectionDirection
-        );
-      }
-      previousValue = next;
-    }
-
-    input.addEventListener('input', normalizeValue);
-    input.addEventListener('compositionend', normalizeValue);
-    input.form.addEventListener('reset', function () { setTimeout(normalizeValue, 0); });
-    normalizeValue();
-  }
-
-  function setupStudentDocument(input, hint) {
-    bindFilteredText(input, function (raw) { return raw.replace(/\D/g, ''); }, 10);
-    let checkedFormat = false;
-
-    function update(event) {
-      if (event?.isComposing) return;
-      const digits = input.value;
-      const valid = documentPattern.test(digits);
-      if (checkedFormat && !valid) input.setAttribute('aria-invalid', 'true');
-      else input.removeAttribute('aria-invalid');
-
-      const missing = 10 - digits.length;
-      if (valid) hint.textContent = '10 dígitos válidos';
-      else if (!digits || missing <= 0) hint.textContent = 'Escribe exactamente 10 dígitos.';
-      else hint.textContent = missing === 1 ? 'Falta 1 dígito' : 'Faltan ' + missing + ' dígitos';
-    }
-
-    function validate() {
-      checkedFormat = true;
-      update();
-    }
-
-    input.addEventListener('input', update);
-    input.addEventListener('compositionend', update);
-    input.addEventListener('blur', validate);
-    input.addEventListener('invalid', validate);
-    input.form.addEventListener('reset', function () {
-      setTimeout(function () {
-        checkedFormat = false;
-        update();
-      }, 0);
-    });
-    update();
-  }
-
-  function setupCheckin() {
-    const input = byId('chk-cedula');
-    const history = byId('chk-donation-history');
-    input.value = takePrefill();
-    setupStudentDocument(input, byId('chk-cedula-hint'));
-    UI.bindCounter(byId('chk-muro'), byId('chk-muro-counter'), 140);
-    let historyRequest = 0;
-    async function showDonationHistory(event) {
-      if (event?.isComposing) return;
-      const request = ++historyRequest;
-      const cedula = input.value.trim();
-      history.hidden = true;
-      history.replaceChildren();
-      if (!documentPattern.test(cedula)) return;
-      try {
-        const donations = await Store.donationHistory(cedula);
-        if (request !== historyRequest || !donations.length) return;
-        history.innerHTML = '<strong>Donaciones ya registradas</strong><ul>' + donations.map(function (item) {
-          return '<li>' + esc(donationTypes[item.tipo]) + ' · ' + esc(Store.carrera(item.carrera).nombre) +
-            ' · Cantidad ' + esc(item.cantidad) + '</li>';
-        }).join('') + '</ul>';
-      } catch {
-        if (request !== historyRequest) return;
-        history.textContent = 'No se pudieron consultar las donaciones previas.';
-      }
-      history.hidden = false;
-    }
-    input.addEventListener('input', showDonationHistory);
-    input.addEventListener('compositionend', showDonationHistory);
-    input.form.addEventListener('reset', function () { setTimeout(showDonationHistory, 0); });
-    showDonationHistory();
-    bind('form-checkin', 'checkin', function () {
-      return { cedula: value('chk-cedula'), nombre: value('chk-nombre'), email: value('chk-email'),
-        carrera: value('chk-carrera'), ciclo: value('chk-ciclo'), wall: value('chk-muro'), confirmed: checked('chk-confirm') };
-    }, function (data) {
-      const actions = byId('chk-result').querySelector('.receipt-actions');
-      if (!actions) return;
-      const donateButton = document.createElement('button');
-      donateButton.className = 'btn ghost';
-      donateButton.type = 'button';
-      donateButton.textContent = 'Registrar donación de este estudiante';
-      donateButton.onclick = function () { openOperation('donar', data.cedula); };
-      actions.append(donateButton);
-    });
-    setupWallEditor();
   }
 
   function studentIdentity(person) {
@@ -535,10 +350,8 @@
       },
       onMissing: function () {
         if (!dialog.open && !byId('reception-workspace').hidden) dialog.showModal();
-      },
-      prefill: takePrefill()
+      }
     });
-    byId('don-accredit').onclick = function () { openOperation('acreditar', UI.personSearchTerm(lookup.input.value)); };
     byId('don-back').onclick = function () { dialog.close(); };
     dialog.addEventListener('close', function () {
       if (!byId('reception-workspace').hidden) lookup.input.focus();
@@ -558,7 +371,7 @@
     const codeInput = byId('oro-codigo');
     const documentInput = byId('oro-cedula');
     const error = byId('oro-codigo-error');
-    setupStudentDocument(documentInput, byId('oro-cedula-hint'));
+    UI.bindStudentDocument(documentInput, byId('oro-cedula-hint'));
     UI.bindPersonLookup('oro', {
       inputId: documentInput.id,
       searchPeople: Store.searchAccreditedStudents,
@@ -569,7 +382,7 @@
         byId('oro-declaracion').focus();
       }
     });
-    bindFilteredText(codeInput, normalizeGoldCode);
+    UI.bindFilteredText(codeInput, normalizeGoldCode);
     function clearCodeError(event) {
       if (event.isComposing) return;
       codeInput.removeAttribute('aria-invalid');

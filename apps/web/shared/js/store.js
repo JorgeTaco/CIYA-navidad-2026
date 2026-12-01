@@ -331,7 +331,10 @@
       const storageKey = 'ciya:retry:' + action + ':' + fingerprint;
       const entry = { id: tabStorage.getItem(storageKey) || uuid() };
       tabStorage.setItem(storageKey, entry.id);
-      entry.promise = rpc('ciya_write', { action, payload, request_id: entry.id }, privateCall)
+      const write = action === 'public_checkin'
+        ? rpc('ciya_public_checkin', { payload, request_id: entry.id }, false)
+        : rpc('ciya_write', { action, payload, request_id: entry.id }, privateCall);
+      entry.promise = write
         .then(async function (result) {
           tabStorage.removeItem(storageKey);
           if (readPromise) await readPromise;
@@ -361,9 +364,6 @@
     },
     receptionWall: function (cedula) {
       return rpc('ciya_reception_wall', { document_number: cedula }, true);
-    },
-    donationHistory: function (cedula) {
-      return rpc('ciya_reception_donation_history', { document_number: cedula }, true);
     },
     receptionCareerRecords: function (id) {
       return rpc('ciya_reception_career_records', { career_id: id }, true);

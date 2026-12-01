@@ -87,12 +87,119 @@
       </section>`;
   }
 
+  function checkinTemplate() {
+    const options = function (items) {
+      return items.map(function (item) {
+        return '<option value="' + esc(item.id) + '">' + esc(item.nombre) + '</option>';
+      }).join('');
+    };
+    return `
+      <section class="section card portal-checkin" id="acreditacion" aria-labelledby="checkin-title">
+        <div class="section-head"><h2 id="checkin-title">Acreditación presencial</h2></div>
+        <p>Registra tu ingreso al evento y recibe el comprobante en tu correo.</p>
+        <p class="hint" id="checkin-availability" role="status" hidden></p>
+        <form id="form-checkin" aria-labelledby="checkin-title">
+          <fieldset id="checkin-fields">
+            <div class="form-row">
+              <div class="field">
+                <label for="checkin-name">Nombre completo</label>
+                <input id="checkin-name" autocomplete="name" maxlength="120" required>
+              </div>
+              <div class="field">
+                <label for="checkin-document">Cédula</label>
+                <input id="checkin-document" inputmode="numeric" pattern="[0-9]{10}" aria-describedby="checkin-document-hint" required>
+                <p class="hint" id="checkin-document-hint"></p>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="checkin-career">Carrera</label>
+                <select id="checkin-career" required><option value="">Selecciona tu carrera</option>${options(Data.carreras)}</select>
+              </div>
+              <div class="field">
+                <label for="checkin-cycle">Ciclo</label>
+                <select id="checkin-cycle" required><option value="">Selecciona tu ciclo</option>${options(Data.ciclos)}</select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="checkin-email">Correo para el comprobante</label>
+              <input id="checkin-email" type="email" autocomplete="email" maxlength="254" required>
+            </div>
+            <label><input id="checkin-confirm" type="checkbox" required> Confirmo que estos datos me pertenecen.</label>
+            <button class="btn primary wide" type="submit">Registrar mi acreditación</button>
+          </fieldset>
+        </form>
+        <p class="hint checkin-feedback" id="checkin-feedback" role="status" tabindex="-1" hidden></p>
+      </section>`;
+  }
+
+  function setupCheckin() {
+    const byId = function (id) { return document.getElementById(id); };
+    const form = byId('form-checkin');
+    const fields = byId('checkin-fields');
+    const availability = byId('checkin-availability');
+    const feedback = byId('checkin-feedback');
+    const name = byId('checkin-name');
+    const documentNumber = byId('checkin-document');
+    let submitting = false;
+
+    UI.bindStudentDocument(documentNumber, byId('checkin-document-hint'));
+    UI.bindFilteredText(name, function (value) { return value.replace(/[^\p{L}\p{M} .'’-]/gu, ''); }, 120);
+    name.addEventListener('input', function () { name.setCustomValidity(''); });
+    form.addEventListener('input', function () { feedback.hidden = true; });
+
+    function renderAvailability(state) {
+      const message = !Store.configured() ? 'La acreditación estará disponible cuando se configure la conexión.' :
+        state.sealed ? 'Recepción está sellada. La acreditación está cerrada.' : '';
+      fields.disabled = submitting || Boolean(message);
+      availability.textContent = message;
+      availability.hidden = !message;
+    }
+    Store.subscribe(renderAvailability);
+
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      if (fields.disabled) return;
+      if (!/\p{L}/u.test(name.value)) {
+        name.setCustomValidity('Ingresa tu nombre completo.');
+        name.reportValidity();
+        return;
+      }
+      const payload = {
+        nombre: name.value.trim(),
+        cedula: documentNumber.value,
+        carrera: byId('checkin-career').value,
+        ciclo: byId('checkin-cycle').value,
+        email: byId('checkin-email').value.trim(),
+        confirmed: byId('checkin-confirm').checked
+      };
+      submitting = true;
+      renderAvailability(Store.get());
+      feedback.hidden = false;
+      feedback.classList.remove('pin-error');
+      feedback.textContent = 'Registrando tu acreditación…';
+      try {
+        await Store.action('public_checkin', payload, false);
+        form.reset();
+        feedback.textContent = 'Tu acreditación quedó registrada. Revisa tu correo para ver el comprobante. Confirma tu mensaje del Muro de la Empatía en Recepción para obtener el boleto base.';
+      } catch (error) {
+        feedback.classList.add('pin-error');
+        feedback.textContent = error.message;
+      } finally {
+        submitting = false;
+        renderAvailability(Store.get());
+        feedback.focus();
+      }
+    });
+  }
+
   function template() {
     return `
       <section class="portal-hero" id="inicio">
         <div class="portal-intro">
           <h1>Ingenio que ilumina <em>la Navidad</em></h1>
           <p>Punto de encuentro, ciencia aplicada y fraternidad navideña de la comunidad universitaria UTC.</p>
+          <a class="btn primary" href="#acreditacion">${UI.icon('how_to_reg')} Acreditarme</a>
         </div>
         <figure class="portal-illustration">
           <div class="tree-art">
@@ -106,6 +213,8 @@
           <figcaption>5 carreras, 1 energía solidaria</figcaption>
         </figure>
       </section>
+
+      ${checkinTemplate()}
 
       <section class="section" aria-labelledby="event-metrics-title">
         <div class="section-head portal-section-head">
@@ -142,13 +251,13 @@
 
       <section class="section card" id="registro">
         <h2>Registro para el Gran Sorteo</h2>
-        <p>Presenta tu credencial o documento de identificación en la mesa del hall. Recepción verificará tu ingreso y enviará el comprobante a tu correo.</p>
+        <p>Completa tu <a href="#acreditacion">acreditación en el Portal</a>. Lleva tu credencial o documento de identificación para las actividades que requieren validación en Recepción.</p>
         <ul>
           <li>Ingreso acreditado y mensaje en el Muro de la Empatía: 1 boleto base.</li>
           <li>Juguete funcional: 2 boletos extra. Funda de caramelos: 1 boleto extra.</li>
           <li>QR Dorado canjeado: 3 boletos extra.</li>
         </ul>
-        <p class="hint">Recepción admite registros y canjes hasta que el equipo confirme el cierre. Consulta el cronograma para conocer el horario de atención presencial. Cada estudiante puede ganar un premio y tiene 45 segundos para presentarse con su identificación.</p>
+        <p class="hint">La acreditación, las donaciones y los canjes están disponibles hasta que el equipo confirme el cierre. Cada estudiante puede ganar un premio y tiene 45 segundos para presentarse con su identificación.</p>
       </section>
 
       <section class="section card" id="muro">
@@ -350,6 +459,7 @@
       return '<p><strong>' + esc(c.nombre) + '</strong><br><small>' + esc(c.detalle) + '</small></p>';
     }).join('');
     UI.bindCareerRecords(document.getElementById('ranking-portal'), { load: Store.publicCareerRecords });
+    setupCheckin();
   }
 
   function render(state) {

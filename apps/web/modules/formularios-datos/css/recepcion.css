@@ -13,10 +13,9 @@
 }
 .reception-nav .btn { padding-inline: .35rem; }
 .reception-nav .ghost { border-color: transparent; }
-:is(#chk-cedula, #oro-cedula)[aria-invalid="true"] { border-color: var(--red); }
-:is(#chk-cedula, #oro-cedula)[aria-invalid="true"] + .hint { color: var(--red); }
-.wall-confirmation, .receipt-card, .gold-availability { margin: .75rem 0 0; }
-.wall-confirmation form { margin-top: 1rem; }
+#oro-cedula[aria-invalid="true"] { border-color: var(--red); }
+#oro-cedula[aria-invalid="true"] + .hint { color: var(--red); }
+.receipt-card, .gold-availability { margin: .75rem 0 0; }
 .gold-availability { display: flex; flex-wrap: wrap; gap: .4rem; }
 .receipt-card { border-color: #8abeb1; overflow-wrap: anywhere; }
 .receipt-card h2 { font-size: 1.25rem; }
@@ -26,14 +25,6 @@
 .reception-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .reception-fields > .btn { margin-top: .5rem; }
 .wall-message { min-height: 8rem; }
-.donor-history {
-  margin-bottom: 1rem;
-  padding: .75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg-soft);
-}
-.donor-history ul { margin: .35rem 0 0; padding-inline-start: 1.2rem; }
 .donor-dialog { width: min(28rem, calc(100% - 2rem)); margin: auto; color: var(--text); }
 .donor-dialog h2 { margin: 0 0 .5rem; font-size: 1.3rem; }
 .donor-dialog::backdrop { background: #061b2ac4; }

@@ -86,14 +86,14 @@ bash scripts/migrate.sh --status   # comparar local vs remoto
 bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
 ```
 
-**3.4 Verificar que quedaron 30/30.** En Supabase → SQL Editor:
+**3.4 Verificar que quedaron 31/31.** En Supabase → SQL Editor:
 
 ```sql
 select version from supabase_migrations.schema_migrations order by version;
 select count(*) as aplicadas from supabase_migrations.schema_migrations;
 ```
 
-✅ Esperado: versiones `0001` a `0030` y `aplicadas = 30`.
+✅ Esperado: versiones `0001` a `0031` y `aplicadas = 31`.
 
 > Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
 
@@ -131,6 +131,7 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0028_orden_villancicos_administracion.sql` | Acceso al orden de presentación y las fichas con roles de Administración y Escenario |
 | `0029_registros_copa_por_carrera.sql` | Consulta privada de asistentes acreditados y donantes por carrera en Recepción |
 | `0030_registros_publicos_copa.sql` | Consulta pública de nombres y aportes por carrera en el Portal |
+| `0031_acreditacion_publica.sql` | Acreditación desde el Portal con comprobante por correo y validación de duplicados |
 
 **3.6 Desplegar la función de correo.**
 
@@ -234,7 +235,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X POST \
   -H 'content-type: application/json' -d '{}'
 ```
 
-**5.5 Prueba real.** En `recepcion.html?modo=acreditar`, acredita un estudiante con un correo real. En **Último comprobante** debe aparecer **Correo aceptado por el proveedor**. Al buzón debe llegar el asunto **Comprobante · Gran Ruleta Digital CIYA 2026**.
+**5.5 Prueba real.** Completa el formulario en `portal.html#acreditacion` con un correo real. Verifica la confirmación en la portada y que al buzón llegue el asunto **Comprobante · Gran Ruleta Digital CIYA 2026**.
 
 ### Paso 6 · Publicar el sitio
 
@@ -274,13 +275,16 @@ python3 tools/local-stage.py
 | Sección | Qué ves | De dónde sale |
 | --- | --- | --- |
 | **Métricas del evento** | Asistentes, Boletos registrados, Grupos participantes, Deseos aprobados | Datos de Supabase; muestra *En vivo*, *Última consulta* o *Métricas no disponibles* |
+| **Acreditación presencial** | Formulario de registro individual y comprobante por correo | Botón **Acreditarme** y formulario en la portada. Requiere la migración `0031` |
 | **Actividades centrales** | **Mar de Linternas**, **Ruta Tecnológica QR**, **Buzón Digital 2027**, **Villancicos CIYA** | Enlaces internos del portal |
-| **Registro para el Gran Sorteo** | 1 boleto por acreditación o Muro; 2 por juguete; 1 por funda de caramelos; 3 por QR Dorado | Reglas del evento |
+| **Registro para el Gran Sorteo** | 1 boleto por acreditación y mensaje confirmado del Muro, 2 por juguete, 1 por funda de caramelos y 3 por QR Dorado | Reglas del evento |
 | **Muro de la Empatía** | Instrucción para dejar el mensaje y pedir confirmación en Recepción | Mensajes acreditados en Recepción |
 | **Puertas Decoradas por Carrera** | **Espacios asignados** y **Matriz de evaluación** | Datos del evento |
 | **Copa Solidaria Inter-Carreras** | Puntos por carrera y botón **Ver registros** | Donaciones contabilizadas en Recepción |
 
 **Ver registros** abre un diálogo en la misma página del Portal sin iniciar sesión. **Registrados** muestra los nombres de los asistentes acreditados de la carrera. **Donantes** muestra quiénes aportaron a su favor y sus totales de juguetes, fundas y puntos. La consulta del Portal requiere la migración `0030`. Las cédulas, los ciclos y las fechas de acreditación se consultan en **Recepción**.
+
+Para acreditarte, pulsa **Acreditarme** en la portada. Ingresa tu nombre, cédula de 10 dígitos, carrera, ciclo y correo. Confirma que los datos te pertenecen y pulsa **Registrar mi acreditación**. Puedes registrarte sin iniciar sesión y en cualquier fecha mientras Recepción esté abierta. Cada cédula y correo admite una acreditación. El Portal confirma el registro y genera el comprobante por correo. Recepción confirma el mensaje del **Muro de la Empatía** para asignar el boleto base.
 
 El indicador de sincronización está arriba: **Consultando**, **Sincronización activa**, **Sin sincronización** o **Configuración requerida**.
 
@@ -359,33 +363,22 @@ Al final están **Abrir Modo Linterna** e **Ir al Buzón 2027**.
 
 ## 3. Recepción Solidaria
 
-Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **Recepción**. La barra de operaciones ofrece **Resumen** (`recepcion.html`), **Acreditar** (`?modo=acreditar`), **Donar** (`?modo=donar`) y **Canjear** (`?modo=canjear`).
+Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **Recepción**. La barra de operaciones ofrece **Resumen** (`recepcion.html`), **Muro** (`?modo=muro`), **Donar** (`?modo=donar`) y **Canjear** (`?modo=canjear`).
 
 ### 3.1 Acreditar
 
-1. En **Acreditación presencial** completa:
-   - **Nombre completo**
-   - **Cédula** (exactamente 10 dígitos; el ayudante indica *Falta 1 dígito* o *Faltan N dígitos*)
-   - **Carrera** y **Ciclo** (*Nivelación* a *8vo ciclo*)
-   - **Correo para el comprobante**
-   - **Mensaje verificado en el Muro de la Empatía (opcional)**, hasta 140 caracteres
-2. Marca **Identidad y elegibilidad verificadas en persona**.
-3. Pulsa **Acreditar y emitir comprobante**.
-4. Si la cédula tiene donaciones previas, aparece **Donaciones ya registradas** antes de confirmar.
-5. En **Último comprobante** ves el nombre, el número de boletos y su lista. El botón **Registrar donación de este estudiante** abre **Donar** con la cédula precargada.
+Cada estudiante completa su acreditación en [la portada del Portal](apps/web/portal.html#acreditacion). El registro queda disponible para buscarlo en **Muro**, **Donar** y **Canjear**.
 
-📧 Aquí es el **único momento** en que se genera el correo. Los boletos salen de `ciya.tickets` y se muestran como `CIYA-2026-000012`.
+### 3.2 Confirmar o corregir el mensaje del Muro
 
-### 3.2 Corregir el mensaje del Muro
-
-1. En **Acreditar**, despliega **Modificar mensaje del Muro de la Empatía**.
+1. En **Recepción**, abre **Muro**.
 2. Busca por **Cédula o nombre del estudiante** desde el primer dígito o letra y elige el resultado. La ficha muestra nombre, cédula, carrera y ciclo. Usa **Cambiar estudiante** si hace falta.
 3. Escribe el texto en **Mensaje verificado** (hasta 140 caracteres).
 4. Pulsa **Guardar mensaje**. Confirmación: *Mensaje guardado y boleto base asignado.* o *Mensaje actualizado.*
 
 ### 3.3 Donar
 
-1. En **Cédula o nombre del estudiante**, la búsqueda comienza con el primer dígito o letra. Solo se puede donar si el asistente está acreditado. Si no lo está, aparece **Persona sin acreditar** y el diálogo *Primero hay que acreditar al estudiante* ofrece **Ir a Acreditar**.
+1. En **Cédula o nombre del estudiante**, la búsqueda comienza con el primer dígito o letra. Solo se puede donar si el asistente está acreditado. Si aún falta el registro, **Persona sin acreditar** abre un diálogo con acceso al formulario del Portal.
 2. Elige **Tipo**: *Juguete funcional* o *Funda de caramelos*.
 3. Indica **Cantidad** (1–1000) y **Carrera beneficiada**.
 4. Marca **Aporte válido con mensaje de empatía** y pulsa **Contabilizar donación**.
@@ -401,18 +394,9 @@ Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **R
 
 En **Estado de los QR Dorados** ves **QR 1 · Sin canjear** o **QR 1 · Canjeado** (y así hasta el 3). Si el QR se reinició desde Administración, el comprobante indica: *Este canje se reinició. Sus boletos de QR fueron retirados.*
 
-### 3.5 Comprobante y estado del correo
+### 3.5 Comprobantes
 
-**Último comprobante** muestra el nombre, los boletos y el botón **Copiar comprobante** (*Copiado al portapapeles*). Estados posibles:
-
-| Estado | Significado |
-| --- | --- |
-| **Correo pendiente** | En cola; el worker lo recoge en menos de un minuto |
-| **Correo en proceso** | El proveedor está enviando |
-| **Correo aceptado por el proveedor** | Enviado correctamente |
-| **No se pudo enviar el correo. Copia el comprobante para entregarlo.** | Falló la autenticación; revisa Gmail/Brevo |
-| **Envío sin confirmación. Entrega el comprobante en pantalla y revisa el panel de Recepción.** | Sin respuesta del proveedor |
-| **Comprobante en pantalla. El correo se emite al acreditar el ingreso.** | Operación de donación o canje |
+Al acreditar el ingreso en el **Portal**, el comprobante queda en la cola de envío. En **Recepción**, el primer mensaje confirmado del Muro, cada donación y cada canje actualizan **Último comprobante** con los boletos acumulados y el botón **Copiar comprobante**. Los códigos usan el formato `CIYA-2026-000012`.
 
 ### 3.6 Resumen, cierre y exportación
 
@@ -544,7 +528,7 @@ Aplica la migración `0028` al publicar para que el orden y la nómina se consul
 | --- | --- |
 | 08:00 – 17:45 | Donaciones y canjes en Recepción |
 | 15:30 – 16:45 | Evaluación de puertas en Administración |
-| 17:00 – 17:45 | Acreditación con carrera y ciclo |
+| Mientras Recepción esté abierta | Acreditación desde el Portal con carrera y ciclo |
 | 17:45 – 18:25 | Villancicos: cronómetro y aplausómetro en Escenario |
 | 18:20 | Proyectar el QR de la linterna |
 | 18:25 – 18:55 | Acto central y Encendido 5 en 1 |
@@ -559,7 +543,7 @@ Al terminar la acreditación: **Marcar cierre de recepción** → en Escenario �
 3. Desconectar el internet de la laptop: comparar marcador y boletos con el cierre; girar, recargar durante los 45 s y comprobar el giro por ausencia; entregar un premio y verificar que no vuelva a salir.
 4. Probar proyección 16:9 y audio. Iniciar los 10 s de Encendido con el botón y con la barra espaciatoria; confirmar las cinco carreras.
 5. Abrir `portal.html?modo=linterna#linterna` desde un QR en Chrome Android y Safari iOS; activar **Modo Avión** con la página cargada y cambiar carrera, frase, brillo, orientación y pantalla completa en la misma pestaña.
-6. Acreditar tres estudiantes con correos reales; confirmar los tres en **Correo aceptado por el proveedor** y revisar cola y cron con `bash scripts/setup-mail-worker.sh`.
+6. Acreditar tres estudiantes desde el Portal. Confirmar la llegada de los comprobantes a sus correos y revisar la cola y el cron con `bash scripts/setup-mail-worker.sh`.
 
 ---
 
@@ -653,7 +637,7 @@ CIYA-navidad-2026/
 │  ├─ check-structure.py
 │  └─ local-stage.py               # consola local sin red (puerto 8080)
 ├─ supabase/
-│  ├─ migrations/                  # 0001 … 0030 (históricas; no borrar)
+│  ├─ migrations/                  # 0001 … 0031 (históricas; no borrar)
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización

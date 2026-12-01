@@ -78,9 +78,9 @@ begin
   result := public.ciya_write('wall',first_message,first_request);
   if result->>'message' is distinct from original or jsonb_array_length(result #> '{receipt,tickets}') is distinct from 1
     or public.ciya_write('wall',first_message,first_request) is distinct from result
-    or (select count(*) from ciya.receipts) <> receipt_count + 1
+    or (select count(*) from ciya.receipts) <> receipt_count
     or public.ciya_reception_wall('0920260001')->>'message' is distinct from corrected then
-    raise exception 'El primer mensaje posterior no asignó exactamente un boleto o duplicó el comprobante.';
+    raise exception 'El primer mensaje posterior debe asignar exactamente un boleto sin generar otro correo.';
   end if;
 
   perform public.ciya_write('seal','{}',gen_random_uuid());
