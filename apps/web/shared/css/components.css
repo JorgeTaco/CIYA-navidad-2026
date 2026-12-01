@@ -271,6 +271,11 @@ details p:last-child { margin-bottom: 0; }
 
 .ranking-row { margin-bottom: .85rem; }
 .ranking-head { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: .25rem; font-size: .85rem; }
+.ranking-head:has(.ranking-actions) { align-items: center; }
+.ranking-head:has(.ranking-actions) strong { min-width: 0; overflow-wrap: anywhere; }
+.ranking-actions { display: flex; flex-shrink: 0; align-items: center; gap: .45rem; }
+.ranking-actions span { white-space: nowrap; }
+.ranking-actions .btn { min-height: 44px; }
 .bar { height: .7rem; overflow: hidden; border-radius: 999px; background: var(--panel-2); }
 .bar > span { display: block; height: 100%; border-radius: 999px; background: var(--bar-color, var(--gold)); transition: width .6s ease; }
 

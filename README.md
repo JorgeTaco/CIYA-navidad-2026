@@ -233,7 +233,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X POST \
   -H 'content-type: application/json' -d '{}'
 ```
 
-**5.5 Prueba real.** En `recepcion.html?modo=acreditar`, acredita un estudiante con un correo real. En **Resumen → Asistentes** debe cambiar a **Correo aceptado por el proveedor**, y al buzón debe llegar el asunto **Comprobante · Gran Ruleta Digital CIYA 2026**.
+**5.5 Prueba real.** En `recepcion.html?modo=acreditar`, acredita un estudiante con un correo real. En **Último comprobante** debe aparecer **Correo aceptado por el proveedor**. Al buzón debe llegar el asunto **Comprobante · Gran Ruleta Digital CIYA 2026**.
 
 ### Paso 6 · Publicar el sitio
 
@@ -277,7 +277,9 @@ python3 tools/local-stage.py
 | **Registro para el Gran Sorteo** | 1 boleto por acreditación o Muro; 2 por juguete; 1 por funda de caramelos; 3 por QR Dorado | Reglas del evento |
 | **Muro de la Empatía** | Instrucción para dejar el mensaje y pedir confirmación en Recepción | Mensajes acreditados en Recepción |
 | **Puertas Decoradas por Carrera** | **Espacios asignados** y **Matriz de evaluación** | Datos del evento |
-| **Copa Solidaria Inter-Carreras** | Puntos por carrera | Donaciones contabilizadas en Recepción |
+| **Copa Solidaria Inter-Carreras** | Puntos por carrera y botón **Ver registros** | Donaciones contabilizadas en Recepción |
+
+**Ver registros** abre la carrera elegida en Recepción. Si hace falta iniciar sesión, el acceso conserva la carrera seleccionada. Los listados requieren una cuenta con rol de **Recepción**.
 
 El indicador de sincronización está arriba: **Consultando**, **Sincronización activa**, **Sin sincronización** o **Configuración requerida**.
 
@@ -417,7 +419,6 @@ En **Resumen**:
 
 - En **Copa Solidaria Inter-Carreras**, pulsa **Ver registros** a la derecha de una carrera. **Registrados** lista a los asistentes acreditados que pertenecen a esa carrera. **Donantes** muestra una fila por persona que aportó a favor de la carrera, con los juguetes, las fundas y los puntos acumulados. La consulta incluye todos los registros de la carrera y requiere la migración `0029`.
 - **Descargar ranking CSV** genera `ciya2026-ranking.csv` (*Puesto, Carrera, Puntos, Juguetes, Fundas, Total, Donantes únicos*).
-- **Asistentes registrados** y **Donaciones registradas** se despliegan con sus tablas.
 - **Marcar cierre de recepción** abre el diálogo *Sellar la recepción* → **Sellar recepción**. Confirmación: *Recepción sellada.* El cierre genera el respaldo que Escenario descarga en **Respaldo local**.
 - Para corregir datos después: **Abrir recepción** → diálogo *Abrir Recepción* → **Abrir recepción**. Al volver a cerrar se genera un respaldo actualizado.
 

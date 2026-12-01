@@ -11,7 +11,8 @@
     { id: 'donar', label: 'Donar', title: 'Registrar una donación', template: donationTemplate, setup: setupDonation },
     { id: 'canjear', label: 'Canjear', title: 'Validar QR Dorado', template: goldTemplate, setup: setupGold }
   ];
-  const mode = new URLSearchParams(location.search).get('modo');
+  const params = new URLSearchParams(location.search);
+  const mode = params.get('modo');
   const operation = operations.find(function (item) { return item.id === mode; });
   const prefillKey = 'ciya:recepcion:prefill';
   const documentPattern = /^[0-9]{10}$/;
@@ -158,19 +159,6 @@
       </section>`;
   }
 
-  function recordList(id, title, icon) {
-    return `
-      <details class="card record-list record-list-${id}">
-        <summary class="record-summary">
-          <span class="feature-icon">${UI.icon(icon)}</span>
-          <span class="record-title">${title}</span>
-          <span class="record-count" id="count-${id}">—</span>
-          <span class="record-chevron" aria-hidden="true"></span>
-        </summary>
-        <div class="record-content" id="lista-${id}"></div>
-      </details>`;
-  }
-
   function overviewTemplate() {
     return `
       <section class="section">
@@ -194,10 +182,6 @@
             <section id="career-donors" data-career-panel="donors" aria-label="Donantes de la carrera" hidden></section>
           </div>
         </dialog>
-      </section>
-      <section class="section reception-records" aria-label="Registros de recepción">
-        ${recordList('asistentes', 'Asistentes registrados', 'groups')}
-        ${recordList('donaciones', 'Donaciones registradas', 'favorite')}
       </section>
       <section class="section card">
         <div class="row between">
@@ -307,24 +291,6 @@
           esc(career.nombre) + '">Ver registros</button>';
       });
       else element.textContent = 'Marcador aún no disponible.';
-    });
-    const attendees = state.attendees.filter(function (person) { return person.checked_in_at; });
-    UI.renderWhenChanged('lista-asistentes', attendees, function (element) {
-      element.innerHTML = UI.table(['Estudiante', 'Cédula', 'Carrera', 'Ciclo', 'Acreditación'], attendees.map(function (person) {
-        return [esc(person.nombre), esc(person.cedula), esc(Store.carrera(person.carrera).nombre),
-          esc(Store.cicloNombre(person.ciclo) || '—'), esc(UI.dateTime(person.checked_in_at))];
-      }), true);
-    });
-    UI.renderWhenChanged('lista-donaciones', state.donations, function (element) {
-      element.innerHTML = UI.table(['Donante', 'Carrera', 'Tipo', 'Cantidad', 'Puntos'], state.donations.map(function (item) {
-        return [esc(item.nombre || item.cedula), esc(Store.carrera(item.carrera).nombre), esc(item.tipo), item.cantidad, item.puntos];
-      }), true);
-    });
-    UI.renderWhenChanged('count-asistentes', state.counts.attendees ?? null, function (element) {
-      element.textContent = state.counts.attendees ?? '—';
-    });
-    UI.renderWhenChanged('count-donaciones', state.counts.donations ?? null, function (element) {
-      element.textContent = state.counts.donations ?? '—';
     });
     renderReceptionClosure(state);
   }
@@ -715,14 +681,22 @@
       }
     }
 
-    ranking.addEventListener('click', function (event) {
-      const button = event.target.closest('[data-career-records]');
-      if (!button) return;
-      const id = button.dataset.careerRecords;
+    function findCareerButton(id) {
+      return Array.from(ranking.querySelectorAll('[data-career-records]')).find(function (button) {
+        return button.dataset.careerRecords === id;
+      });
+    }
+
+    function openRecords(id, button) {
       active = { id, button };
       byId('career-records-title').textContent = Store.carrera(id).nombre;
       dialog.showModal();
       loadRecords(active);
+    }
+
+    ranking.addEventListener('click', function (event) {
+      const button = event.target.closest('[data-career-records]');
+      if (button) openRecords(button.dataset.careerRecords, button);
     });
     for (const button of views) {
       button.addEventListener('click', function () { showView(button.dataset.careerView); });
@@ -730,13 +704,15 @@
     retry.addEventListener('click', function () { if (active) loadRecords(active); });
     dialog.addEventListener('close', function () {
       if (!active || dialog.open) return;
-      const trigger = active.button.isConnected ? active.button :
-        Array.from(ranking.querySelectorAll('[data-career-records]')).find(function (button) {
-          return button.dataset.careerRecords === active.id;
-        });
+      const trigger = active.button?.isConnected ? active.button : findCareerButton(active.id);
       (trigger || byId('export-ranking')).focus();
       active = null;
     });
+
+    const requested = params.get('carrera');
+    if (Data.carreras.some(function (career) { return career.id === requested; })) {
+      openRecords(requested, findCareerButton(requested));
+    }
   }
 
   function setupOverview() {
@@ -789,10 +765,10 @@
       operation.setup();
       Store.subscribe(renderOperation);
     } else {
-      setupOverview();
       Store.subscribe(renderOverview);
     }
     byId('panel').hidden = false;
+    if (!operation) setupOverview();
   }
 
   window.CIYA_RECEPCION = { mount, init };

@@ -362,9 +362,19 @@
     }
     const frasesEl = document.getElementById('frases-aprobadas');
     const rankingEl = document.getElementById('ranking-portal');
+    if (rankingEl) UI.renderWhenChanged('ranking-portal', state.ranking, function (element) {
+      if (!state.ranking.length) {
+        element.textContent = 'Marcador aún no disponible.';
+        return;
+      }
+      UI.renderRanking('ranking-portal', Store.ranking(), function (career) {
+        const href = 'recepcion.html?carrera=' + encodeURIComponent(career.id);
+        return '<a class="btn small" href="' + esc(href) + '" aria-label="Ver registros de ' +
+          esc(career.nombre) + ' en Recepción">Ver registros</a>';
+      });
+    });
     if (!state.ranking.length) {
       if (frasesEl) frasesEl.textContent = 'Frases aprobadas aún no disponibles.';
-      if (rankingEl) rankingEl.textContent = 'Marcador aún no disponible.';
       return;
     }
     if (frasesEl) {
@@ -372,7 +382,6 @@
         return '<blockquote class="muted">“' + esc(wish.frase) + '” — ' + esc(wish.nombre) + '</blockquote>';
       }).join('') || '<p class="empty">Aún no hay frases aprobadas.</p>';
     }
-    if (rankingEl) UI.renderRanking('ranking-portal', Store.ranking());
   }
 
   function mount(mode) {

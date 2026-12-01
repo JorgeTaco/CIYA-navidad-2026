@@ -62,6 +62,6 @@ laptop de escenario.
    cargada y comprobar cambio de carrera, frase, brillo, orientación y pantalla
    completa en la misma pestaña.
 6. Ensayar el correo: acreditar tres estudiantes con correos reales y comprobar
-   en **Resumen → Asistentes** que los tres pasan a `Correo aceptado por el
-   proveedor` y que llega el mensaje. Revisar también `bash
+   en **Acreditar → Último comprobante** que cada envío pasa a `Correo aceptado
+   por el proveedor` y que llega el mensaje. Revisar también `bash
    scripts/setup-mail-worker.sh` (cola y cron) antes del evento.
