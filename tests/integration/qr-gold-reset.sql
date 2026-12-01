@@ -14,6 +14,7 @@ declare
   secret_b uuid := (select secret from ciya.gold where slot=2);
   secret_c uuid := (select secret from ciya.gold where slot=3);
   payload_a jsonb;
+  visible_payload jsonb;
   response_a jsonb;
   response_b jsonb;
   new_response jsonb;
@@ -33,8 +34,9 @@ begin
     raise exception 'La prueba requiere una base de ensayo recién migrada.';
   end if;
 
-  if has_function_privilege('anon', 'public.ciya_gold_test_reset_slot(integer,text)', 'EXECUTE') then
-    raise exception 'El reinicio quedó expuesto a anónimos.';
+  if has_function_privilege('anon', 'public.ciya_gold_test_reset_slot(integer,text)', 'EXECUTE')
+    or has_function_privilege('anon', 'public.ciya_redeem_gold(jsonb,uuid)', 'EXECUTE') then
+    raise exception 'El canje o el reinicio quedó expuesto a anónimos.';
   end if;
   if ciya.ticket_code(1000001::bigint) is distinct from 'CIYA-2026-1000001'
     or ciya.ticket_code('CIYA-0000000000001000001') is distinct from 'CIYA-2026-1000001' then
@@ -73,9 +75,12 @@ begin
   exception when raise_exception then
     if sqlerrm not like '%inválida o vencida%' then raise; end if;
   end;
-  response_a := public.ciya_write('redeem',payload_a,first_request);
+  visible_payload := payload_a || jsonb_build_object('code',right(payload_a->>'code',10));
+  response_a := public.ciya_redeem_gold(visible_payload,first_request);
   claimed_ticket := public.ciya_read('recepcion') #>> '{qrClaims,0,primer_boleto}';
-  if claimed_ticket is null or not (response_a->'tickets') ? claimed_ticket then
+  if claimed_ticket is null or not (response_a->'tickets') ? claimed_ticket
+    or response_a->>'gold_slot' is distinct from '1'
+    or public.ciya_redeem_gold(payload_a,first_request) is distinct from response_a then
     raise exception 'Recepción no recibió el identificador del canje vigente.';
   end if;
   response_b := public.ciya_write('redeem',jsonb_build_object('cedula','0000000222','confirmed',true,
@@ -140,18 +145,18 @@ begin
   new_code := public.ciya_gold(secret_a,scan_b)->>'code';
   if coalesce(new_code,'') !~ '^CIYA-ORO-01-[A-F0-9]{10}$'
     or new_code = payload_a->>'code'
-    or public.ciya_write('redeem',payload_a,first_request)->>'revoked' is distinct from 'true'
-    or jsonb_array_length(public.ciya_write('redeem',payload_a,first_request)->'tickets') is distinct from 2
+    or public.ciya_redeem_gold(visible_payload,first_request)->>'revoked' is distinct from 'true'
+    or jsonb_array_length(public.ciya_redeem_gold(visible_payload,first_request)->'tickets') is distinct from 2
     or exists (select 1 from ciya.tickets where source='gold:1') then
     raise exception 'El reintento anterior sigue funcionando o el QR no admite otro escaneo.';
   end if;
   begin
-    perform public.ciya_write('redeem',payload_a,gen_random_uuid());
+    perform public.ciya_redeem_gold(visible_payload,gen_random_uuid());
     raise exception 'Una captura anterior sirve después de una nueva reserva.';
   exception when raise_exception then
     if sqlerrm not like '%inválida o vencida%' then raise; end if;
   end;
-  new_response := public.ciya_write('redeem',payload_a || jsonb_build_object('code',new_code),gen_random_uuid());
+  new_response := public.ciya_redeem_gold(payload_a || jsonb_build_object('code',right(new_code,10)),gen_random_uuid());
   if (select count(*) from ciya.tickets where source in ('gold:1','gold:2')) <> 6
     or (select count(*) from ciya.tickets where source like 'wall:%' or source like 'donation:%') <> 4 then
     raise exception 'El siguiente canje no generó exactamente tres boletos nuevos.';

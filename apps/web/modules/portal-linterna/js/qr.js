@@ -204,11 +204,12 @@
           status.textContent = labels[result.status];
           return;
         }
-        if (result.status !== 'available' || !/^CIYA-ORO-0[1-3]-[A-F0-9]{10}$/.test(result.code)) {
+        const credential = /^CIYA-ORO-0[1-3]-([A-F0-9]{10})$/.exec(result.code);
+        if (result.status !== 'available' || !credential) {
           throw new Error('La clave de canje no está disponible en este momento.');
         }
         title.textContent = '¡BINGO! ENCONTRASTE UN QR DORADO CIYA 2026';
-        code.textContent = result.code;
+        code.textContent = credential[1];
         status.hidden = true;
         reward.hidden = false;
       } catch (error) {

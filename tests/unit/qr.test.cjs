@@ -236,7 +236,7 @@ test('QR Dorados: muestran el mensaje y el código oficial por separado mientras
     const { elements, requests } = await runQr({ status: 'available', code });
     assert.deepEqual(requests, [secret]);
     assert.equal(elements.get('gold-title').textContent, '¡BINGO! ENCONTRASTE UN QR DORADO CIYA 2026');
-    assert.equal(elements.get('gold-code').textContent, code);
+    assert.equal(elements.get('gold-code').textContent, 'A1234F7890');
     assert.equal(elements.get('gold-status').hidden, true);
     assert.equal(elements.get('gold-reward').hidden, false);
     const html = elements.get('ruta-detalle').innerHTML;
@@ -257,7 +257,7 @@ test('QR Dorados: muestran el mensaje y el código oficial por separado mientras
   assert.equal(refresh.hidden, false);
   currentResult = { status: 'available', code: freshCode };
   await refresh.click();
-  assert.equal(elements.get('gold-code').textContent, freshCode);
+  assert.equal(elements.get('gold-code').textContent, 'F1A2345678');
   assert.equal(elements.get('gold-reward').hidden, false);
   currentResult = { status: 'scanned' };
   await refresh.click();

@@ -409,14 +409,14 @@ test('un canje revocado descarta la clave de reintento y la próxima solicitud u
   const { store } = loadShared({
     storedSession: { access_token: 'token', expires_at: 4102444800 },
     respond(url, options) {
-      if (url.endsWith('/ciya_write')) {
+      if (url.endsWith('/ciya_redeem_gold')) {
         ids.push(JSON.parse(options.body).request_id);
         return Response.json(ids.length === 1 ? { revoked: true, tickets: [] } : { tickets: ['nuevo'] });
       }
       return Response.json({});
     }
   });
-  const payload = { cedula: '0000000111', code: 'CIYA-ORO-01', confirmed: true };
+  const payload = { cedula: '0000000111', code: 'A7D409BC82', confirmed: true };
   await assert.rejects(() => store.action('redeem', payload, true), /canje fue reiniciado/);
   assert.deepEqual(await store.action('redeem', payload, true), { tickets: ['nuevo'] });
   assert.equal(ids.length, 2);

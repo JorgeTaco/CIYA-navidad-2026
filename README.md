@@ -86,14 +86,14 @@ bash scripts/migrate.sh --status   # comparar local vs remoto
 bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
 ```
 
-**3.4 Verificar que quedaron 36/36.** En Supabase → SQL Editor:
+**3.4 Verificar que quedaron 37/37.** En Supabase → SQL Editor:
 
 ```sql
 select version from supabase_migrations.schema_migrations order by version;
 select count(*) as aplicadas from supabase_migrations.schema_migrations;
 ```
 
-✅ Esperado: versiones `0001` a `0036` y `aplicadas = 36`.
+✅ Esperado: versiones `0001` a `0037` y `aplicadas = 37`.
 
 > Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
 
@@ -137,6 +137,7 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0034_comprobante_resultado_incierto.sql` | Registro de envíos SMTP cuya aceptación no se puede confirmar |
 | `0035_claves_aleatorias_qr_dorados.sql` | Claves aleatorias para los QR Dorados y sustitución de reservas con código fijo |
 | `0036_un_correo_por_acreditacion.sql` | Evita encolar otro correo al confirmar el Muro desde un cliente antiguo |
+| `0037_canje_qr_con_codigo_visible.sql` | Canje de los QR Dorados con los diez caracteres visibles en la captura |
 
 **3.6 Desplegar la función de correo.**
 
@@ -364,7 +365,7 @@ Al final están **Abrir Modo Linterna** e **Ir al Buzón 2027**.
 **Cómo usar un QR Dorado (lado del estudiante):**
 
 1. Escanea el QR impreso en la facultad; abre `qr.html#dorado=<secreto>`.
-2. En el teléfono aparece **¡BINGO! ENCONTRASTE UN QR DORADO CIYA 2026** y la clave de canje, por ejemplo `CIYA-ORO-01-A7D409BC82`. El primer escaneo genera la clave y el mismo navegador puede volver a consultarla.
+2. En el teléfono aparece **¡BINGO! ENCONTRASTE UN QR DORADO CIYA 2026** y la clave de canje de diez caracteres, por ejemplo `A7D409BC82`. El primer escaneo genera la clave y el mismo navegador puede volver a consultarla.
 3. Toma una captura y preséntate en **Mesa de Recepción Solidaria** mientras el registro esté abierto. Vale solo para el primer estudiante que lo canjee.
 
 ---
@@ -395,7 +396,7 @@ Cada estudiante completa su acreditación en [la portada del Portal](apps/web/po
 
 ### 3.4 Canjear un QR Dorado
 
-1. En **Validar QR Dorado**, escribe el código completo de la captura del estudiante, por ejemplo `CIYA-ORO-01-A7D409BC82`.
+1. En **Validar QR Dorado**, escribe los diez caracteres que aparecen en la captura, por ejemplo `A7D409BC82`.
 2. En **Cédula del estudiante**, escribe los primeros dígitos para ver coincidencias de personas acreditadas. Selecciona un resultado para completar la cédula o escribe los 10 dígitos manualmente. La búsqueda usa la migración `0027`.
 3. Marca **Captura del QR Dorado, credencial estudiantil y juego limpio verificados**.
 4. Pulsa **Validar y asignar 3 boletos**.
@@ -617,7 +618,7 @@ from ciya.event;
 | *Acceso restringido por rol* | Inicia sesión con una cuenta que tenga el rol del panel |
 | *Recepción está sellada* | En **Resumen → Abrir recepción** (requiere migración `0018`) |
 | **Correo pendiente** mucho tiempo | `bash scripts/setup-mail-worker.sh`; revisa secretos y que `CIYA_SENDER_EMAIL = SMTP_USER` |
-| *Ese es un código de prueba* | Usa la clave completa que muestra el teléfono, con los 10 caracteres aleatorios al final |
+| *Ese es un código de prueba* | Usa los diez caracteres que muestra el teléfono |
 | *El reinicio está desactivado* | Aplica la migración `0017` y vuelve a entrar en Administración |
 | Ruleta sin boletos | Cierra Recepción o carga el JSON en **Respaldo local** |
 
@@ -645,7 +646,7 @@ CIYA-navidad-2026/
 │  ├─ check-structure.py
 │  └─ local-stage.py               # consola local sin red (puerto 8080)
 ├─ supabase/
-│  ├─ migrations/                  # 0001 … 0036 (históricas; no borrar)
+│  ├─ migrations/                  # 0001 … 0037 (históricas; no borrar)
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización

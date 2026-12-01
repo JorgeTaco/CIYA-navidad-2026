@@ -78,7 +78,7 @@
           <label for="oro-codigo">Código de canje</label>
           <input id="oro-codigo" required autocomplete="off" autocapitalize="characters" spellcheck="false"
             aria-describedby="oro-codigo-ayuda oro-codigo-error">
-          <p class="hint" id="oro-codigo-ayuda">Ingresa el código completo de la captura, incluido el bloque final de 10 caracteres.</p>
+          <p class="hint" id="oro-codigo-ayuda">Ingresa los 10 caracteres que aparecen en la captura.</p>
           <p class="pin-error" id="oro-codigo-error" role="alert" hidden></p>
         </div>
         <div class="field">
@@ -188,7 +188,7 @@
       }
       if (busyControl) busyControl.disabled = true;
       await UI.submit(event, action, data, true, function (result) {
-        displayedGoldClaim = action === 'redeem' ? { slot: Number(data.code.split('-')[2]), tickets: result.tickets } : null;
+        displayedGoldClaim = action === 'redeem' ? { slot: result.gold_slot, tickets: result.tickets } : null;
         showReceipt(result);
         if (displayedGoldClaim && Store.isRemote()) updateGoldReceipt(Store.get().qrClaims);
         form.reset();
@@ -401,17 +401,17 @@
     codeInput.addEventListener('compositionend', clearCodeError);
     bind('form-gold', 'redeem', function () {
       const code = normalizeGoldCode(codeInput.value).replace(/-/g, '');
-      const match = /^CIYAORO(0[1-3])([A-F0-9]{10})$/.exec(code);
+      const match = /^(?:CIYAORO0[1-3])?([A-F0-9]{10})$/.exec(code);
       if (!match) {
         codeInput.setAttribute('aria-invalid', 'true');
         error.hidden = false;
         error.textContent = /^DORADO[0-9]/.test(code)
           ? 'Ese es un código de prueba. Usa el código que muestra el QR Dorado impreso.'
-          : 'Revisa el código de la captura. Debe incluir los 10 caracteres después del número del QR.';
+          : 'Revisa los 10 caracteres del código de la captura.';
         codeInput.focus();
         return null;
       }
-      return { cedula: value('oro-cedula'), code: 'CIYA-ORO-' + match[1] + '-' + match[2], confirmed: checked('oro-declaracion') };
+      return { cedula: value('oro-cedula'), code: match[1], confirmed: checked('oro-declaracion') };
     });
   }
 

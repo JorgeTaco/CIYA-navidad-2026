@@ -331,9 +331,11 @@
       const storageKey = 'ciya:retry:' + action + ':' + fingerprint;
       const entry = { id: tabStorage.getItem(storageKey) || uuid() };
       tabStorage.setItem(storageKey, entry.id);
-      const write = action === 'public_checkin'
-        ? rpc('ciya_public_checkin', { payload, request_id: entry.id }, false)
-        : rpc('ciya_write', { action, payload, request_id: entry.id }, privateCall);
+      const args = { payload, request_id: entry.id };
+      let write;
+      if (action === 'public_checkin') write = rpc('ciya_public_checkin', args, false);
+      else if (action === 'redeem') write = rpc('ciya_redeem_gold', args, true);
+      else write = rpc('ciya_write', { action, ...args }, privateCall);
       entry.promise = write
         .then(async function (result) {
           tabStorage.removeItem(storageKey);
