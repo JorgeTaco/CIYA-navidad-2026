@@ -463,9 +463,8 @@ Muestra la **Copa Solidaria Inter-Carreras** con puesto, carrera, puntos, juguet
 ### 4.5 Encendido 5 en 1
 
 1. Pulsa **Iniciar cuenta regresiva**, o la **barra espaciadora** con esta pestaña activa (si el foco está en un campo, botón o enlace, la tecla no dispara).
-2. Opcional con placa: **Conectar sensor serial** (Chrome/Edge de escritorio, 9600 baudios, tokens `SENSOR`, `TRIGGER`, `DISPARO`, `IGNITE`, `1`) y **Armar disparo del sensor** → cambia a **Desarmar disparo**. El estado pasa de **Sin conectar** a **Sensor conectado**.
-3. La cuenta va de 10 a 0, muestra **LISTO** y termina con **¡ENCENDAMOS EL ÁRBOL!**
-4. La secuencia proyectada es **Industrial → Hidráulica → Electromecánica → Sistemas y Software → Electricidad** (primera carrera con el 5, última con el 1).
+2. La proyección muestra **LISTO** antes de comenzar y **¡ENCENDAMOS EL ÁRBOL!** al terminar los diez segundos.
+3. La secuencia proyectada es **Industrial → Hidráulica → Electromecánica → Sistemas y Software → Electricidad** (primera carrera con el 5, última con el 1).
 
 ### 4.6 Gran Ruleta Digital
 
@@ -506,7 +505,7 @@ Para operar sin red, carga el JSON desde **Respaldo local**.
 
 ### 5.1 Buzón «Compilando Deseos 2027» (panel separado)
 
-Pulsa **Acceso de organización** al pie del Portal y elige **Deseos 2027** en **Sesión activa**. Solo aparece si la cuenta tiene el rol `deseos`; es un panel independiente de **Administración** y lo maneja la persona designada para el Buzón.
+Pulsa **Acceso de organización** al pie del Portal y elige la tarjeta **Deseos 2027**, identificada con un ícono de sobre en **Sesión activa**. Solo aparece si la cuenta tiene el rol `deseos`. Es un panel independiente de **Administración** y lo maneja la persona designada para el Buzón.
 
 1. Filtros: **Pendientes (N)** (por defecto), **Aprobados** y **Todos**.
 2. Busca por **Buscar por nombre o frase** (sin tildes ni mayúsculas).
