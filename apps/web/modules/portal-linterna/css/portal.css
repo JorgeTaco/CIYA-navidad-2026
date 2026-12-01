@@ -145,7 +145,6 @@
 .wishes-link .feature-icon { background: var(--green-soft); color: var(--green); }
 .portal-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-top: 1rem; }
 .portal-shortcuts .btn { font-size: .85rem; padding-inline: .35rem; }
-.portal-shortcuts a[href="#muro"] { grid-column: 1 / -1; }
 
 .villancicos-header {
   position: relative;

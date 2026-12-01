@@ -396,7 +396,6 @@
       <nav class="portal-shortcuts" aria-label="Accesos rápidos">
         <a class="btn primary" href="cronograma.html">${UI.icon('schedule')} Cronograma</a>
         <a class="btn accent" href="qr.html">${UI.icon('qr_code_scanner')} Explorar Ruta QR</a>
-        <a class="btn ghost" href="#muro">${UI.icon('volunteer_activism')} Muro de la Empatía</a>
       </nav>
 
       <section class="section card" id="registro">
