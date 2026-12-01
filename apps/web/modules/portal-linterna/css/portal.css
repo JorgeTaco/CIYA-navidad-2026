@@ -34,6 +34,9 @@
 .portal-checkin h2 { margin: 0; }
 .portal-checkin fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .portal-checkin fieldset > .btn { margin-top: .65rem; }
+#portal-wall-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+#muro > .section-head:not(:first-child) { margin-top: 1.25rem; }
+#wall-published blockquote { margin: 0; }
 .checkin-feedback { margin-top: .8rem; }
 #checkin-document[aria-invalid="true"] { border-color: var(--red); }
 #checkin-document[aria-invalid="true"] + .hint { color: var(--red); }
@@ -142,6 +145,7 @@
 .wishes-link .feature-icon { background: var(--green-soft); color: var(--green); }
 .portal-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-top: 1rem; }
 .portal-shortcuts .btn { font-size: .85rem; padding-inline: .35rem; }
+.portal-shortcuts a[href="#muro"] { grid-column: 1 / -1; }
 
 .villancicos-header {
   position: relative;

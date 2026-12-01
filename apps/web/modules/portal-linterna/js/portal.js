@@ -28,6 +28,84 @@
   const backArrowSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
   let lanternMatrix;
 
+  function wallTemplate() {
+    return `
+      <section class="section" id="muro" aria-labelledby="portal-wall-title">
+        <div class="section-head"><h2 id="portal-wall-title">Muro de la Empatía</h2></div>
+        <form class="card" id="portal-wall-form">
+          <p>Comparte tu mensaje. Aparecerá en el Muro cuando Recepción lo apruebe.</p>
+          <p class="hint" id="portal-wall-availability" role="status" hidden></p>
+          <fieldset id="portal-wall-fields">
+            <div class="field">
+              <label for="portal-wall-message">Tu mensaje</label>
+              <textarea id="portal-wall-message" rows="4" maxlength="140" required aria-describedby="portal-wall-count"></textarea>
+              <p class="hint character-counter" id="portal-wall-count"></p>
+            </div>
+            <div class="field" id="portal-wall-document-field">
+              <label for="portal-wall-document">Cédula (opcional)</label>
+              <input id="portal-wall-document" inputmode="numeric" pattern="[0-9]{10}" autocomplete="off" aria-describedby="portal-wall-document-info">
+              <p class="hint" id="portal-wall-document-info">Si te acreditaste, indica tu cédula y presenta tu credencial en Recepción para confirmar el boleto base.</p>
+            </div>
+            <button class="btn primary" type="submit">Enviar a revisión</button>
+          </fieldset>
+          <p class="hint" id="portal-wall-status" role="status"></p>
+        </form>
+        <div class="section-head"><h3>Mensajes publicados</h3></div>
+        <div class="grid auto" id="wall-published"></div>
+      </section>`;
+  }
+
+  function setupPublicWall() {
+    const form = document.getElementById('portal-wall-form');
+    const fields = document.getElementById('portal-wall-fields');
+    const message = document.getElementById('portal-wall-message');
+    const cedula = document.getElementById('portal-wall-document');
+    const documentField = document.getElementById('portal-wall-document-field');
+    const availability = document.getElementById('portal-wall-availability');
+    const feedback = document.getElementById('portal-wall-status');
+    const updateCount = UI.bindCounter(message, document.getElementById('portal-wall-count'), 140);
+    UI.bindFilteredText(cedula, function (raw) { return raw.replace(/\D/g, ''); }, 10);
+    let submitting = false;
+
+    function renderAvailability(state) {
+      const reason = !Store.configured() ? 'El envío requiere conexión con Supabase.' :
+        state.sealed ? 'La asignación de boletos cerró. Puedes seguir enviando mensajes al Muro.' : '';
+      fields.disabled = submitting || !Store.configured();
+      documentField.hidden = cedula.disabled = state.sealed;
+      availability.textContent = reason;
+      availability.hidden = !reason;
+    }
+    Store.subscribe(renderAvailability);
+
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      if (fields.disabled) return;
+      const text = message.value.trim();
+      if (!text) {
+        feedback.classList.add('pin-error');
+        feedback.textContent = 'Escribe tu mensaje antes de enviarlo.';
+        message.focus();
+        return;
+      }
+      submitting = true;
+      renderAvailability(Store.get());
+      feedback.classList.remove('pin-error');
+      feedback.textContent = 'Enviando mensaje…';
+      try {
+        await Store.action('wall_submit', { message: text, cedula: cedula.disabled ? null : cedula.value || null }, false);
+        form.reset();
+        updateCount();
+        feedback.textContent = 'Mensaje enviado. Quedó pendiente de revisión.';
+      } catch (error) {
+        feedback.classList.add('pin-error');
+        feedback.textContent = error.message;
+      } finally {
+        submitting = false;
+        renderAvailability(Store.get());
+      }
+    });
+  }
+
   function lanternTemplate(heading) {
     return `
       <nav class="portal-shortcuts" aria-label="Navegación de actividad">
@@ -217,7 +295,7 @@
       try {
         await Store.action('public_checkin', payload, false);
         form.reset();
-        feedback.textContent = 'Tu acreditación quedó registrada. Revisa tu correo para ver el comprobante. Confirma tu mensaje del Muro de la Empatía en Recepción para obtener el boleto base.';
+        feedback.textContent = 'Tu acreditación quedó registrada. Revisa tu correo para ver el comprobante. Envía tu mensaje desde el Muro de la Empatía y confírmalo en Recepción para obtener el boleto base.';
       } catch (error) {
         feedback.classList.add('pin-error');
         feedback.textContent = error.message;
@@ -282,6 +360,7 @@
       <nav class="portal-shortcuts" aria-label="Accesos rápidos">
         <a class="btn primary" href="cronograma.html">${UI.icon('schedule')} Cronograma</a>
         <a class="btn accent" href="qr.html">${UI.icon('qr_code_scanner')} Explorar Ruta QR</a>
+        <a class="btn ghost" href="#muro">${UI.icon('volunteer_activism')} Muro de la Empatía</a>
       </nav>
 
       <section class="section card" id="registro">
@@ -295,10 +374,7 @@
         <p class="hint">La acreditación, las donaciones y los canjes están disponibles hasta que el equipo confirme el cierre. Cada estudiante puede ganar un premio y tiene 45 segundos para presentarse con su identificación.</p>
       </section>
 
-      <section class="section card" id="muro">
-        <h2>Muro de la Empatía</h2>
-        <p>Deja tu mensaje en el muro del hall y pide que lo confirmen en recepción para recibir el boleto base.</p>
-      </section>
+      ${wallTemplate()}
 
       <section class="section" id="puertas">
         <div class="section-head"><div><span class="kicker">Actividad II</span><h2>Puertas Decoradas por Carrera</h2></div></div>
@@ -495,9 +571,16 @@
     }).join('');
     UI.bindCareerRecords(document.getElementById('ranking-portal'), { load: Store.publicCareerRecords });
     setupCheckin();
+    setupPublicWall();
   }
 
   function render(state) {
+    const messages = state.wallApproved || [];
+    UI.renderWhenChanged('wall-published', messages, function (element) {
+      element.innerHTML = messages.map(function (message) {
+        return '<blockquote class="card wall-message-text">' + esc(message) + '</blockquote>';
+      }).join('') || '<p class="empty">Aún no hay mensajes aprobados.</p>';
+    });
     const status = document.getElementById('metrics-status');
     const online = Store.isRemote();
     if (status) {

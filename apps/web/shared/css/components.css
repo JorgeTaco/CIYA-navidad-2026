@@ -253,6 +253,7 @@ details p:last-child { margin-bottom: 0; }
 .footer-organization-access:hover { color: var(--primary); }
 
 .print-only { display: none; }
+.wall-message-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 [hidden] { display: none !important; }
 

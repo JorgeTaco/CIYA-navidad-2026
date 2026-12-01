@@ -103,6 +103,7 @@ test('el diálogo peligroso resalta Cancelar y el Recepción ya no usa confirm n
   assert.equal(await f.promesa, false);
 
   assert.doesNotMatch(recepcion, /!\s*confirm\(/);
-  assert.equal((recepcion.match(/await UI\.confirm\(/g) || []).length, 2);
+  assert.match(recepcion, /await UI\.confirm\(\{\s*title: 'Sellar la recepción'/);
+  assert.match(recepcion, /await UI\.confirm\(\{\s*title: 'Abrir Recepción'/);
   assert.match(uiSource, /confirm: confirmDialog/);
 });

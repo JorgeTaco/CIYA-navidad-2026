@@ -1,0 +1,111 @@
+\set ON_ERROR_STOP on
+begin;
+
+do $$
+declare
+  receptionist uuid := gen_random_uuid();
+  outsider uuid := gen_random_uuid();
+  document_number constant text := '0920260880';
+  first_submission uuid := gen_random_uuid();
+  correction uuid := gen_random_uuid();
+  rejected uuid := gen_random_uuid();
+  anonymous_submission uuid := gen_random_uuid();
+  later_submission uuid := gen_random_uuid();
+  initial_payload jsonb := jsonb_build_object('message','Compartimos la Navidad','cedula',document_number);
+  review jsonb;
+  review_request uuid := gen_random_uuid();
+  result jsonb;
+  student uuid;
+begin
+  if has_function_privilege('anon','public.ciya_wall_review(jsonb,uuid)','EXECUTE')
+    or has_function_privilege('authenticated','ciya.read_panel(text)','EXECUTE') then
+    raise exception 'Las funciones privadas del Muro quedaron expuestas.';
+  end if;
+
+  insert into auth.users(id,email) values (receptionist,'revision-muro@example.invalid'), (outsider,'otro-muro@example.invalid');
+  insert into ciya.roles values (receptionist,'recepcion'),(outsider,'admin');
+  perform set_config('request.jwt.claim.sub',receptionist::text,true);
+  perform public.ciya_write('checkin',jsonb_build_object('cedula',document_number,'nombre','Ana Ensayo',
+    'email','publico-muro@example.invalid','carrera','sistemas','ciclo','ciclo3','confirmed',true),gen_random_uuid());
+  select id into strict student from ciya.attendees where cedula=document_number;
+
+  perform set_config('request.jwt.claim.sub','',true);
+  set local role anon;
+  if public.ciya_wall_submit(initial_payload,first_submission) is distinct from '{"submitted":true}'::jsonb
+    or public.ciya_wall_submit(initial_payload,first_submission) is distinct from '{"submitted":true}'::jsonb then
+    raise exception 'El Portal no pudo enviar el mensaje ni confirmar un reintento.';
+  end if;
+  if public.ciya_read('public')->'wallApproved' is distinct from '[]'::jsonb
+    or public.ciya_read('public') ? 'wallPending' then
+    raise exception 'Se publicó un mensaje pendiente o se expuso la cola.';
+  end if;
+  perform public.ciya_wall_submit('{"message":"Un mensaje sin cédula"}',anonymous_submission);
+  perform public.ciya_wall_submit('{"message":"Mensaje descartado"}',rejected);
+  begin
+    perform public.ciya_wall_submit('{"message":"   "}',gen_random_uuid());
+    raise exception 'Se admitió un mensaje vacío.';
+  exception when raise_exception then
+    if sqlerrm not like 'Escribe un mensaje%' then raise; end if;
+  end;
+  reset role;
+  if exists(select 1 from ciya.tickets where attendee=student)
+    or exists(select 1 from ciya.attendees where id=student and wall_message is not null) then
+    raise exception 'El envío público modificó el registro o asignó un boleto sin revisión.';
+  end if;
+
+  perform set_config('request.jwt.claim.sub',outsider::text,true);
+  begin
+    perform public.ciya_wall_review(jsonb_build_object('id',first_submission,'decision','approve','verified',true),gen_random_uuid());
+    raise exception 'Una cuenta sin permiso de Recepción pudo revisar el mensaje.';
+  exception when insufficient_privilege then null;
+  end;
+
+  perform set_config('request.jwt.claim.sub',receptionist::text,true);
+  if jsonb_array_length(public.ciya_read('recepcion')->'wallPending') is distinct from 3
+    or not (public.ciya_read('recepcion')->'wallPending') @>
+      jsonb_build_array(jsonb_build_object('id',first_submission,'cedula',document_number,'accredited',true)) then
+    raise exception 'Recepción no recibió todos los mensajes pendientes.';
+  end if;
+  review := jsonb_build_object('id',first_submission,'decision','approve','verified',true);
+  result := public.ciya_wall_review(review,review_request);
+  if result->>'status' is distinct from 'approved'
+    or jsonb_array_length(result #> '{receipt,tickets}') is distinct from 1
+    or public.ciya_wall_review(review,review_request) is distinct from result
+    or public.ciya_read('public')->'wallApproved' is distinct from '["Compartimos la Navidad"]'::jsonb then
+    raise exception 'La aprobación verificada no publicó el mensaje o no asignó exactamente un boleto.';
+  end if;
+
+  perform public.ciya_wall_submit(initial_payload || '{"message":"Compartimos para ayudar"}',correction);
+  if public.ciya_read('public')->'wallApproved' is distinct from '["Compartimos la Navidad"]'::jsonb then
+    raise exception 'La corrección se publicó antes de revisarse.';
+  end if;
+  result := public.ciya_wall_review(review || jsonb_build_object('id',correction),gen_random_uuid());
+  if result ? 'receipt' or (select count(*) from ciya.tickets where attendee=student) <> 1
+    or public.ciya_read('public')->'wallApproved' is distinct from '["Compartimos para ayudar"]'::jsonb
+    or public.ciya_reception_wall(document_number)->>'message' is distinct from 'Compartimos para ayudar' then
+    raise exception 'La corrección no reemplazó el mensaje publicado o duplicó el boleto.';
+  end if;
+
+  perform public.ciya_wall_review(jsonb_build_object('id',rejected,'decision','reject','verified',false),gen_random_uuid());
+  perform public.ciya_wall_review(jsonb_build_object('id',anonymous_submission,'decision','approve','verified',false),gen_random_uuid());
+  if public.ciya_read('public')->'wallApproved' is distinct from '["Un mensaje sin cédula","Compartimos para ayudar"]'::jsonb
+    or public.ciya_read('recepcion')->'wallPending' is distinct from '[]'::jsonb
+    or (select count(*) from ciya.receipts where attendee=student) <> 1 then
+    raise exception 'Se publicó un descarte, faltó un mensaje sin cédula o se encoló otro correo.';
+  end if;
+
+  perform public.ciya_write('seal','{}',gen_random_uuid());
+  perform public.ciya_wall_submit(initial_payload || '{"message":"Enviado después del cierre"}',later_submission);
+  begin
+    perform public.ciya_wall_review(review || jsonb_build_object('id',later_submission),gen_random_uuid());
+    raise exception 'Se permitió confirmar un boleto después del cierre.';
+  exception when raise_exception then
+    if sqlerrm not like 'Recepción está sellada.%' then raise; end if;
+  end;
+  perform public.ciya_wall_review(review || jsonb_build_object('id',later_submission,'verified',false),gen_random_uuid());
+  if public.ciya_read('public') #>> '{wallApproved,0}' is distinct from 'Enviado después del cierre' then
+    raise exception 'El mensaje sin boleto no pudo publicarse después del cierre.';
+  end if;
+end $$;
+
+rollback;

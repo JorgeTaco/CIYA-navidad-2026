@@ -335,6 +335,8 @@
       let write;
       if (action === 'public_checkin') write = rpc('ciya_public_checkin', args, false);
       else if (action === 'redeem') write = rpc('ciya_redeem_gold', args, true);
+      else if (action === 'wall_submit') write = rpc('ciya_wall_submit', args, privateCall);
+      else if (action === 'wall_review') write = rpc('ciya_wall_review', args, true);
       else write = rpc('ciya_write', { action, ...args }, privateCall);
       entry.promise = write
         .then(async function (result) {

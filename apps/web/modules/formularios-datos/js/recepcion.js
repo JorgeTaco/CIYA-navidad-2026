@@ -17,6 +17,7 @@
   const operation = operations.find(function (item) { return item.id === (isGoldDesk ? 'canjear' : mode); });
   let displayedGoldClaim;
   let changingReception = false;
+  const wallReviewing = new Set();
 
   function selectOptions(items) {
     return items.map(function (item) {
@@ -27,7 +28,7 @@
   function wallTemplate() {
     return `
       <div class="card">
-        <p class="hint">Selecciona a un estudiante acreditado para añadir su mensaje o corregir el texto confirmado.</p>
+        <p class="hint">Selecciona a un estudiante acreditado para enviar su mensaje o una corrección a revisión.</p>
         <form id="form-wall">
           ${UI.personLookupTemplate('wall', {
             missing: '<p class="hint" id="wall-missing" hidden>Si aún falta la acreditación, pide al estudiante que complete el formulario del Portal. <a href="portal.html#acreditacion" target="_blank" rel="noopener">Abrir acreditación</a></p>'
@@ -41,7 +42,7 @@
               <p class="hint" id="wall-hint"></p>
               <p class="hint character-counter" id="wall-mensaje-counter"></p>
             </div>
-            <button class="btn primary wide" id="wall-save" type="submit" disabled>Confirmar mensaje</button>
+            <button class="btn primary wide" id="wall-save" type="submit" disabled>Enviar a revisión</button>
           </fieldset>
         </form>
       </div>`;
@@ -129,6 +130,11 @@
       <section id="muro" aria-labelledby="wall-heading">
         <div class="section-head"><h2 id="wall-heading" tabindex="-1">Muro de la Empatía</h2></div>
         ${workspaceTemplate(wallTemplate(), 'wall-heading')}
+        <section class="section card" aria-labelledby="wall-review-heading">
+          <h3 id="wall-review-heading">Mensajes pendientes de revisión</h3>
+          <p class="hint" id="wall-review-status" role="status"></p>
+          <div id="wall-review-list"></div>
+        </section>
       </section>
       <section class="section">
         <div class="section-head"><div><span class="kicker">En vivo</span><h2>Copa Solidaria Inter-Carreras</h2></div><button class="btn small" id="export-ranking">Descargar ranking CSV</button></div>
@@ -207,6 +213,7 @@
 
   function renderOverview(state) {
     renderOperation(state);
+    renderWallQueue(state);
     UI.renderWhenChanged('ranking-recepcion', state.ranking, function (element) {
       if (state.ranking.length) UI.renderRanking('ranking-recepcion', Store.ranking(), UI.careerRecordsAction);
       else element.textContent = 'Marcador aún no disponible.';
@@ -268,6 +275,7 @@
     const updateCounter = UI.bindCounter(message, byId('wall-mensaje-counter'), 140);
     let selected;
     let savedMessage;
+    let lastSubmitted = null;
     let loading = false;
     let saving = false;
 
@@ -279,9 +287,8 @@
     function showSavedMessage() {
       message.value = savedMessage || '';
       updateCounter();
-      save.textContent = savedMessage ? 'Confirmar cambios' : 'Añadir y confirmar mensaje';
-      byId('wall-hint').textContent = savedMessage ? 'Este es el mensaje confirmado en Recepción.' :
-        'Aún no hay un mensaje. La primera confirmación asigna el boleto base.';
+      byId('wall-hint').textContent = savedMessage ? 'Este es el mensaje confirmado en Recepción. Las correcciones pasan por revisión.' :
+        'Aún no hay un mensaje confirmado. Puedes enviar el primero a revisión.';
       fields.hidden = fields.disabled = false;
     }
 
@@ -290,7 +297,7 @@
       message.readOnly = loading || saving;
       lookup.change.disabled = saving;
       retry.disabled = loading || saving;
-      save.disabled = fields.disabled || message.readOnly || !text || text === savedMessage;
+      save.disabled = fields.disabled || message.readOnly || !text || text === savedMessage || text === lastSubmitted;
     }
 
     async function loadMessage(person, focus) {
@@ -328,6 +335,7 @@
       onClear: function () {
         selected = null;
         savedMessage = null;
+        lastSubmitted = null;
         loading = false;
         message.value = '';
         updateCounter();
@@ -345,26 +353,93 @@
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       if (!selected || save.disabled) return;
-      const payload = { cedula: selected.cedula, wall: message.value.trim(), previous_wall: savedMessage };
+      const payload = { cedula: selected.cedula, message: message.value.trim() };
       saving = true;
       updateControls();
       retry.hidden = true;
-      showStatus('Confirmando mensaje…');
+      showStatus('Enviando a revisión…');
       try {
-        const result = await Store.action('wall', payload, true);
-        savedMessage = result.message;
-        showStatus(result.receipt ? 'Mensaje confirmado. Se asignó el boleto base.' : 'Cambios confirmados.');
-        showSavedMessage();
-        if (result.receipt) {
-          displayedGoldClaim = null;
-          showReceipt(result.receipt);
-        }
+        await Store.action('wall_submit', payload, true);
+        lastSubmitted = payload.message;
+        showStatus('Mensaje enviado. Quedó pendiente de revisión.');
       } catch (error) {
-        showStatus(error.message || 'No se pudo confirmar el mensaje.', true);
+        showStatus(error.message || 'No se pudo enviar el mensaje a revisión.', true);
         retry.hidden = false;
       } finally {
         saving = false;
         updateControls();
+      }
+    });
+
+    return function updateReviewedMessage(submission, result, verified) {
+      if (selected?.cedula !== submission.cedula || loading || saving) return;
+      const draft = message.value.trim();
+      const canRefresh = draft === savedMessage || draft === lastSubmitted || (!draft && !savedMessage);
+      if (lastSubmitted === submission.message) lastSubmitted = null;
+      if (verified) {
+        savedMessage = submission.message;
+        if (canRefresh) showSavedMessage();
+      }
+      if (canRefresh || draft === submission.message) {
+        showStatus(result.status === 'approved' ? 'Mensaje aprobado y publicado.' : 'Mensaje descartado.');
+      }
+      updateControls();
+    };
+  }
+
+  function renderWallQueue(state) {
+    const pending = state.wallPending || [];
+    UI.renderWhenChanged('wall-review-list', [pending, state.sealed, [...wallReviewing]], function (list) {
+      list.innerHTML = pending.map(function (entry) {
+        const identity = entry.accredited ? entry.nombre + ' · ' + entry.cedula :
+          entry.cedula ? 'Acreditación pendiente · ' + entry.cedula : 'Sin cédula';
+        const disabled = wallReviewing.has(entry.id) ? ' disabled' : '';
+        const canVerify = entry.accredited && !state.sealed;
+        const approvalLabel = canVerify ? 'Aprobar sin boleto' : 'Aprobar';
+        return `<article class="timeline-step wall-review-entry" data-wall-id="${esc(entry.id)}">
+          <p class="hint">${esc(identity)}</p>
+          <p class="wall-message-text">${esc(entry.message)}</p>
+          <div class="row">
+            ${canVerify ? '<button class="btn small primary" type="button" data-wall-decision="verify"' + disabled + '>Verificar y aprobar</button>' : ''}
+            <button class="btn small" type="button" data-wall-decision="approve"${disabled}>${approvalLabel}</button>
+            <button class="btn small ghost" type="button" data-wall-decision="reject"${disabled}>Descartar</button>
+          </div>
+        </article>`;
+      }).join('') || '<p class="empty">Aún no hay mensajes pendientes.</p>';
+    });
+  }
+
+  function setupWallReview(updateEditor) {
+    const feedback = byId('wall-review-status');
+    byId('wall-review-list').addEventListener('click', async function (event) {
+      const button = event.target.closest('[data-wall-decision]');
+      const entry = button && (Store.get().wallPending || []).find(function (item) {
+        return item.id === button.closest('[data-wall-id]').dataset.wallId;
+      });
+      if (!entry || wallReviewing.has(entry.id)) return;
+      const action = button.dataset.wallDecision;
+      const verified = action === 'verify';
+      if (verified && !await UI.confirm({
+        title: 'Confirmar identidad y aprobar',
+        message: 'Verifica la credencial del estudiante y confirma que este sea su mensaje. Si aún le falta el boleto base, se asignará al aprobar.',
+        accept: 'Confirmar y aprobar'
+      })) return;
+      wallReviewing.add(entry.id);
+      renderWallQueue(Store.get());
+      feedback.classList.remove('pin-error');
+      feedback.textContent = 'Guardando revisión…';
+      try {
+        const result = await Store.action('wall_review', { id: entry.id, decision: action === 'reject' ? 'reject' : 'approve', verified }, true);
+        if (result.receipt) showReceipt(result.receipt);
+        feedback.textContent = result.status === 'rejected' ? 'Mensaje descartado.' :
+          result.receipt ? 'Mensaje publicado. Se asignó el boleto base.' : 'Mensaje publicado.';
+        updateEditor(entry, result, verified);
+      } catch (error) {
+        feedback.classList.add('pin-error');
+        feedback.textContent = error.message;
+      } finally {
+        wallReviewing.delete(entry.id);
+        renderWallQueue(Store.get());
       }
     });
   }
@@ -528,8 +603,8 @@
       return;
     }
     await Store.init('recepcion');
-    const setup = operation?.setup || setupWallEditor;
-    setup();
+    if (operation) operation.setup();
+    else setupWallReview(setupWallEditor());
     Store.subscribe(operation ? renderOperation : renderOverview);
     byId('panel').hidden = false;
     if (!operation) {

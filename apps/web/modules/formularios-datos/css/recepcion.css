@@ -25,6 +25,8 @@
 .reception-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .reception-fields > .btn { margin-top: .5rem; }
 .wall-message { min-height: 8rem; }
+.wall-review-entry { display: block; }
+.wall-review-entry > p { margin: 0 0 .6rem; }
 .donor-dialog { width: min(28rem, calc(100% - 2rem)); margin: auto; color: var(--text); }
 .donor-dialog h2 { margin: 0 0 .5rem; font-size: 1.3rem; }
 .donor-dialog::backdrop { background: #061b2ac4; }
