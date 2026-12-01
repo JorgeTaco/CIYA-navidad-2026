@@ -16,7 +16,15 @@
       href: 'recepcion.html',
       symbol: 'groups',
       actor: 'Equipo de Recepción (Industrial)',
-      description: 'Muro de la Empatía, donaciones por carrera, canje de QR Dorados y cierre de recepción.'
+      description: 'Muro de la Empatía, donaciones por carrera y cierre de recepción.'
+    },
+    canje: {
+      id: 'canje',
+      label: 'Canje de QR Dorados',
+      href: 'canje.html',
+      symbol: 'qr_code_scanner',
+      requiredRole: 'recepcion',
+      description: 'Validación de códigos de canje y asignación de boletos.'
     },
     escenario: {
       id: 'escenario',
@@ -37,7 +45,7 @@
       description: 'Moderación y exportación de Deseos 2027, puertas decoradas, puntajes y QR Dorados.'
     }
   };
-  const staffPanels = ['recepcion', 'escenario', 'admin'];
+  const staffPanels = ['recepcion', 'canje', 'escenario', 'admin'];
   const sessionMenuHref = 'index.html#acceso-panels';
   const sessionReturnLabel = 'Volver a Sesión activa';
   let lastNavActive = '';
@@ -79,7 +87,7 @@
     if (!Store.configured()) return showConfigRequired(title);
     if (Store.hasSession()) {
       try {
-        await Store.authorize(scope);
+        await Store.authorize(PANELS[scope]?.requiredRole || scope);
         await Store.myRoles().catch(function () {});
         if (!Store.hasSession()) return redirectToLogin(scope);
         Store.onAccountChange(function () { redirectToLogin(scope); });
@@ -119,8 +127,8 @@
       overlay.className = 'pin-overlay';
       const allowedLinks = staffPanelsFor(info.roles).length > 1
         ? '<a class="btn primary" href="' + sessionMenuHref + '">' + sessionReturnLabel + '</a>'
-        : info.roles.map(function (role) {
-          const panel = PANELS[role];
+        : staffPanelsFor(info.roles).map(function (id) {
+          const panel = PANELS[id];
           return panel ? '<a class="btn primary" href="' + panel.href + '">Ir a ' + escapeHtml(panel.label) + '</a>' : '';
         }).join('');
       overlay.innerHTML =
@@ -512,9 +520,9 @@
     cronograma: ['cronograma.html', 'Cronograma', 'schedule'],
     sesion: [sessionMenuHref, 'Sesión activa', 'dashboard']
   };
-  staffPanels.forEach(function (role) {
-    const panel = PANELS[role];
-    navItems[role] = [panel.href, panel.label, panel.symbol];
+  staffPanels.forEach(function (id) {
+    const panel = PANELS[id];
+    navItems[id] = [panel.href, panel.label, panel.symbol];
   });
 
   function icon(name) {
@@ -534,7 +542,7 @@
   }
 
   function staffPanelsFor(roles) {
-    return staffPanels.filter(function (role) { return roles.includes(role); });
+    return staffPanels.filter(function (id) { return roles.includes(PANELS[id].requiredRole || id); });
   }
 
   function buildNavLinks(roles, active, isLocal) {
@@ -783,6 +791,7 @@
     bindStudentDocument,
     bindIntegerInput,
     panels: PANELS,
+    staffPanelsFor,
     icon: icon,
     escapeHtml: escapeHtml,
     toast: toast,

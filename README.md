@@ -50,6 +50,7 @@ Abre estas URL y comprueba que cargan:
 | `http://127.0.0.1:8000/qr.html` | Ruta de Códigos QR |
 | `http://127.0.0.1:8000/cronograma.html` | Programa del evento |
 | `http://127.0.0.1:8000/recepcion.html` | Recepción Solidaria (pide cuenta) |
+| `http://127.0.0.1:8000/canje.html` | Mesa de canje de QR Dorados (pide cuenta de Recepción) |
 | `http://127.0.0.1:8000/escenario.html` | Pantalla gigante (pide cuenta) |
 | `http://127.0.0.1:8000/admin.html` | Administración (pide cuenta) |
 
@@ -372,7 +373,7 @@ Al final están **Abrir Modo Linterna** e **Ir al Buzón 2027**.
 
 ## 3. Recepción Solidaria
 
-Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **Recepción**. La barra de operaciones ofrece **Resumen** (`recepcion.html`), **Muro** (`?modo=muro`), **Donar** (`?modo=donar`) y **Canjear** (`?modo=canjear`).
+Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **Recepción**. En **Sesión activa**, elige **Recepción** para abrir el Muro, el resumen y las donaciones, o **Canje de QR Dorados** para la mesa encargada del canje.
 
 ### 3.1 Acreditar
 
@@ -380,7 +381,7 @@ Cada estudiante completa su acreditación en [la portada del Portal](apps/web/po
 
 ### 3.2 Confirmar o corregir el mensaje del Muro
 
-1. En **Recepción**, abre **Muro**.
+1. En **Recepción → Inicio**, usa la sección **Muro de la Empatía**.
 2. Busca por **Cédula o nombre del estudiante** desde el primer dígito o letra y elige el resultado. La ficha muestra nombre, cédula, carrera y ciclo. Usa **Cambiar estudiante** si hace falta.
 3. Escribe el texto en **Mensaje verificado** (hasta 140 caracteres).
 4. Pulsa **Guardar mensaje**. Confirmación: *Mensaje guardado y boleto base asignado.* o *Mensaje actualizado.*
@@ -396,7 +397,7 @@ Cada estudiante completa su acreditación en [la portada del Portal](apps/web/po
 
 ### 3.4 Canjear un QR Dorado
 
-1. En **Validar QR Dorado**, escribe los diez caracteres que aparecen en la captura, por ejemplo `A7D409BC82`.
+1. En **Sesión activa → Canje de QR Dorados**, escribe los diez caracteres que aparecen en la captura, por ejemplo `A7D409BC82`.
 2. En **Cédula del estudiante**, escribe los primeros dígitos para ver coincidencias de personas acreditadas. Selecciona un resultado para completar la cédula o escribe los 10 dígitos manualmente. La búsqueda usa la migración `0027`.
 3. Marca **Captura del QR Dorado, credencial estudiantil y juego limpio verificados**.
 4. Pulsa **Validar y asignar 3 boletos**.
@@ -525,7 +526,7 @@ Aplica la migración `0028` al publicar para que el orden y la nómina se consul
 1. En la misma sección, **Reiniciar un QR Dorado** (habilitado con la migración `0017` mientras Recepción esté abierta).
 2. En el diálogo *Reiniciar un QR Dorado*, elige el QR en **QR Dorado** (los disponibles no se pueden elegir) y revisa el aviso de boletos que se retirarán.
 3. Pulsa **Confirmar reinicio**. Confirmación: *QR Dorado N reiniciado. Se retiraron X boletos. Vuelve a escanear el QR impreso.*
-4. En Recepción el QR vuelve a aparecer como **Sin canjear**; pide al estudiante que escanee de nuevo y valida su identidad.
+4. En la mesa de **Canje de QR Dorados**, el QR vuelve a aparecer como **Sin canjear**. Pide al estudiante que escanee de nuevo y valida su identidad.
 
 ---
 
@@ -654,6 +655,7 @@ CIYA-navidad-2026/
    ├─ qr.html                      # ruta QR y QR Dorados
    ├─ cronograma.html
    ├─ recepcion.html
+   ├─ canje.html
    ├─ escenario.html
    ├─ admin.html
    └─ modules/

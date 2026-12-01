@@ -7,14 +7,14 @@
   const value = function (id) { return byId(id).value.trim(); };
   const checked = function (id) { return byId(id).checked; };
   const operations = [
-    { id: 'muro', label: 'Muro', title: 'Muro de la Empatía', template: wallTemplate, setup: setupWallEditor },
-    { id: 'donar', label: 'Donar', title: 'Registrar una donación', template: donationTemplate, setup: setupDonation },
-    { id: 'canjear', label: 'Canjear', title: 'Validar QR Dorado', template: goldTemplate, setup: setupGold }
+    { id: 'donar', title: 'Registrar una donación', template: donationTemplate, setup: setupDonation },
+    { id: 'canjear', title: 'Canje de QR Dorados', template: goldTemplate, setup: setupGold }
   ];
+  const scope = byId('recepcion-root').dataset.panel || 'recepcion';
+  const isGoldDesk = scope === 'canje';
   const params = new URLSearchParams(location.search);
-  const requestedMode = params.get('modo');
-  const mode = requestedMode === 'acreditar' ? 'muro' : requestedMode;
-  const operation = operations.find(function (item) { return item.id === mode; });
+  const mode = params.get('modo');
+  const operation = operations.find(function (item) { return item.id === (isGoldDesk ? 'canjear' : mode); });
   let displayedGoldClaim;
   let changingReception = false;
 
@@ -96,11 +96,10 @@
   }
 
   function navigationTemplate() {
-    const links = [{ href: 'recepcion.html', label: 'Resumen', active: !operation }].concat(
-      operations.map(function (item) {
-        return { href: 'recepcion.html?modo=' + item.id, label: item.label, active: item === operation };
-      })
-    );
+    const links = [
+      { href: 'recepcion.html', label: 'Inicio', active: !operation },
+      { href: 'recepcion.html?modo=donar', label: 'Donar', active: operation?.id === 'donar' }
+    ];
     return `<nav class="reception-nav" aria-label="Operaciones de recepción">
       ${links.map(function (link) {
         return '<a class="btn ' + (link.active ? 'primary' : 'ghost') + '" href="' + link.href + '"' +
@@ -109,13 +108,13 @@
     </nav>`;
   }
 
-  function operationTemplate() {
+  function workspaceTemplate(content, headingId) {
     return `
       <div class="card" id="reception-sealed" role="status" hidden>
-        <p>Recepción está sellada. Puedes abrirla de nuevo desde <a href="recepcion.html">Resumen</a>.</p>
+        <p>Recepción está sellada.</p>
       </div>
-      <section class="reception-workspace" id="reception-workspace" aria-labelledby="reception-title">
-        ${operation.template()}
+      <section class="reception-workspace" id="reception-workspace" aria-labelledby="${headingId}">
+        ${content}
       </section>
       <section class="card receipt-card" id="receipt-card" aria-labelledby="receipt-heading" hidden>
         <h2 id="receipt-heading">Último comprobante</h2>
@@ -125,6 +124,10 @@
 
   function overviewTemplate() {
     return `
+      <section id="muro" aria-labelledby="wall-heading">
+        <div class="section-head"><h2 id="wall-heading" tabindex="-1">Muro de la Empatía</h2></div>
+        ${workspaceTemplate(wallTemplate(), 'wall-heading')}
+      </section>
       <section class="section">
         <div class="section-head"><div><span class="kicker">En vivo</span><h2>Copa Solidaria Inter-Carreras</h2></div><button class="btn small" id="export-ranking">Descargar ranking CSV</button></div>
         <div class="card" id="ranking-recepcion"></div>
@@ -149,8 +152,8 @@
       </div>
       <div id="locked" hidden><p class="empty">Inicia sesión con una cuenta de recepción.</p></div>
       <div id="panel" hidden>
-        ${navigationTemplate()}
-        ${operation ? operationTemplate() : overviewTemplate()}
+        ${isGoldDesk ? '' : navigationTemplate()}
+        ${operation ? workspaceTemplate(operation.template(), 'reception-title') : overviewTemplate()}
       </div>`;
   }
 
@@ -201,6 +204,7 @@
   }
 
   function renderOverview(state) {
+    renderOperation(state);
     UI.renderWhenChanged('ranking-recepcion', state.ranking, function (element) {
       if (state.ranking.length) UI.renderRanking('ranking-recepcion', Store.ranking(), UI.careerRecordsAction);
       else element.textContent = 'Marcador aún no disponible.';
@@ -228,7 +232,7 @@
     byId('reception-sealed').hidden = !sealed;
     const registerDialog = byId('don-register');
     if (sealed && registerDialog?.open) registerDialog.close();
-    if (operation.id === 'canjear') {
+    if (isGoldDesk) {
       const claims = state.qrClaims;
       UI.renderWhenChanged('estado-dorados', claims.map(function (gold) { return [gold.slot, gold.canjeado]; }), function (element) {
         element.innerHTML = claims.map(function (gold) {
@@ -479,25 +483,33 @@
   }
 
   async function init() {
+    if (!isGoldDesk && mode === 'canjear') {
+      location.replace('canje.html');
+      return;
+    }
+    if (!isGoldDesk && (mode === 'muro' || mode === 'acreditar')) {
+      location.replace('recepcion.html#muro');
+      return;
+    }
     if (!Store.configured()) {
       location.replace('index.html');
       return;
     }
     mount();
-    UI.initNav('recepcion');
-    if (!await UI.requireAccount('recepcion', 'Panel de recepción')) {
+    UI.initNav(scope);
+    if (!await UI.requireAccount(scope, isGoldDesk ? 'Canje de QR Dorados' : 'Panel de recepción')) {
       byId('locked').hidden = false;
       return;
     }
     await Store.init('recepcion');
-    if (operation) {
-      operation.setup();
-      Store.subscribe(renderOperation);
-    } else {
-      Store.subscribe(renderOverview);
-    }
+    const setup = operation?.setup || setupWallEditor;
+    setup();
+    Store.subscribe(operation ? renderOperation : renderOverview);
     byId('panel').hidden = false;
-    if (!operation) setupOverview();
+    if (!operation) {
+      setupOverview();
+      if (location.hash === '#muro') byId('wall-heading').focus();
+    }
   }
 
   window.CIYA_RECEPCION = { mount, init };

@@ -79,14 +79,15 @@
   }
 
   function destinationFor(roles) {
+    const modules = UI.staffPanelsFor(roles);
     const params = new URLSearchParams(location.search);
     const requested = params.get('next');
-    if (requested && roles.includes(requested) && UI.panels[requested]) {
+    if (modules.includes(requested)) {
       const query = new URLSearchParams(params.get('panelQuery') || '').toString();
       return UI.panels[requested].href + (query ? '?' + query : '');
     }
-    if (roles.length === 1 && UI.panels[roles[0]]) {
-      return UI.panels[roles[0]].href;
+    if (modules.length === 1) {
+      return UI.panels[modules[0]].href;
     }
     return null;
   }
@@ -99,9 +100,8 @@
     byId('acceso-panels').hidden = false;
     byId('acceso-user').textContent = info.email;
     byId('acceso-user').hidden = !info.email;
-    byId('acceso-role-cards').innerHTML = info.roles.map(function (role) {
-      const panel = UI.panels[role];
-      if (!panel) return '';
+    byId('acceso-role-cards').innerHTML = UI.staffPanelsFor(info.roles).map(function (id) {
+      const panel = UI.panels[id];
       return '<a class="card-link access-panel-link" href="' + panel.href + '">' +
         '<span class="feature-icon">' + UI.icon(panel.symbol) + '</span>' +
         '<div><h3>' + esc(panel.label) + '</h3><p>' + esc(panel.description) + '</p></div>' +

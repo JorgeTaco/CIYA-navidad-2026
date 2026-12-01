@@ -197,9 +197,10 @@ test('initNav oculta pestañas de otros roles en asistente, recepción y modo lo
     storedRoles: { email: 'recepcion@example.test', roles: ['recepcion'], mode: 'staff' }
   });
   assert.deepEqual(Array.from(recepcion.store.sessionRoles()), ['recepcion']);
+  assert.deepEqual(Array.from(recepcion.ui.staffPanelsFor(['recepcion'])), ['recepcion', 'canje']);
   recepcion.ui.initNav('recepcion');
-  assert.match(recepcion.roleLinksEl.innerHTML, /recepcion\.html/);
-  assert.doesNotMatch(recepcion.roleLinksEl.innerHTML, /portal\.html|qr\.html|escenario\.html|admin\.html/);
+  assert.match(recepcion.roleLinksEl.innerHTML, /index\.html#acceso-panels/);
+  assert.doesNotMatch(recepcion.roleLinksEl.innerHTML, /canje\.html|portal\.html|qr\.html|escenario\.html|admin\.html/);
   assert.equal(recepcion.statusEl.textContent, 'Sin sincronización');
 
   const localStage = loadShared();
@@ -236,6 +237,23 @@ test('los paneles sin sesión de organización llevan al login de la portada', a
   assert.equal(target.searchParams.get('modo'), 'acceso');
   assert.equal(target.searchParams.get('next'), 'recepcion');
   assert.equal(target.searchParams.get('panelQuery'), '?modo=canjear');
+
+  const canje = loadShared();
+  assert.equal(await canje.ui.requireAccount('canje', 'Canje de QR Dorados'), false);
+  assert.deepEqual(canje.redirects, ['index.html?modo=acceso&next=canje']);
+});
+
+test('el panel separado de Canje valida el acceso con el rol de Recepción', async () => {
+  const authorized = loadShared({
+    storedSession: { access_token: 'token', expires_at: 4102444800 },
+    respond(url) {
+      return Response.json(url.endsWith('/ciya_my_roles') ? { roles: ['recepcion'] } : true);
+    }
+  });
+  assert.equal(await authorized.ui.requireAccount('canje', 'Canje de QR Dorados'), true);
+  assert.match(authorized.network[0][0], /ciya_access$/);
+  assert.deepEqual(JSON.parse(authorized.network[0][1].body), { panel: 'recepcion' });
+  assert.deepEqual(Array.from(authorized.ui.staffPanelsFor(['escenario', 'admin'])), ['escenario', 'admin']);
 });
 
 test('una sesión con varios roles vuelve al selector desde cualquier panel autorizado', () => {
@@ -244,7 +262,7 @@ test('una sesión con varios roles vuelve al selector desde cualquier panel auto
     storedRoles: { email: 'organizacion@example.test', roles: ['recepcion', 'escenario', 'admin'], mode: 'staff' }
   });
 
-  for (const panel of ['recepcion', 'escenario', 'admin']) {
+  for (const panel of ['recepcion', 'canje', 'escenario', 'admin']) {
     ui.initNav(panel);
     assert.match(roleLinksEl.innerHTML, /href="index\.html#acceso-panels"/);
     assert.match(roleLinksEl.innerHTML, /Volver a Sesión activa/);
