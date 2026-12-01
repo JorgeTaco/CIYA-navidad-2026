@@ -15,7 +15,7 @@ test('Administración ya no muestra el importador de la primera versión', () =>
   assert.doesNotMatch(admin, /legacy-file|legacy-preview|legacy-apply|legacy-report/);
   assert.doesNotMatch(admin, /function setupImport/);
   assert.doesNotMatch(admin, /setupImport\(\)/);
-  assert.match(admin, /setupWishReview\(\)/);
+  assert.doesNotMatch(admin, /setupWishReview\(\)/);
   assert.match(admin, /gold-print-grid/);
 });
 

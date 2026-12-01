@@ -41,11 +41,21 @@
       shortLabel: 'Administración',
       href: 'admin.html',
       symbol: 'admin_panel_settings',
-      actor: 'Docentes Organizadores y Asociación (Curadores)',
-      description: 'Moderación y exportación de Deseos 2027, puertas decoradas, puntajes y QR Dorados.'
+      actor: 'Docentes Organizadores y Asociación (Jurado)',
+      description: 'Evaluación de puertas decoradas, villancicos, puntajes y QR Dorados.'
+    },
+    deseos: {
+      id: 'deseos',
+      label: 'Deseos 2027',
+      shortLabel: 'Deseos',
+      href: 'deseos.html',
+      symbol: 'auto_stories',
+      actor: 'Curaduría del Buzón (persona designada)',
+      requiredRole: 'deseos',
+      description: 'Aprobación, descarte y exportación de los mensajes del Buzón “Compilando Deseos 2027”.'
     }
   };
-  const staffPanels = ['recepcion', 'canje', 'escenario', 'admin'];
+  const staffPanels = ['recepcion', 'canje', 'escenario', 'admin', 'deseos'];
   const sessionMenuHref = 'index.html#acceso-panels';
   const sessionReturnLabel = 'Volver a Sesión activa';
   let lastNavActive = '';

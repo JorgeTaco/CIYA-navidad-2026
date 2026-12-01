@@ -51,6 +51,7 @@ Abre estas URL y comprueba que cargan:
 | `http://127.0.0.1:8000/cronograma.html` | Programa del evento |
 | `http://127.0.0.1:8000/recepcion.html` | Recepción Solidaria (pide cuenta) |
 | `http://127.0.0.1:8000/canje.html` | Mesa de canje de QR Dorados (pide cuenta de Recepción) |
+| `http://127.0.0.1:8000/deseos.html` | Curaduría del Buzón 2027 (pide cuenta con rol **Deseos 2027**) |
 | `http://127.0.0.1:8000/escenario.html` | Pantalla gigante (pide cuenta) |
 | `http://127.0.0.1:8000/admin.html` | Administración (pide cuenta) |
 
@@ -87,14 +88,14 @@ bash scripts/migrate.sh --status   # comparar local vs remoto
 bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
 ```
 
-**3.4 Verificar que quedaron 39/39.** En Supabase → SQL Editor:
+**3.4 Verificar que quedaron 40/40.** En Supabase → SQL Editor:
 
 ```sql
 select version from supabase_migrations.schema_migrations order by version;
 select count(*) as aplicadas from supabase_migrations.schema_migrations;
 ```
 
-✅ Esperado: versiones `0001` a `0039` y `aplicadas = 39`.
+✅ Esperado: versiones `0001` a `0040` y `aplicadas = 40`.
 
 > Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
 
@@ -141,6 +142,7 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0037_canje_qr_con_codigo_visible.sql` | Canje de los QR Dorados con los diez caracteres visibles en la captura |
 | `0038_muro_publico_revisado.sql` | Envío público, revisión y publicación de mensajes del Muro de la Empatía |
 | `0039_muro_solo_personas_acreditadas.sql` | Cédula acreditada obligatoria para enviar y publicar mensajes del Muro |
+| `0040_rol_deseos_buzon.sql` | Rol propio para la curaduría del Buzón y panel separado de Deseos 2027 |
 
 **3.6 Desplegar la función de correo.**
 
@@ -153,7 +155,7 @@ supabase functions deploy ciya-receipts
 
 Los **asistentes no necesitan cuenta**. Solo el personal de organización.
 
-**4.1 Crear el usuario.** En Supabase → **Authentication → Users → Add user**, crea una cuenta con correo y contraseña para cada persona de Recepción, Escenario o Administración.
+**4.1 Crear el usuario.** En Supabase → **Authentication → Users → Add user**, crea una cuenta con correo y contraseña para cada persona de Recepción, Escenario, Administración o curaduría del Buzón.
 
 **4.2 Asignar el rol.** En SQL Editor, ejecuta una de estas según el panel que debe abrir (sustituye el correo):
 
@@ -169,6 +171,10 @@ select id, 'escenario' from auth.users where email = '<correo-del-organizador>';
 -- Administración
 insert into ciya.roles (user_id, panel)
 select id, 'admin' from auth.users where email = '<correo-del-organizador>';
+
+-- Deseos 2027 (curaduría del Buzón; persona designada)
+insert into ciya.roles (user_id, panel)
+select id, 'deseos' from auth.users where email = '<correo-del-curador>';
 ```
 
 Una misma cuenta puede tener varios roles; repite las sentencias que hagan falta.
@@ -185,7 +191,7 @@ order by u.email, r.panel;
 **4.4 Probar el ingreso.** Al pie del Portal, pulsa **Acceso de organización**. En el formulario, escribe tu correo y contraseña y pulsa **Iniciar sesión**. El equipo puede guardar el enlace en favoritos. [Acceso de organización](https://jorgetaco.github.io/CIYA-navidad-2026/index.html?modo=acceso#acceso-login)
 
 - Con un solo rol entra directo a su panel.
-- Con varios roles aparece **Sesión activa** y la opción **Elige un módulo** con las tarjetas **Portal**, **Recepción**, **Escenario** y **Administración**.
+- Con varios roles aparece **Sesión activa** y la opción **Elige un módulo** con las tarjetas **Portal**, **Recepción**, **Escenario**, **Administración** y **Deseos 2027**. Esta última solo aparece si la cuenta tiene el rol `deseos`.
 - Si el correo no existe o la contraseña está mal, el error aparece bajo el formulario.
 - Si la cuenta existe pero no tiene rol: *Esta cuenta no tiene un rol de organización asignado.*
 - Si intentas abrir un panel sin permiso: *Acceso restringido por rol* y botones para ir a un panel permitido o **Cambiar de cuenta**.
@@ -341,7 +347,7 @@ Entrar con **Buzón Digital 2027** en el portal, con **Ir al Buzón 2027** en `q
 3. Pulsa **Enviar al buzón**. Confirmación: *Frase enviada a curaduría.*
 4. **Frases aprobadas** muestra las últimas tres con formato *«frase» — nombre*.
 
-📍 La frase **no aparece de inmediato** en pantalla grande: primero debe ser aprobada en **Administración → Buzón «Compilando Deseos 2027» → Aprobar**. Después se proyecta en **Escenario → Deseos 2027**.
+📍 La frase **no aparece de inmediato** en pantalla grande: primero debe ser aprobada por la persona a cargo en **Deseos 2027 → Buzón «Compilando Deseos 2027» → Aprobar** (panel independiente de Administración). Después se proyecta en **Escenario → Deseos 2027**.
 
 Aplica las migraciones pendientes hasta `0027` antes de publicar este formulario. La búsqueda del
 Buzón filtra por nombre y devuelve hasta ocho coincidencias con el nombre y un
@@ -450,7 +456,7 @@ Muestra la **Copa Solidaria Inter-Carreras** con puesto, carrera, puntos, juguet
 2. La lista muestra *«frase» — nombre*. Si no hay: *No hay frases aprobadas todavía*.
 3. En proyección se ve **Compilando / Deseos 2027** con la frase y *nombre · rol · carrera*.
 
-📍 Las frases llegan desde **Administración → Buzón «Compilando Deseos 2027»** y fueron escritas en el portal o en el QR de la Zona Instagrameable.
+📍 Las frases llegan desde **Deseos 2027 → Buzón «Compilando Deseos 2027»** (curaduría separada) y fueron escritas en el portal o en el QR de la Zona Instagrameable.
 
 ### 4.5 Encendido 5 en 1
 
@@ -489,11 +495,11 @@ Muestra la **Copa Solidaria Inter-Carreras** con puesto, carrera, puntos, juguet
 
 ---
 
-## 5. Administración
+## 5. Administración y curaduría del Buzón
 
-Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **admin**. El panel abre **Curaduría y Evaluación**.
+### 5.1 Buzón «Compilando Deseos 2027» (panel separado)
 
-### 5.1 Buzón «Compilando Deseos 2027»
+Pulsa **Acceso de organización** al pie del Portal y elige **Deseos 2027** en **Sesión activa**. Solo aparece si la cuenta tiene el rol `deseos`; es un panel independiente de **Administración** y lo maneja la persona designada para el Buzón.
 
 1. Filtros: **Pendientes (N)** (por defecto), **Aprobados** y **Todos**.
 2. Busca por **Buscar por nombre o frase** (sin tildes ni mayúsculas).
@@ -502,14 +508,18 @@ Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **a
 5. Pulsa **Descartar** y confirma en el diálogo *Descartar mensaje* → **Descartar mensaje**.
 6. Exportaciones: **Exportar aprobados CSV** (`ciya2026-deseos-aprobados.csv`) y **Exportar todos CSV** (`ciya2026-deseos-todos.csv`). Columnas: Nombre, Rol, Carrera/Área, Frase, Estado, Fecha.
 
-### 5.2 Evaluación de Puertas Decoradas
+### 5.2 Administración (jurado)
+
+Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **admin**. El panel abre **Curaduría y Evaluación** con puertas decoradas, villancicos y QR Dorados. La aprobación de deseos ya no está aquí: está en **Deseos 2027** con el rol `deseos`.
+
+### 5.3 Evaluación de Puertas Decoradas
 
 1. Elige **Carrera evaluada**.
 2. Llena **Creatividad e identidad de carrera (0–30)**, **Sostenibilidad y uso de reciclaje (0–30)**, **Estética, impacto visual y acabado (0–25)** y **Trabajo en equipo y cumplimiento de normas (0–15)**. El total aparece como *Total: N / 100*.
 3. Escribe **Observaciones** (hasta 400 caracteres) y pulsa **Guardar evaluación**.
 4. **Resultado de puertas** muestra el orden con barras por carrera y las observaciones.
 
-### 5.3 Villancicos
+### 5.4 Villancicos
 
 1. En **Orden de presentación**, revisa los grupos ordenados por turno. **Ver ficha** muestra el representante, la carrera, el ciclo, la modalidad, la obra musical y la nómina de integrantes.
 2. Pulsa **Descargar inscritos en Excel** para obtener `ciya2026-villancicos-inscritos.xlsx`. La hoja **Inscritos** incluye una fila por grupo con el turno, el nombre, el representante, la carrera, el ciclo, la modalidad, la obra musical, el número de integrantes y sus nombres.
@@ -517,7 +527,7 @@ Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **a
 
 Aplica la migración `0028` al publicar para que el orden y la nómina se consulten desde los paneles autorizados. El portal público recibe el total de grupos.
 
-### 5.4 Impresión privada de los QR Dorados
+### 5.5 Impresión privada de los QR Dorados
 
 1. En **Impresión privada de los QR Dorados** verás **QR Dorado 1**, **2** y **3**. Cada QR codifica `qr.html#dorado=<secreto>` y sale de la base de datos; **mantén privado este listado**.
 2. Pulsa **Imprimir QR Dorados**. La impresión se abre con un QR por hoja A4.
@@ -649,7 +659,7 @@ CIYA-navidad-2026/
 │  ├─ check-structure.py
 │  └─ local-stage.py               # consola local sin red (puerto 8080)
 ├─ supabase/
-│  ├─ migrations/                  # 0001 … 0039 (históricas; no borrar)
+│  ├─ migrations/                  # 0001 … 0040 (históricas; no borrar)
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización
@@ -658,10 +668,11 @@ CIYA-navidad-2026/
    ├─ cronograma.html
    ├─ recepcion.html
    ├─ canje.html
+   ├─ deseos.html                  # curaduría separada del Buzón 2027
    ├─ escenario.html
    ├─ admin.html
    └─ modules/
-      ├─ formularios-datos/        # acceso, inscripciones, buzón, recepción, admin
+      ├─ formularios-datos/        # acceso, inscripciones, buzón, recepción, admin, deseos
       ├─ portal-linterna/          # portal, linterna, QR y media
       └─ pantalla-gigante/         # ranking, villancicos, encendido, ruleta, respaldo
 ```

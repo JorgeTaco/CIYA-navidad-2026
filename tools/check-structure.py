@@ -15,6 +15,7 @@ ENTRY_POINTS = {
     ),
     "recepcion.html": ("modules/formularios-datos/js/recepcion.js",),
     "canje.html": ("modules/formularios-datos/js/recepcion.js",),
+    "deseos.html": ("modules/formularios-datos/js/deseos.js",),
     "escenario.html": (
         "shared/js/sound.js", "modules/pantalla-gigante/js/draw.js", "modules/pantalla-gigante/js/ruleta.js",
         "modules/pantalla-gigante/js/encendido.js", "modules/pantalla-gigante/js/escenario.js",

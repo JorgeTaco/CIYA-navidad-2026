@@ -2,16 +2,13 @@
 .gold-print-card { min-width: 0; text-align: center; }
 .gold-print-card .qr-svg { display: block; width: min(10rem, 100%); height: auto; margin-inline: auto; }
 
-.wish-filters { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
-.wish-search { flex: 1 1 13rem; max-width: 23rem; }
-
-:is(.discard-wish-dialog, .gold-reset-dialog) {
+.gold-reset-dialog {
   width: min(26rem, calc(100% - 2rem));
   background: var(--surface-gradient);
   color: var(--text);
 }
-:is(.discard-wish-dialog, .gold-reset-dialog) h2 { margin: 0 0 .5rem; }
-:is(.discard-wish-dialog, .gold-reset-dialog)::backdrop { background: #061b2ac4; }
+.gold-reset-dialog h2 { margin: 0 0 .5rem; }
+.gold-reset-dialog::backdrop { background: #061b2ac4; }
 
 .villancico-scores { margin-top: 1rem; }
 .villancico-list { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }

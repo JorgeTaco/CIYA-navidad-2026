@@ -61,6 +61,7 @@ jobs:
           check_page 'bases.html' 'cronograma.html'
           check_page 'recepcion.html' 'id="recepcion-root"'
           check_page 'canje.html' 'data-panel="canje"'
+          check_page 'deseos.html' 'id="deseos-root"'
           check_page 'admin.html' 'id="admin-root"'
           check_page 'escenario.html' 'id="escenario-root"'
           check_page 'apps/web/qr.html' 'location.replace(target.href)'

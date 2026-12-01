@@ -1,0 +1,10 @@
+.wish-filters { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.wish-search { flex: 1 1 13rem; max-width: 23rem; }
+
+.discard-wish-dialog {
+  width: min(26rem, calc(100% - 2rem));
+  background: var(--surface-gradient);
+  color: var(--text);
+}
+.discard-wish-dialog h2 { margin: 0 0 .5rem; }
+.discard-wish-dialog::backdrop { background: #061b2ac4; }

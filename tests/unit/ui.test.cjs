@@ -256,6 +256,25 @@ test('el panel separado de Canje valida el acceso con el rol de Recepción', asy
   assert.deepEqual(Array.from(authorized.ui.staffPanelsFor(['escenario', 'admin'])), ['escenario', 'admin']);
 });
 
+test('el panel de Deseos 2027 valida el acceso con su propio rol', async () => {
+  const authorized = loadShared({
+    storedSession: { access_token: 'token', expires_at: 4102444800 },
+    respond(url) {
+      return Response.json(url.endsWith('/ciya_my_roles') ? { roles: ['deseos'] } : true);
+    }
+  });
+  assert.equal(await authorized.ui.requireAccount('deseos', 'Deseos 2027'), true);
+  assert.match(authorized.network[0][0], /ciya_access$/);
+  assert.deepEqual(JSON.parse(authorized.network[0][1].body), { panel: 'deseos' });
+  assert.deepEqual(Array.from(authorized.ui.staffPanelsFor(['deseos'])), ['deseos']);
+});
+
+test('el panel de Deseos sin sesión vuelve al login con next=deseos', async () => {
+  const anonymous = loadShared();
+  assert.equal(await anonymous.ui.requireAccount('deseos', 'Deseos 2027'), false);
+  assert.deepEqual(anonymous.redirects, ['index.html?modo=acceso&next=deseos']);
+});
+
 test('una sesión con varios roles vuelve al selector desde cualquier panel autorizado', () => {
   const { ui, roleLinksEl, logoutBtn } = loadShared({
     storedSession: { access_token: 'token', expires_at: 4102444800 },

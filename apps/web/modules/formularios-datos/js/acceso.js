@@ -31,7 +31,7 @@
             <span class="feature-icon">${UI.icon('admin_panel_settings')}</span>
             <div>
               <h2 id="access-staff">Acceso de organización</h2>
-              <p>Recepción, Escenario y Administración</p>
+              <p>Recepción, Escenario, Administración y Deseos 2027</p>
             </div>
           </div>
           <form id="form-acceso">

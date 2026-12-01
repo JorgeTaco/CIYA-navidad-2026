@@ -7,7 +7,7 @@ Supabase en `supabase/`. No hay servidor propio ni build.
 
 `shared/js/store.js` es el único módulo que llama a Supabase. Los demás usan:
 
-- `CIYA_STORE.init(panel)` con `public`, `qr`, `recepcion`, `escenario` o `admin`.
+- `CIYA_STORE.init(panel)` con `public`, `qr`, `recepcion`, `escenario`, `admin` o `deseos`.
 - `CIYA_STORE.action(accion, payload, privada)` para `wish`, `group`, `checkin`,
   `donate`, `redeem`, `seal`, `score`, `door` y `moderate`.
 - `CIYA_STORE.gold(secret)`, `CIYA_STORE.ranking()` y `CIYA_STORE.subscribe()`.
@@ -16,16 +16,20 @@ Supabase en `supabase/`. No hay servidor propio ni build.
   en el navegador con `xlsx.js`.
 
 Las RPC están definidas en `supabase/migrations/0002_rpc_read_write.sql`,
-`0005_role_discovery.sql`, `0006_ciclo.sql` y `0028_orden_villancicos_administracion.sql`. El acceso se controla con
+`0005_role_discovery.sql`, `0006_ciclo.sql`, `0028_orden_villancicos_administracion.sql`
+y `0040_rol_deseos_buzon.sql`. El acceso se controla con
 `ciya.roles`, `ciya_access(panel)` y `ciya_my_roles()`. La migración `0006`
-agrega el ciclo (Nivelación a 8vo) a acreditaciones y grupos inscritos.
+agrega el ciclo (Nivelación a 8vo) a acreditaciones y grupos inscritos. La
+`0040` añade el valor `deseos` a `ciya.roles.panel` y reserva la acción
+`moderate` para ese rol; Administración ya no aprueba deseos.
 
 | Vista | Datos que entrega `ciya_read` |
 | --- | --- |
 | Pública | Marcador de las cinco carreras, totales de participación, estado del cierre y deseos aprobados. |
 | Recepción | Hasta 30 registros recientes de acreditación y donación por lista, estado de los QR Dorados y de los últimos 100 comprobantes. |
 | Escenario | Grupos, evaluaciones, deseos aprobados y respaldo sellado con los boletos elegibles. |
-| Administración | Grupos, evaluaciones, deseos para moderar y enlaces privados de los QR Dorados. |
+| Administración | Grupos, evaluaciones y enlaces privados de los QR Dorados. Ya no recibe deseos pendientes. |
+| Deseos 2027 | Todos los deseos del Buzón para aprobar, descartar y exportar. |
 
 ## Cola de comprobantes
 
@@ -56,8 +60,8 @@ datos lo entrega.
 
 - Cada HTML funcional en `apps/web/` es un shell delgado con un punto de montaje:
   `#acceso-root` (`index.html`), `#portal-root` (`portal.html`), `#qr-root`,
-  `#recepcion-root`, `#admin-root`, `#escenario-root` y `#schedule-list`
-  (`cronograma.html`). Cada módulo renderiza su vista dinámica. El cronograma
+  `#recepcion-root`, `#admin-root`, `#deseos-root`, `#escenario-root` y
+  `#schedule-list` (`cronograma.html`). Cada módulo renderiza su vista dinámica. El cronograma
   toma los horarios de `CIYA_DATA.cronograma` y los agrupa por fase.
 - `index.html` abre el Portal. Con `?modo=acceso` autentica las cuentas de
   organización mediante `CIYA_STORE.loginAccount()` y muestra los paneles
@@ -68,8 +72,9 @@ datos lo entrega.
   para compartirlos entre pestañas. Las claves de reintento se guardan por pestaña.
 - `CIYA_PORTAL.mount()` crea además `#inscripciones-root` y `#buzon-root`, donde
   `CIYA_INSCRIPCIONES.init()` y `CIYA_BUZON.init()` colocan sus formularios.
-- `CIYA_RECEPCION.mount()` y `CIYA_ADMIN.mount()` renderizan sus paneles antes de
-  pedir cuenta y suscribirse al store.
+- `CIYA_RECEPCION.mount()`, `CIYA_ADMIN.mount()` y `CIYA_DESIOS.mount()` renderizan
+  sus paneles antes de pedir cuenta y suscribirse al store. El panel de deseos
+  usa `ciya_read('deseos')`, mientras Administración sigue leyendo `ciya_read('admin')`.
 - `CIYA_IGNITE.mount()` dibuja los controles de cuenta en `#encendido-root`,
   que `CIYA_STAGE.mount()` crea dentro del panel “Encendido 5 en 1”.
   `CIYA_IGNITE.setup()` configura el botón y la barra espaciadora.
@@ -90,6 +95,8 @@ estos requisitos y las dependencias de los puntos de montaje.
   `portal.js` se carga antes que `inscripciones.js` y `buzon.js`, para que
   `CIYA_PORTAL.mount()` cree `#inscripciones-root` y `#buzon-root` antes de que
   los formularios busquen esos contenedores.
+- `deseos.html`: `deseos.css` y `deseos.js` propios; comparte solo `config.js`,
+  `data.js`, `store.js` y `ui.js` con el resto de los paneles.
 - `escenario.html`: `encendido.js` antes que `escenario.js`, para que exista
   `CIYA_IGNITE` cuando `CIYA_STAGE.mount()` llame a `CIYA_IGNITE.mount()` y luego
   a `CIYA_IGNITE.setup()`.
