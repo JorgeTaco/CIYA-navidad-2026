@@ -86,14 +86,14 @@ bash scripts/migrate.sh --status   # comparar local vs remoto
 bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
 ```
 
-**3.4 Verificar que quedaron 31/31.** En Supabase → SQL Editor:
+**3.4 Verificar que quedaron 32/32.** En Supabase → SQL Editor:
 
 ```sql
 select version from supabase_migrations.schema_migrations order by version;
 select count(*) as aplicadas from supabase_migrations.schema_migrations;
 ```
 
-✅ Esperado: versiones `0001` a `0031` y `aplicadas = 31`.
+✅ Esperado: versiones `0001` a `0032` y `aplicadas = 32`.
 
 > Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
 
@@ -132,6 +132,7 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0029_registros_copa_por_carrera.sql` | Consulta privada de asistentes acreditados y donantes por carrera en Recepción |
 | `0030_registros_publicos_copa.sql` | Consulta pública de nombres y aportes por carrera en el Portal |
 | `0031_acreditacion_publica.sql` | Acreditación desde el Portal con comprobante por correo y validación de duplicados |
+| `0032_nombres_y_apellidos_acreditacion.sql` | Validación de dos nombres y dos apellidos para acreditarse desde el Portal |
 
 **3.6 Desplegar la función de correo.**
 
@@ -275,7 +276,7 @@ python3 tools/local-stage.py
 | Sección | Qué ves | De dónde sale |
 | --- | --- | --- |
 | **Métricas del evento** | Asistentes, Boletos registrados, Grupos participantes, Deseos aprobados | Datos de Supabase; muestra *En vivo*, *Última consulta* o *Métricas no disponibles* |
-| **Acreditación presencial** | Formulario de registro individual y comprobante por correo | Botón **Acreditarme** y formulario en la portada. Requiere la migración `0031` |
+| **Acreditación** | Formulario de registro individual y comprobante por correo | Formulario debajo de la cabecera de la portada. Requiere las migraciones `0031` y `0032` |
 | **Actividades centrales** | **Mar de Linternas**, **Ruta Tecnológica QR**, **Buzón Digital 2027**, **Villancicos CIYA** | Enlaces internos del portal |
 | **Registro para el Gran Sorteo** | 1 boleto por acreditación y mensaje confirmado del Muro, 2 por juguete, 1 por funda de caramelos y 3 por QR Dorado | Reglas del evento |
 | **Muro de la Empatía** | Instrucción para dejar el mensaje y pedir confirmación en Recepción | Mensajes acreditados en Recepción |
@@ -284,7 +285,9 @@ python3 tools/local-stage.py
 
 **Ver registros** abre un diálogo en la misma página del Portal sin iniciar sesión. **Registrados** muestra los nombres de los asistentes acreditados de la carrera. **Donantes** muestra quiénes aportaron a su favor y sus totales de juguetes, fundas y puntos. La consulta del Portal requiere la migración `0030`. Las cédulas, los ciclos y las fechas de acreditación se consultan en **Recepción**.
 
-Para acreditarte, pulsa **Acreditarme** en la portada. Ingresa tu nombre, cédula de 10 dígitos, carrera, ciclo y correo. Confirma que los datos te pertenecen y pulsa **Registrar mi acreditación**. Puedes registrarte sin iniciar sesión y en cualquier fecha mientras Recepción esté abierta. Cada cédula y correo admite una acreditación. El Portal confirma el registro y genera el comprobante por correo. Recepción confirma el mensaje del **Muro de la Empatía** para asignar el boleto base.
+En **Acreditación**, debajo de la cabecera del Portal, completa **Primer nombre**, **Segundo nombre**, **Primer apellido** y **Segundo apellido**. Escribe cada apellido compuesto en un solo campo, por ejemplo, «De la Cruz» o «García-López». El formulario conserva las tildes y los apóstrofes, y valida los cuatro campos antes de guardar el nombre completo.
+
+Ingresa tu cédula de 10 dígitos, carrera, ciclo y correo. Confirma que los datos te pertenecen y pulsa **Registrar mi acreditación**. Puedes registrarte sin iniciar sesión y en cualquier fecha mientras Recepción esté abierta. Cada cédula y correo admite una acreditación. El Portal confirma el registro y genera el comprobante por correo. Recepción confirma el mensaje del **Muro de la Empatía** para asignar el boleto base.
 
 El indicador de sincronización está arriba: **Consultando**, **Sincronización activa**, **Sin sincronización** o **Configuración requerida**.
 
@@ -637,7 +640,7 @@ CIYA-navidad-2026/
 │  ├─ check-structure.py
 │  └─ local-stage.py               # consola local sin red (puerto 8080)
 ├─ supabase/
-│  ├─ migrations/                  # 0001 … 0031 (históricas; no borrar)
+│  ├─ migrations/                  # 0001 … 0032 (históricas; no borrar)
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización

@@ -95,20 +95,41 @@
     };
     return `
       <section class="section card portal-checkin" id="acreditacion" aria-labelledby="checkin-title">
-        <div class="section-head"><h2 id="checkin-title">Acreditación presencial</h2></div>
+        <div class="section-head"><h2 id="checkin-title">Acreditación</h2></div>
         <p>Registra tu ingreso al evento y recibe el comprobante en tu correo.</p>
         <p class="hint" id="checkin-availability" role="status" hidden></p>
         <form id="form-checkin" aria-labelledby="checkin-title">
           <fieldset id="checkin-fields">
             <div class="form-row">
               <div class="field">
-                <label for="checkin-name">Nombre completo</label>
-                <input id="checkin-name" autocomplete="name" maxlength="120" required>
+                <label for="checkin-first-name">Primer nombre</label>
+                <input id="checkin-first-name" name="primer_nombre" autocomplete="given-name" maxlength="120" data-checkin-name required>
               </div>
+              <div class="field">
+                <label for="checkin-second-name">Segundo nombre</label>
+                <input id="checkin-second-name" name="segundo_nombre" autocomplete="additional-name" maxlength="120" data-checkin-name required>
+              </div>
+              <div class="field">
+                <label for="checkin-first-surname">Primer apellido</label>
+                <input id="checkin-first-surname" name="primer_apellido" autocomplete="off" maxlength="120"
+                  aria-describedby="checkin-surname-hint" data-checkin-name required>
+              </div>
+              <div class="field">
+                <label for="checkin-second-surname">Segundo apellido</label>
+                <input id="checkin-second-surname" name="segundo_apellido" autocomplete="off" maxlength="120"
+                  aria-describedby="checkin-surname-hint" data-checkin-name required>
+              </div>
+            </div>
+            <p class="hint" id="checkin-surname-hint">Escribe cada apellido compuesto en un solo campo, por ejemplo, De la Cruz.</p>
+            <div class="form-row">
               <div class="field">
                 <label for="checkin-document">Cédula</label>
                 <input id="checkin-document" inputmode="numeric" pattern="[0-9]{10}" aria-describedby="checkin-document-hint" required>
                 <p class="hint" id="checkin-document-hint"></p>
+              </div>
+              <div class="field">
+                <label for="checkin-email">Correo para el comprobante</label>
+                <input id="checkin-email" type="email" autocomplete="email" maxlength="254" required>
               </div>
             </div>
             <div class="form-row">
@@ -120,10 +141,6 @@
                 <label for="checkin-cycle">Ciclo</label>
                 <select id="checkin-cycle" required><option value="">Selecciona tu ciclo</option>${options(Data.ciclos)}</select>
               </div>
-            </div>
-            <div class="field">
-              <label for="checkin-email">Correo para el comprobante</label>
-              <input id="checkin-email" type="email" autocomplete="email" maxlength="254" required>
             </div>
             <label><input id="checkin-confirm" type="checkbox" required> Confirmo que estos datos me pertenecen.</label>
             <button class="btn primary wide" type="submit">Registrar mi acreditación</button>
@@ -139,13 +156,21 @@
     const fields = byId('checkin-fields');
     const availability = byId('checkin-availability');
     const feedback = byId('checkin-feedback');
-    const name = byId('checkin-name');
+    const nameFields = Array.from(form.querySelectorAll('[data-checkin-name]'));
+    const nameWord = /^\p{L}[\p{L}\p{M}]*(?:[’'-]\p{L}[\p{L}\p{M}]*)*\.?$/u;
+    const maxFullNameLength = 120;
     const documentNumber = byId('checkin-document');
     let submitting = false;
 
     UI.bindStudentDocument(documentNumber, byId('checkin-document-hint'));
-    UI.bindFilteredText(name, function (value) { return value.replace(/[^\p{L}\p{M} .'’-]/gu, ''); }, 120);
-    name.addEventListener('input', function () { name.setCustomValidity(''); });
+    for (const input of nameFields) {
+      UI.bindFilteredText(input, function (value) {
+        return value.replace(/\s/g, ' ').replace(/[^\p{L}\p{M} .'’-]/gu, '');
+      }, maxFullNameLength);
+      input.addEventListener('input', function () {
+        for (const field of nameFields) field.setCustomValidity('');
+      });
+    }
     form.addEventListener('input', function () { feedback.hidden = true; });
 
     function renderAvailability(state) {
@@ -160,13 +185,24 @@
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       if (fields.disabled) return;
-      if (!/\p{L}/u.test(name.value)) {
-        name.setCustomValidity('Ingresa tu nombre completo.');
-        name.reportValidity();
+      const nameParts = {};
+      for (const input of nameFields) {
+        const part = input.value.normalize('NFC').trim().replace(/\s+/g, ' ');
+        if (!part.split(' ').every(function (word) { return nameWord.test(word); })) {
+          input.setCustomValidity('Completa este campo con letras. Puedes usar espacios, apóstrofes y guiones.');
+          input.reportValidity();
+          return;
+        }
+        nameParts[input.name] = part;
+      }
+      if (Array.from(Object.values(nameParts).join(' ')).length > maxFullNameLength) {
+        const lastSurname = byId('checkin-second-surname');
+        lastSurname.setCustomValidity('El nombre completo admite hasta 120 caracteres.');
+        lastSurname.reportValidity();
         return;
       }
       const payload = {
-        nombre: name.value.trim(),
+        ...nameParts,
         cedula: documentNumber.value,
         carrera: byId('checkin-career').value,
         ciclo: byId('checkin-cycle').value,
@@ -199,7 +235,6 @@
         <div class="portal-intro">
           <h1>Ingenio que ilumina <em>la Navidad</em></h1>
           <p>Punto de encuentro, ciencia aplicada y fraternidad navideña de la comunidad universitaria UTC.</p>
-          <a class="btn primary" href="#acreditacion">${UI.icon('how_to_reg')} Acreditarme</a>
         </div>
         <figure class="portal-illustration">
           <div class="tree-art">

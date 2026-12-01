@@ -5,21 +5,39 @@ do $$
 declare
   receptionist uuid := gen_random_uuid();
   request_key uuid := gen_random_uuid();
-  payload jsonb := '{"cedula":"0920260990","nombre":"Ana María Muñoz","email":"ANA-ACREDITACION@example.invalid",
+  payload jsonb := '{"cedula":"0920260990","primer_nombre":"Ana","segundo_nombre":"María","primer_apellido":"De  la Cruz",
+    "segundo_apellido":"García-López","email":"ANA-ACREDITACION@example.invalid",
     "carrera":"sistemas","ciclo":"ciclo3","confirmed":true}';
   invalid jsonb;
+  name_field text;
   result jsonb;
   student uuid;
 begin
   insert into auth.users(id,email) values (receptionist,'recepcion-acreditacion@example.invalid');
   insert into ciya.roles values (receptionist,'recepcion');
   insert into ciya.attendees(cedula) values ('0920260990') returning id into student;
+  if has_function_privilege('anon','ciya.register_public_checkin(jsonb,uuid)','EXECUTE')
+    or has_function_privilege('authenticated','ciya.register_public_checkin(jsonb,uuid)','EXECUTE') then
+    raise exception 'La validación de nombres puede omitirse llamando al registro interno.';
+  end if;
 
   perform set_config('request.jwt.claim.sub','',true);
   set local role anon;
+  foreach name_field in array array['primer_nombre','segundo_nombre','primer_apellido','segundo_apellido'] loop
+    begin
+      perform public.ciya_public_checkin(payload - name_field, gen_random_uuid());
+      raise exception 'Se aceptó una acreditación sin el campo %.', name_field;
+    exception when raise_exception then
+      if sqlerrm <> 'Revisa el ' || replace(name_field, '_', ' ') || '.' then raise; end if;
+    end;
+  end loop;
   for invalid in select value from jsonb_array_elements('[
     {"cedula":"09202609900"},
-    {"nombre":"Nombre 12"},
+    {"nombre":"Nombre sin separar"},
+    {"primer_nombre":"Nombre 12"},
+    {"segundo_nombre":"  "},
+    {"primer_apellido":"---"},
+    {"segundo_apellido":null},
     {"email":"sin-dominio"},
     {"email":"<incorrecto>@example.invalid"},
     {"carrera":"carrera-invalida"},
@@ -41,7 +59,7 @@ begin
     raise exception 'La acreditación pública debe confirmar el registro y admitir reintentos.';
   end if;
   begin
-    perform public.ciya_public_checkin(payload || '{"nombre":"Nombre cambiado"}'::jsonb, request_key);
+    perform public.ciya_public_checkin(payload || '{"primer_nombre":"Otro"}'::jsonb, request_key);
     raise exception 'El reintento permitió cambiar los datos.';
   exception when raise_exception then
     if sqlerrm not like 'La solicitud ya fue usada%' then raise; end if;
@@ -65,7 +83,7 @@ begin
   reset role;
 
   if not exists(select 1 from ciya.attendees where id=student and checked_in_at is not null
-      and nombre='Ana María Muñoz' and email='ana-acreditacion@example.invalid' and carrera='sistemas'
+      and nombre='Ana María De la Cruz García-López' and email='ana-acreditacion@example.invalid' and carrera='sistemas'
       and ciclo='ciclo3' and wall_message is null)
     or (select count(*) from ciya.receipts where attendee=student) <> 1
     or exists(select 1 from ciya.tickets where attendee=student) then
