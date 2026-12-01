@@ -16,7 +16,6 @@
   const mode = params.get('modo');
   const operation = operations.find(function (item) { return item.id === (isGoldDesk ? 'canjear' : mode); });
   let displayedGoldClaim;
-  let changingReception = false;
   const wallReviewing = new Set();
 
   function selectOptions(items) {
@@ -114,7 +113,7 @@
   function workspaceTemplate(content, headingId) {
     return `
       <div class="card" id="reception-sealed" role="status" hidden>
-        <p>Recepción está sellada.</p>
+        <p>Recepción está sellada. La reapertura se gestiona en Escenario → Gran Ruleta.</p>
       </div>
       <section class="reception-workspace" id="reception-workspace" aria-labelledby="${headingId}">
         ${content}
@@ -140,16 +139,6 @@
         <div class="section-head"><div><span class="kicker">En vivo</span><h2>Copa Solidaria Inter-Carreras</h2></div><button class="btn small" id="export-ranking">Descargar ranking CSV</button></div>
         <div class="card" id="ranking-recepcion"></div>
         ${UI.careerRecordsTemplate()}
-      </section>
-      <section class="section card">
-        <div class="row between">
-          <div><h3>Cierre de recepción</h3><p class="muted">Al cerrar se genera el respaldo local de la ruleta y el ranking.</p></div>
-          <div class="row">
-            <button class="btn danger" id="btn-cerrar" type="button" disabled>Marcar cierre de recepción</button>
-            <button class="btn primary" id="btn-abrir" type="button" hidden disabled>Abrir recepción</button>
-          </div>
-        </div>
-        <p id="estado-cierre" role="status"></p>
       </section>`;
   }
 
@@ -218,21 +207,6 @@
       if (state.ranking.length) UI.renderRanking('ranking-recepcion', Store.ranking(), UI.careerRecordsAction);
       else element.textContent = 'Marcador aún no disponible.';
     });
-    renderReceptionClosure(state);
-  }
-
-  function renderReceptionClosure(state) {
-    const sealed = state.sealed === true;
-    const close = byId('btn-cerrar');
-    const reopen = byId('btn-abrir');
-    close.hidden = sealed;
-    close.disabled = sealed || changingReception;
-    reopen.hidden = !sealed;
-    reopen.disabled = !sealed || !state.sealedAt || changingReception;
-    const message = !sealed ? 'Recepción está abierta. Puedes registrar información o confirmar el cierre en cualquier fecha.' :
-      state.sealedAt ? 'Recepción está sellada. El respaldo está disponible en Escenario.' :
-        'Recepción está sellada. La reapertura requiere la migración 0018 en Supabase.';
-    UI.renderWhenChanged('estado-cierre', message, function (element) { element.textContent = message; });
   }
 
   function renderOperation(state) {
@@ -520,23 +494,6 @@
     });
   }
 
-  async function changeReception(action, message, nextButton) {
-    changingReception = true;
-    renderReceptionClosure(Store.get());
-    let succeeded = false;
-    try {
-      await action();
-      succeeded = true;
-      UI.toast(message);
-    } catch (error) {
-      UI.toast(error.message, 'bad');
-    } finally {
-      changingReception = false;
-      renderReceptionClosure(Store.get());
-      if (succeeded && !nextButton.disabled) nextButton.focus();
-    }
-  }
-
   function setupCareerRecords() {
     const openRecords = UI.bindCareerRecords(byId('ranking-recepcion'), {
       load: Store.receptionCareerRecords,
@@ -551,31 +508,6 @@
 
   function setupOverview() {
     setupCareerRecords();
-    const close = byId('btn-cerrar');
-    const reopen = byId('btn-abrir');
-    close.onclick = async function () {
-      if (close.disabled) return;
-      const accepted = await UI.confirm({
-        title: 'Sellar la recepción',
-        message: 'Se cerrará el registro y se generará un respaldo para Escenario.',
-        accept: 'Sellar recepción',
-        danger: true
-      });
-      if (!accepted) return;
-      const attempt = Store.newRequestId();
-      changeReception(function () { return Store.action('seal', { attempt }, true); }, 'Recepción sellada.', reopen);
-    };
-    reopen.onclick = async function () {
-      if (reopen.disabled) return;
-      const accepted = await UI.confirm({
-        title: 'Abrir Recepción',
-        message: 'Se habilitarán los registros. Al cerrar de nuevo, descarga el respaldo actualizado para Escenario.',
-        accept: 'Abrir recepción'
-      });
-      if (!accepted) return;
-      const sealedAt = Store.get().sealedAt;
-      changeReception(function () { return Store.reopenReception(sealedAt); }, 'Recepción abierta. Los registros están habilitados.', close);
-    };
     byId('export-ranking').onclick = function () {
       const rows = Store.ranking().map(function (r) { return [r.puesto, r.nombre, r.puntos, r.juguetes, r.caramelos, r.total, r.donantes]; });
       rows.unshift(['Puesto', 'Carrera', 'Puntos', 'Juguetes', 'Fundas', 'Total', 'Donantes únicos']);

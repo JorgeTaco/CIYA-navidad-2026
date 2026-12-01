@@ -7,6 +7,7 @@ const { runInNewContext } = require('node:vm');
 const root = join(__dirname, '../../apps/web');
 const uiSource = readFileSync(join(root, 'shared/js/ui.js'), 'utf8');
 const recepcion = readFileSync(join(root, 'modules/formularios-datos/js/recepcion.js'), 'utf8');
+const escenario = readFileSync(join(root, 'modules/pantalla-gigante/js/escenario.js'), 'utf8');
 
 const funcion = uiSource.match(/  function confirmDialog\(options\) \{[\s\S]*?\n  \}\n\n  let syncPaintTimer/);
 
@@ -94,7 +95,7 @@ test('cancelar, Escape y pulsar fuera resuelven false sin tocar el contenido', a
   assert.equal(await dentro.promesa, true);
 });
 
-test('el diálogo peligroso resalta Cancelar y el Recepción ya no usa confirm nativo', async () => {
+test('el diálogo peligroso resalta Cancelar y Escenario confirma el cierre y la reapertura', async () => {
   const f = abrir({ title: 'Sellar', message: 'Cierre', danger: true, cancel: 'Volver', accept: 'Sellar' });
   assert.match(f.overlay.innerHTML, /class="btn danger"/);
   assert.match(f.overlay.innerHTML, />Volver<\/button>/);
@@ -103,7 +104,8 @@ test('el diálogo peligroso resalta Cancelar y el Recepción ya no usa confirm n
   assert.equal(await f.promesa, false);
 
   assert.doesNotMatch(recepcion, /!\s*confirm\(/);
-  assert.match(recepcion, /await UI\.confirm\(\{\s*title: 'Sellar la recepción'/);
-  assert.match(recepcion, /await UI\.confirm\(\{\s*title: 'Abrir Recepción'/);
+  assert.doesNotMatch(recepcion, /id="btn-(cerrar|abrir)"/);
+  assert.match(escenario, /await UI\.confirm\(\{\s*title: 'Sellar la recepción'/);
+  assert.match(escenario, /await UI\.confirm\(\{\s*title: 'Abrir Recepción'/);
   assert.match(uiSource, /confirm: confirmDialog/);
 });

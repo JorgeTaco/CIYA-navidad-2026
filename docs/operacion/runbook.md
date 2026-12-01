@@ -29,9 +29,10 @@ hall. El sistema permite registrar y sellar en cualquier fecha.
   **Reiniciar un QR Dorado**, elegir el QR afectado y confirmar la cantidad de
   boletos a retirar. Luego se vuelve a escanear el QR impreso y se realiza el
   canje correcto en Recepción. Resolver los canjes pendientes antes del sellado.
-- Al terminar la atención, confirmar el cierre de recepción. En **Escenario →
-  Gran Ruleta → Boletos de Recepción**, revisar los contadores, escribir el
-  premio y pulsar **Girar ruleta**.
+- Al terminar la atención, abrir **Escenario → Gran Ruleta → Boletos de
+  Recepción**, pulsar **Marcar cierre de recepción** y confirmar. Revisar los
+  contadores, escribir el premio y pulsar **Girar ruleta**. Si se necesitan
+  registrar más datos, usar **Abrir recepción** en esa misma pestaña.
 - Escenario sin red: `python3 tools/local-stage.py` y abrir
   `http://127.0.0.1:8080/escenario.html?modo=local`.
 - 17:45–18:25: villancicos.

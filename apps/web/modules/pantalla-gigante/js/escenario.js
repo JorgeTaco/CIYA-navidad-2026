@@ -43,6 +43,7 @@
   let drawSource = 'recepcion';
   let drawTimer = null;
   let officialRequest = false;
+  let changingReception = false;
   let backupLoaded = false;
   let nextOfficialAdvance = 0;
   let lastDrawFrame = '';
@@ -128,7 +129,13 @@
               </div>
               <div id="ruleta-recepcion">
                 <p class="hint" id="ruleta-recepcion-ayuda" role="status"></p>
-                ${localMode ? '<button type="button" class="btn ghost small" id="ruleta-abrir-respaldo">Ir a cargar respaldo</button>' : ''}
+                ${localMode ? '<button type="button" class="btn ghost small" id="ruleta-abrir-respaldo">Ir a cargar respaldo</button>' : `
+                  <section class="stage-reception-closure" id="ruleta-cierre" aria-labelledby="ruleta-cierre-title">
+                    <h3 id="ruleta-cierre-title">Cierre de recepción</h3>
+                    <p class="hint" id="estado-cierre" role="status"></p>
+                    <button class="btn danger small" id="btn-cerrar" type="button" disabled>Marcar cierre de recepción</button>
+                    <button class="btn primary small" id="btn-abrir" type="button" hidden disabled>Abrir recepción</button>
+                  </section>`}
               </div>
               <div id="ruleta-manual" hidden>
                 <form id="ruleta-participante">
@@ -699,7 +706,7 @@
     } else {
       if (!Store.isRemote()) message = 'Esperando conexión para sincronizar el sorteo oficial.';
       else if (!draw && Store.get().snapshot) message = 'El sorteo conectado requiere la migración 0019 en Supabase.';
-      else if (!draw?.snapshot) message = 'Cierra Recepción Solidaria. Los boletos oficiales se cargarán automáticamente.';
+      else if (!draw?.snapshot) message = 'Los boletos oficiales se cargarán al marcar el cierre de recepción.';
       else message = 'Boletos de Recepción cargados. Escribe el premio y pulsa Girar ruleta.';
     }
     if (hint.textContent !== message) hint.textContent = message;
@@ -719,6 +726,75 @@
           '" aria-label="Quitar a ' + esc(ticket.nombre) + '"' + (busy ? ' disabled' : '') + '>Quitar</button>';
         return '<li><span>' + esc(ticket.nombre) + '</span>' + action + '</li>';
       }).join('');
+    });
+  }
+
+  function renderReceptionClosure() {
+    if (localMode) return;
+    const state = Store.get();
+    const sealed = state.sealed === true;
+    const online = Store.isRemote();
+    const close = document.getElementById('btn-cerrar');
+    const reopen = document.getElementById('btn-abrir');
+    const busy = changingReception || officialRequest;
+    document.getElementById('ruleta-cierre').hidden = backupLoaded;
+    close.hidden = sealed;
+    close.disabled = sealed || !online || busy || backupLoaded;
+    reopen.hidden = !sealed;
+    reopen.disabled = !sealed || !state.snapshot?.sealedAt || !online || busy || backupLoaded;
+    const message = changingReception ? 'Actualizando el estado de Recepción…' :
+      !online ? 'Esperando conexión para consultar el cierre de Recepción.' :
+      sealed ? 'Recepción está sellada. El respaldo se descarga en Respaldo local.' :
+        'Recepción está abierta. Al cerrarla se cargan los boletos y se genera el respaldo del sorteo.';
+    UI.renderWhenChanged('estado-cierre', message, function (element) { element.textContent = message; });
+  }
+
+  function setupReceptionClosure() {
+    const close = document.getElementById('btn-cerrar');
+    const reopen = document.getElementById('btn-abrir');
+
+    async function changeReception(action, message, nextButton) {
+      changingReception = true;
+      renderRuleta();
+      renderStage();
+      let succeeded = false;
+      try {
+        await action();
+        succeeded = true;
+        UI.toast(message);
+      } catch (error) {
+        UI.toast(error.message, 'bad');
+      } finally {
+        changingReception = false;
+        renderRuleta();
+        renderStage();
+        if (succeeded && !nextButton.disabled && nextButton.getClientRects().length) nextButton.focus();
+      }
+    }
+
+    close.addEventListener('click', async function () {
+      if (close.disabled) return;
+      const accepted = await UI.confirm({
+        title: 'Sellar la recepción',
+        message: 'Se cerrará el registro y se cargarán los boletos oficiales en la ruleta.',
+        accept: 'Sellar recepción',
+        danger: true
+      });
+      if (!accepted || close.disabled) return;
+      const attempt = Store.newRequestId();
+      await changeReception(function () { return Store.action('seal_reception', { attempt }, true); }, 'Recepción sellada.', reopen);
+    });
+
+    reopen.addEventListener('click', async function () {
+      if (reopen.disabled) return;
+      const sealedAt = Store.get().snapshot.sealedAt;
+      const accepted = await UI.confirm({
+        title: 'Abrir Recepción',
+        message: 'Se habilitarán los registros. Al cerrar de nuevo, se cargarán los boletos actualizados.',
+        accept: 'Abrir recepción'
+      });
+      if (!accepted || reopen.disabled) return;
+      await changeReception(function () { return Store.reopenReception(sealedAt); }, 'Recepción abierta. Los registros están habilitados.', close);
     });
   }
 
@@ -774,6 +850,8 @@
         document.getElementById('tab-respaldo').click();
         document.getElementById('backup-file').focus();
       });
+    } else {
+      setupReceptionClosure();
     }
     document.getElementById('ruleta-girar').addEventListener('click', spin);
     document.getElementById('ruleta-limpiar').addEventListener('click', cleanRuleta);
@@ -839,13 +917,14 @@
   }
 
   function renderRuleta() {
+    renderReceptionClosure();
     const draw = draws[drawSource];
     const eligible = Draw.eligible(draw);
     const pending = draw && draw.current;
     const spinning = pending && pending.expiresAt === null;
     const history = draw ? draw.history : [];
     const prize = document.getElementById('ruleta-premio');
-    const busy = Boolean(pending || draw?.retry || (connectedOfficial() && officialRequest));
+    const busy = Boolean(pending || draw?.retry || (connectedOfficial() && (officialRequest || changingReception)));
     const manual = drawSource === 'manual';
     const source = document.getElementById('ruleta-fuente');
     source.value = drawSource;

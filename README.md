@@ -88,14 +88,14 @@ bash scripts/migrate.sh --status   # comparar local vs remoto
 bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
 ```
 
-**3.4 Verificar que quedaron 41/41.** En Supabase → SQL Editor:
+**3.4 Verificar que quedaron 42/42.** En Supabase → SQL Editor:
 
 ```sql
 select version from supabase_migrations.schema_migrations order by version;
 select count(*) as aplicadas from supabase_migrations.schema_migrations;
 ```
 
-✅ Esperado: versiones `0001` a `0041` y `aplicadas = 41`.
+✅ Esperado: versiones `0001` a `0042` y `aplicadas = 42`.
 
 > Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
 
@@ -144,6 +144,7 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0039_muro_solo_personas_acreditadas.sql` | Cédula acreditada obligatoria para enviar y publicar mensajes del Muro |
 | `0040_rol_deseos_buzon.sql` | Rol propio para la curaduría del Buzón y panel separado de Deseos 2027 |
 | `0041_muro_buscar_acreditados.sql` | Búsqueda pública de asistentes acreditados para el Muro de la Empatía |
+| `0042_cierre_desde_escenario.sql` | Permite al rol Escenario cerrar y reabrir la recepción desde la Gran Ruleta |
 
 **3.6 Desplegar la función de correo.**
 
@@ -417,14 +418,14 @@ En **Estado de los QR Dorados** ves **QR 1 · Sin canjear** o **QR 1 · Canjeado
 
 Al acreditar el ingreso en el **Portal**, el comprobante queda en la cola de envío. En **Recepción**, el primer mensaje confirmado del Muro, cada donación y cada canje actualizan **Último comprobante** con los boletos acumulados y el botón **Copiar comprobante**. Los códigos usan el formato `CIYA-2026-000012`.
 
-### 3.6 Resumen, cierre y exportación
+### 3.6 Resumen y exportación
 
 En **Resumen**:
 
 - En **Copa Solidaria Inter-Carreras**, pulsa **Ver registros** a la derecha de una carrera. **Registrados** lista a los asistentes acreditados que pertenecen a esa carrera. **Donantes** muestra una fila por persona que aportó a favor de la carrera, con los juguetes, las fundas y los puntos acumulados. La consulta incluye todos los registros de la carrera y requiere la migración `0029`.
 - **Descargar ranking CSV** genera `ciya2026-ranking.csv` (*Puesto, Carrera, Puntos, Juguetes, Fundas, Total, Donantes únicos*).
-- **Marcar cierre de recepción** abre el diálogo *Sellar la recepción* → **Sellar recepción**. Confirmación: *Recepción sellada.* El cierre genera el respaldo que Escenario descarga en **Respaldo local**.
-- Para corregir datos después: **Abrir recepción** → diálogo *Abrir Recepción* → **Abrir recepción**. Al volver a cerrar se genera un respaldo actualizado.
+
+El cierre y la reapertura se gestionan en [Escenario → Gran Ruleta](#46-gran-ruleta-digital).
 
 ---
 
@@ -470,7 +471,12 @@ Muestra la **Copa Solidaria Inter-Carreras** con puesto, carrera, puntos, juguet
 
 **Origen de los participantes** (`Boletos de Recepción` o `Lista manual`).
 
-**Con Boletos de Recepción:** al sellar Recepción se cargan automáticamente los boletos del respaldo. Si no está sellada aparece *Cierra Recepción Solidaria…*. Si no hay red, abre el JSON desde **Respaldo local** y aparece *Respaldo local cargado. El giro funciona sin red en esta pestaña.*
+**Con Boletos de Recepción**, usa **Cierre de recepción** en la consola conectada con el rol **Escenario** y la migración `0042`.
+
+1. Pulsa **Marcar cierre de recepción** y confirma con **Sellar recepción**. La ruleta carga los boletos oficiales y el archivo queda disponible en **Respaldo local**.
+2. Para habilitar los registros de nuevo, pulsa **Abrir recepción** y confirma. Al cerrar otra vez, se cargan los boletos actualizados y se genera un nuevo respaldo.
+
+Para operar sin red, carga el JSON desde **Respaldo local**.
 
 **Con Lista manual:**
 
@@ -557,7 +563,7 @@ Aplica la migración `0028` al publicar para que el orden y la nómina se consul
 | 18:25 – 18:55 | Acto central y Encendido 5 en 1 |
 | 18:55 – 19:25 | Gran Ruleta (45 s de comparecencia por premio) |
 
-Al terminar la acreditación: **Marcar cierre de recepción** → en Escenario → **Gran Ruleta** elige **Boletos de Recepción**, revisa contadores, escribe el premio y **Girar ruleta**. Guarda el JSON de **Respaldo local** en la laptop de escenario.
+Al terminar la acreditación, abre **Escenario → Gran Ruleta → Boletos de Recepción** y pulsa **Marcar cierre de recepción**. Revisa los contadores, escribe el premio y pulsa **Girar ruleta**. Guarda el JSON de **Respaldo local** en la laptop de escenario.
 
 ### 6.2 Ensayo del 3 de diciembre
 
@@ -630,11 +636,11 @@ from ciya.event;
 | **Sin sincronización** | Confirma que `ciya_read` responde y que las migraciones están aplicadas |
 | *Esta cuenta no tiene un rol de organización asignado.* | Ejecuta el `insert into ciya.roles …` del Paso 4 |
 | *Acceso restringido por rol* | Inicia sesión con una cuenta que tenga el rol del panel |
-| *Recepción está sellada* | En **Resumen → Abrir recepción** (requiere migración `0018`) |
+| *Recepción está sellada* | En **Escenario → Gran Ruleta → Boletos de Recepción**, pulsa **Abrir recepción** (requiere migración `0042`) |
 | **Correo pendiente** mucho tiempo | `bash scripts/setup-mail-worker.sh`; revisa secretos y que `CIYA_SENDER_EMAIL = SMTP_USER` |
 | *Ese es un código de prueba* | Usa los diez caracteres que muestra el teléfono |
 | *El reinicio está desactivado* | Aplica la migración `0017` y vuelve a entrar en Administración |
-| Ruleta sin boletos | Cierra Recepción o carga el JSON en **Respaldo local** |
+| Ruleta sin boletos | Pulsa **Marcar cierre de recepción** en **Gran Ruleta** o carga el JSON en **Respaldo local** |
 
 ---
 
@@ -660,7 +666,7 @@ CIYA-navidad-2026/
 │  ├─ check-structure.py
 │  └─ local-stage.py               # consola local sin red (puerto 8080)
 ├─ supabase/
-│  ├─ migrations/                  # 0001 … 0041 (históricas; no borrar)
+│  ├─ migrations/                  # 0001 … 0042 (históricas; no borrar)
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización
