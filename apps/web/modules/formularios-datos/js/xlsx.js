@@ -95,7 +95,8 @@
     </worksheet>`;
   }
 
-  function workbook(rows, widths) {
+  function workbook(rows, widths, sheetName = 'Inscritos') {
+    const sheetLabel = xml(sheetName).replaceAll('"', '&quot;');
     return zip({
       '[Content_Types].xml': `<Types xmlns="${packageNs}/content-types">
         <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -109,7 +110,7 @@
       </Relationships>`,
       'xl/workbook.xml': `<workbook xmlns="${sheetNs}" xmlns:r="${docRels}">
         <bookViews><workbookView/></bookViews>
-        <sheets><sheet name="Inscritos" sheetId="1" r:id="rId1"/></sheets>
+        <sheets><sheet name="${sheetLabel}" sheetId="1" r:id="rId1"/></sheets>
       </workbook>`,
       'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${packageNs}/relationships">
         <Relationship Id="rId1" Type="${docRels}/worksheet" Target="worksheets/sheet1.xml"/>

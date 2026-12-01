@@ -349,7 +349,7 @@ Entrar con **Buzón Digital 2027** en el portal, con **Ir al Buzón 2027** en `q
 3. Pulsa **Enviar al buzón**. Confirmación: *Frase enviada a curaduría.*
 4. **Frases aprobadas** muestra las últimas tres con formato *«frase» — nombre*.
 
-📍 La frase **no aparece de inmediato** en pantalla grande: primero debe ser aprobada por la persona a cargo en **Deseos 2027 → Buzón «Compilando Deseos 2027» → Aprobar** (panel independiente de Administración). Después se proyecta en **Escenario → Deseos 2027**.
+La frase queda pendiente de revisión. Una vez aprobada desde **Deseos 2027**, aparece en **Frases aprobadas** del Buzón del Portal.
 
 Aplica las migraciones pendientes hasta `0027` antes de publicar este formulario. La búsqueda del
 Buzón filtra por nombre y devuelve hasta ocho coincidencias con el nombre y un
@@ -425,7 +425,7 @@ En **Resumen**:
 - En **Copa Solidaria Inter-Carreras**, pulsa **Ver registros** a la derecha de una carrera. **Registrados** lista a los asistentes acreditados que pertenecen a esa carrera. **Donantes** muestra una fila por persona que aportó a favor de la carrera, con los juguetes, las fundas y los puntos acumulados. La consulta incluye todos los registros de la carrera y requiere la migración `0029`.
 - **Descargar ranking CSV** genera `ciya2026-ranking.csv` (*Puesto, Carrera, Puntos, Juguetes, Fundas, Total, Donantes únicos*).
 
-El cierre y la reapertura se gestionan en [Escenario → Gran Ruleta](#46-gran-ruleta-digital).
+El cierre y la reapertura se gestionan en [Escenario → Gran Ruleta](#45-gran-ruleta-digital).
 
 ---
 
@@ -435,7 +435,7 @@ Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **E
 
 ### 4.1 Pestañas
 
-En este orden: **Villancicos**, **Ranking**, **Deseos 2027**, **Encendido 5 en 1**, **Gran Ruleta**, **Respaldo local**.
+En este orden: **Villancicos**, **Ranking**, **Encendido 5 en 1**, **Gran Ruleta**, **Respaldo local**.
 
 - Teclado en la barra: **Izquierda/Derecha** cambian de pestaña; **Home** va a la primera y **End** a la última.
 - El audio se habilita con la primera tecla o clic; no hay botón **Activar audio**.
@@ -452,21 +452,13 @@ En este orden: **Villancicos**, **Ranking**, **Deseos 2027**, **Encendido 5 en 1
 
 Muestra la **Copa Solidaria Inter-Carreras** con puesto, carrera, puntos, juguetes, fundas y artículos. Regla visible: *juguete 5 pts, funda de caramelos 2 pts; desempate por juguetes operativos y donantes únicos*. Los datos vienen de las donaciones de Recepción o del respaldo sellado.
 
-### 4.4 Deseos 2027
-
-1. Pulsa **Iniciar rotación** para mostrar una frase aprobada cada 8 segundos; **Detener** para parar.
-2. La lista muestra *«frase» — nombre*. Si no hay: *No hay frases aprobadas todavía*.
-3. En proyección se ve **Compilando / Deseos 2027** con la frase y *nombre · rol · carrera*.
-
-📍 Las frases llegan desde **Deseos 2027 → Buzón «Compilando Deseos 2027»** (curaduría separada) y fueron escritas en el portal o en el QR de la Zona Instagrameable.
-
-### 4.5 Encendido 5 en 1
+### 4.4 Encendido 5 en 1
 
 1. Pulsa **Iniciar cuenta regresiva**, o la **barra espaciadora** con esta pestaña activa (si el foco está en un campo, botón o enlace, la tecla no dispara).
 2. La proyección muestra **LISTO** antes de comenzar y **¡ENCENDAMOS EL ÁRBOL!** al terminar los diez segundos.
 3. La secuencia proyectada es **Industrial → Hidráulica → Electromecánica → Sistemas y Software → Electricidad** (primera carrera con el 5, última con el 1).
 
-### 4.6 Gran Ruleta Digital
+### 4.5 Gran Ruleta Digital
 
 **Origen de los participantes** (`Boletos de Recepción` o `Lista manual`).
 
@@ -491,7 +483,7 @@ Para operar sin red, carga el JSON desde **Respaldo local**.
 5. **Limpiar datos** abre el diálogo *Limpiar datos de la ruleta* → **Limpiar datos**. Confirmación: *Datos limpiados. Los premios entregados se conservan.* La limpieza **no reabre Recepción**.
 6. La tabla **Participantes y premios** muestra Participante, Boleto, Premio, Estado y Fecha.
 
-### 4.7 Respaldo local
+### 4.6 Respaldo local
 
 1. Pulsa **Descargar Respaldo Local (JSON)**. El archivo se llama `ciya2026-escenario-v2.json` y se guarda en la carpeta de descargas del navegador; cópialo a la laptop de escenario.
    - Si Recepción no cerró: *Recepción debe sellar los datos para generar el respaldo.*
@@ -509,14 +501,14 @@ Pulsa **Acceso de organización** al pie del Portal y elige la tarjeta **Deseos 
 
 1. Filtros: **Pendientes (N)** (por defecto), **Aprobados** y **Todos**.
 2. Busca por **Buscar por nombre o frase** (sin tildes ni mayúsculas).
-3. Cada tarjeta muestra nombre, rol, carrera/área, frase, fecha y estado.
-4. Pulsa **Aprobar** para publicarla en el portal y en Escenario → **Deseos 2027**. Confirmación: *Decisión guardada.*
+3. Las frases se agrupan por carrera o área. Cada tarjeta muestra el nombre, el rol, la frase, la fecha y el estado.
+4. Pulsa **Aprobar** para publicarla en el Buzón del Portal. Confirmación: *Decisión guardada.*
 5. Pulsa **Descartar** y confirma en el diálogo *Descartar mensaje* → **Descartar mensaje**.
-6. Exportaciones: **Exportar aprobados CSV** (`ciya2026-deseos-aprobados.csv`) y **Exportar todos CSV** (`ciya2026-deseos-todos.csv`). Columnas: Nombre, Rol, Carrera/Área, Frase, Estado, Fecha.
+6. Usa **Descargar todos en Excel** o **Descargar aprobados en Excel**. El archivo `.xlsx` contiene la hoja **Deseos 2027** con las frases ordenadas por carrera o área y las columnas **Carrera / Área**, **Nombre**, **Rol**, **Frase**, **Estado** y **Fecha**.
 
 ### 5.2 Administración (jurado)
 
-Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **admin**. El panel abre **Curaduría y Evaluación** con puertas decoradas, villancicos y QR Dorados. La aprobación de deseos ya no está aquí: está en **Deseos 2027** con el rol `deseos`.
+Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **admin**. En **Administración**, el acceso **Mensajes del Buzón** lleva a los registros agrupados por carrera o área. Puedes filtrar por estado, buscar por nombre o frase y descargar en Excel. **Todos** es el filtro inicial. La aprobación y el descarte se gestionan en **Deseos 2027** con el rol `deseos`.
 
 ### 5.3 Evaluación de Puertas Decoradas
 

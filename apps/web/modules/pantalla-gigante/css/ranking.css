@@ -160,15 +160,7 @@
 .stage-ranking .bar { height: clamp(.16rem, 1cqh, .55rem); background: #dfe7f2; }
 .stage-ranking small { font-size: clamp(.55rem, min(1.8cqw, 2.3cqh), 1.1rem); line-height: 1; }
 
-.stage-wish, .stage-backup-note { width: min(100%, 62rem); overflow-wrap: anywhere; }
-.stage-wish .stage-quote {
-  color: var(--primary);
-  font-size: clamp(.86rem, min(4.15cqw, 6.7cqh), 3.2rem);
-  font-weight: 800;
-  line-height: 1.16;
-  text-wrap: balance;
-}
-.stage-wish .stage-wish-author { margin-top: .8em; color: var(--muted); }
+.stage-backup-note { width: min(100%, 62rem); overflow-wrap: anywhere; }
 .stage-content .stage-ignition-count {
   color: var(--green);
   font-size: clamp(2rem, min(13cqw, 23cqh), 9rem);
@@ -204,12 +196,6 @@
   @keyframes stage-snowfall {
     from { transform: translate3d(0, -1rem, 0); }
     to { transform: translate3d(2rem, calc(100cqh + 1rem), 0); }
-  }
-
-  .stage-wish-enter { animation: stage-wish-in .24s ease-out both; }
-  @keyframes stage-wish-in {
-    from { opacity: .3; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
   }
 }
 
