@@ -7,6 +7,7 @@ declare
   administrator uuid := gen_random_uuid();
   outside_donor uuid;
   results jsonb;
+  public_results jsonb;
   donor jsonb;
   ranking_entry jsonb;
 begin
@@ -54,6 +55,23 @@ begin
   if public.ciya_reception_career_records('sistemas') <> '{"attendees":[],"donors":[]}'::jsonb then
     raise exception 'Una carrera sin actividad debe mostrar listas vacías.';
   end if;
+
+  perform set_config('request.jwt.claim.sub','',true);
+  set local role anon;
+  public_results := public.ciya_public_career_records('electricidad');
+  if public_results is distinct from jsonb_build_object(
+    'attendees', (select jsonb_agg(jsonb_build_object('nombre',item->'nombre') order by item->>'nombre')
+      from jsonb_array_elements(results->'attendees') item),
+    'donors', (select jsonb_agg(jsonb_build_object('nombre',item->'nombre',
+      'juguetes',item->'juguetes','caramelos',item->'caramelos','puntos',item->'puntos') order by item->>'nombre')
+      from jsonb_array_elements(results->'donors') item)
+  ) then
+    raise exception 'La consulta pública debe mostrar los nombres y aportes de la carrera con los campos autorizados.';
+  end if;
+  if public.ciya_public_career_records('sistemas') <> '{"attendees":[],"donors":[]}'::jsonb then
+    raise exception 'La consulta pública de una carrera sin actividad debe mostrar listas vacías.';
+  end if;
+  reset role;
 end $$;
 
 rollback;

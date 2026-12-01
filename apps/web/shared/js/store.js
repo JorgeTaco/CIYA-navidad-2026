@@ -368,6 +368,9 @@
     receptionCareerRecords: function (id) {
       return rpc('ciya_reception_career_records', { career_id: id }, true);
     },
+    publicCareerRecords: function (id) {
+      return rpc('ciya_public_career_records', { career_id: id }, false);
+    },
     gold: function (secret) {
       return rpc('ciya_gold', { secret, scan_token: goldScanToken(secret) }, false);
     },

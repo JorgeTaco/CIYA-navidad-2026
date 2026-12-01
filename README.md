@@ -86,14 +86,14 @@ bash scripts/migrate.sh --status   # comparar local vs remoto
 bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
 ```
 
-**3.4 Verificar que quedaron 29/29.** En Supabase → SQL Editor:
+**3.4 Verificar que quedaron 30/30.** En Supabase → SQL Editor:
 
 ```sql
 select version from supabase_migrations.schema_migrations order by version;
 select count(*) as aplicadas from supabase_migrations.schema_migrations;
 ```
 
-✅ Esperado: versiones `0001` a `0029` y `aplicadas = 29`.
+✅ Esperado: versiones `0001` a `0030` y `aplicadas = 30`.
 
 > Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
 
@@ -130,6 +130,7 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0027_busqueda_desde_primer_caracter.sql` | Búsqueda desde el primer carácter en Buzón y Recepción |
 | `0028_orden_villancicos_administracion.sql` | Acceso al orden de presentación y las fichas con roles de Administración y Escenario |
 | `0029_registros_copa_por_carrera.sql` | Consulta privada de asistentes acreditados y donantes por carrera en Recepción |
+| `0030_registros_publicos_copa.sql` | Consulta pública de nombres y aportes por carrera en el Portal |
 
 **3.6 Desplegar la función de correo.**
 
@@ -279,7 +280,7 @@ python3 tools/local-stage.py
 | **Puertas Decoradas por Carrera** | **Espacios asignados** y **Matriz de evaluación** | Datos del evento |
 | **Copa Solidaria Inter-Carreras** | Puntos por carrera y botón **Ver registros** | Donaciones contabilizadas en Recepción |
 
-**Ver registros** abre la carrera elegida en Recepción. Si hace falta iniciar sesión, el acceso conserva la carrera seleccionada. Los listados requieren una cuenta con rol de **Recepción**.
+**Ver registros** abre un diálogo en la misma página del Portal sin iniciar sesión. **Registrados** muestra los nombres de los asistentes acreditados de la carrera. **Donantes** muestra quiénes aportaron a su favor y sus totales de juguetes, fundas y puntos. La consulta del Portal requiere la migración `0030`. Las cédulas, los ciclos y las fechas de acreditación se consultan en **Recepción**.
 
 El indicador de sincronización está arriba: **Consultando**, **Sincronización activa**, **Sin sincronización** o **Configuración requerida**.
 
@@ -652,7 +653,7 @@ CIYA-navidad-2026/
 │  ├─ check-structure.py
 │  └─ local-stage.py               # consola local sin red (puerto 8080)
 ├─ supabase/
-│  ├─ migrations/                  # 0001 … 0029 (históricas; no borrar)
+│  ├─ migrations/                  # 0001 … 0030 (históricas; no borrar)
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización

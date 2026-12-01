@@ -169,6 +169,7 @@
       <section class="section" id="ranking">
         <div class="section-head"><h2>Copa Solidaria Inter-Carreras</h2></div>
         <div class="card" id="ranking-portal"><p class="empty">Consultando los aportes por carrera…</p></div>
+        ${UI.careerRecordsTemplate()}
       </section>`;
   }
 
@@ -348,6 +349,7 @@
     document.getElementById('criterios-puertas').innerHTML = Data.criteriosPuertas.map(function (c) {
       return '<p><strong>' + esc(c.nombre) + '</strong><br><small>' + esc(c.detalle) + '</small></p>';
     }).join('');
+    UI.bindCareerRecords(document.getElementById('ranking-portal'), { load: Store.publicCareerRecords });
   }
 
   function render(state) {
@@ -367,11 +369,7 @@
         element.textContent = 'Marcador aún no disponible.';
         return;
       }
-      UI.renderRanking('ranking-portal', Store.ranking(), function (career) {
-        const href = 'recepcion.html?carrera=' + encodeURIComponent(career.id);
-        return '<a class="btn small" href="' + esc(href) + '" aria-label="Ver registros de ' +
-          esc(career.nombre) + ' en Recepción">Ver registros</a>';
-      });
+      UI.renderRanking('ranking-portal', Store.ranking(), UI.careerRecordsAction);
     });
     if (!state.ranking.length) {
       if (frasesEl) frasesEl.textContent = 'Frases aprobadas aún no disponibles.';
