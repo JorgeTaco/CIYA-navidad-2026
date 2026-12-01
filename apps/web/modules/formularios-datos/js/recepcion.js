@@ -118,8 +118,11 @@
         </div>
         <div class="field">
           <label for="oro-cedula">Cédula del estudiante</label>
-          <input id="oro-cedula" inputmode="numeric" pattern="[0-9]{10}" required aria-describedby="oro-cedula-hint">
+          <input id="oro-cedula" inputmode="numeric" pattern="[0-9]{10}" required autocomplete="off"
+            aria-describedby="oro-cedula-hint" aria-controls="oro-search-results">
           <p class="hint" id="oro-cedula-hint"></p>
+          <p class="hint student-search-status" id="oro-search-status" role="status"></p>
+          <ul class="student-search-results" id="oro-search-results" aria-label="Estudiantes encontrados" hidden></ul>
         </div>
         <label><input id="oro-declaracion" type="checkbox" required> Captura del QR Dorado, credencial estudiantil y juego limpio verificados</label>
         <button class="btn primary wide" type="submit">Validar y asignar 3 boletos</button>
@@ -586,8 +589,19 @@
 
   function setupGold() {
     const codeInput = byId('oro-codigo');
+    const documentInput = byId('oro-cedula');
     const error = byId('oro-codigo-error');
-    setupStudentDocument(byId('oro-cedula'), byId('oro-cedula-hint'));
+    setupStudentDocument(documentInput, byId('oro-cedula-hint'));
+    UI.bindPersonLookup('oro', {
+      inputId: documentInput.id,
+      searchPeople: Store.searchAccreditedStudents,
+      renderIdentity: studentIdentity,
+      onSelect: function (person) {
+        documentInput.value = person.cedula;
+        documentInput.dispatchEvent(new Event('input', { bubbles: true }));
+        byId('oro-declaracion').focus();
+      }
+    });
     bindFilteredText(codeInput, normalizeGoldCode);
     function clearCodeError(event) {
       if (event.isComposing) return;

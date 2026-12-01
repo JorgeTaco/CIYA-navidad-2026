@@ -248,12 +248,13 @@
 
   function bindPersonLookup(prefix, {
     searchPeople, renderIdentity, onSelect, onClear, onMissing, prefill = '',
+    inputId = prefix + '-search',
     nameOnly = false, resetFormOnChange = true,
     searchError = 'No se pudo consultar la acreditación. Revisa la conexión y vuelve a intentar.'
   }) {
     const byId = function (id) { return document.getElementById(id); };
     const documentPattern = /^[0-9]{10}$/;
-    const input = byId(prefix + '-search');
+    const input = byId(inputId);
     const results = byId(prefix + '-search-results');
     const status = byId(prefix + '-search-status');
     const missing = byId(prefix + '-missing');
@@ -274,20 +275,24 @@
     }
 
     function selectPerson(person, focus) {
-      resetSearch();
-      identity.innerHTML = renderIdentity(person);
-      lookup.hidden = true;
-      selected.hidden = false;
+      if (lookup) {
+        identity.innerHTML = renderIdentity(person);
+        lookup.hidden = true;
+        selected.hidden = false;
+      }
       onSelect(person, focus);
+      resetSearch();
     }
 
     function clearSelection() {
       resetSearch();
       input.value = '';
-      identity.replaceChildren();
-      selected.hidden = true;
-      lookup.hidden = false;
-      onClear();
+      if (lookup) {
+        identity.replaceChildren();
+        selected.hidden = true;
+        lookup.hidden = false;
+      }
+      onClear?.();
     }
 
     async function search(term, request, selectExact) {
@@ -341,7 +346,7 @@
     input.addEventListener('compositionend', queueSearch);
     input.addEventListener('keydown', function (event) {
       if (event.isComposing) return;
-      if (event.key === 'Enter') {
+      if (event.key === 'Enter' && lookup) {
         event.preventDefault();
         if (results.hidden) queueSearch(event);
       }
@@ -351,11 +356,16 @@
       }
     });
     if (missing) missing.onclick = onMissing;
-    change.onclick = function () {
-      if (resetFormOnChange) input.form.reset();
-      clearSelection();
-      input.focus();
-    };
+    if (change) {
+      change.onclick = function () {
+        if (resetFormOnChange) input.form.reset();
+        clearSelection();
+        input.focus();
+      };
+    } else {
+      input.form.addEventListener('submit', resetSearch);
+      input.form.addEventListener('reset', resetSearch);
+    }
     input.value = prefill;
     if (prefill) {
       status.textContent = 'Buscando persona acreditada…';

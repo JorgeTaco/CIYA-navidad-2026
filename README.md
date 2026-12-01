@@ -391,7 +391,7 @@ Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **R
 ### 3.4 Canjear un QR Dorado
 
 1. En **Validar QR Dorado**, escribe el **Código de canje** de la captura del estudiante, por ejemplo `CIYA-ORO-01`.
-2. Escribe la **Cédula del estudiante** (10 dígitos).
+2. En **Cédula del estudiante**, escribe los primeros dígitos para ver coincidencias de personas acreditadas. Selecciona un resultado para completar la cédula o escribe los 10 dígitos manualmente. La búsqueda usa la migración `0027`.
 3. Marca **Captura del QR Dorado, credencial estudiantil y juego limpio verificados**.
 4. Pulsa **Validar y asignar 3 boletos**.
 
