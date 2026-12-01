@@ -26,7 +26,7 @@
 .reception-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .reception-fields > .btn { margin-top: .5rem; }
 .wall-message { min-height: 8rem; }
-.donor-history, .student-selected {
+.donor-history {
   margin-bottom: 1rem;
   padding: .75rem;
   border: 1px solid var(--line);
@@ -34,29 +34,6 @@
   background: var(--bg-soft);
 }
 .donor-history ul { margin: .35rem 0 0; padding-inline-start: 1.2rem; }
-.student-selected {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: .6rem;
-}
-.student-search-status:empty { margin: 0; }
-.student-search-results { display: grid; gap: .4rem; padding: 0; list-style: none; }
-.student-identity { display: grid; gap: .15rem; min-width: 0; overflow-wrap: anywhere; }
-.student-identity small { color: var(--muted); font-variant-numeric: tabular-nums; }
-button.student-identity {
-  width: 100%;
-  min-height: 44px;
-  padding: .55rem .75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
-  color: var(--text);
-  text-align: start;
-  cursor: pointer;
-}
-button.student-identity:is(:hover, :focus-visible) { border-color: var(--primary); background: var(--bg-soft); }
 .donor-dialog { width: min(28rem, calc(100% - 2rem)); margin: auto; color: var(--text); }
 .donor-dialog h2 { margin: 0 0 .5rem; font-size: 1.3rem; }
 .donor-dialog::backdrop { background: #061b2ac4; }

@@ -72,7 +72,9 @@ begin
   if public.ciya_reception_search('OSCAR munoz') <> expected_match
     or public.ciya_reception_search('0920260') <> expected_match
     or public.ciya_reception_search('0920260001') <> expected_match
-    or public.ciya_reception_search('09') <> '[]'::jsonb then
+    or public.ciya_reception_search('0') <> expected_match
+    or public.ciya_reception_search('Ó') <> expected_match
+    or public.ciya_reception_search(' ') <> '[]'::jsonb then
     raise exception 'La búsqueda no devolvió las coincidencias esperadas.';
   end if;
   begin

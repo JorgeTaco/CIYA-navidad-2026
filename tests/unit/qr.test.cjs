@@ -306,8 +306,10 @@ test('RF-12: la Zona Instagrameable muestra un QR imprimible del buzón con sus 
   assert.ok(zona.includes(esperado), 'El QR debe codificar la URL del formulario del buzón');
 
   const buzon = readFileSync(join(__dirname, '..', '..', 'apps', 'web', 'modules', 'formularios-datos', 'js', 'buzon.js'), 'utf8');
-  assert.match(buzon, /id="des-nombre"[^>]*required/);
-  assert.match(buzon, /id="des-rol"[^>]*required[\s\S]*?estudiante[\s\S]*?docente[\s\S]*?personal/);
+  assert.match(buzon, /UI\.personLookupTemplate\('des-autor'/);
+  assert.match(buzon, /autor: author\.id/);
+  const roleOptions = buzon.match(/<select id="des-rol"[^>]*required[^>]*>(.*?)<\/select>/s)[1];
+  assert.deepEqual(Array.from(roleOptions.matchAll(/<option value="([^"]+)"/g), (option) => option[1]), ['estudiante', 'docente']);
   assert.match(buzon, /id="des-carrera"[^>]*required/);
   assert.match(buzon, /id="des-frase"[^>]*required/);
 });

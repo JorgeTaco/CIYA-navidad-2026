@@ -216,6 +216,154 @@
     renderedSections.set(element, key);
   }
 
+  function personLookupTemplate(prefix, {
+    label = 'Cédula o nombre del estudiante',
+    hint = 'Elige a un estudiante acreditado entre las coincidencias.',
+    resultsLabel = 'Estudiantes encontrados',
+    changeLabel = 'Cambiar estudiante',
+    missing = ''
+  } = {}) {
+    return `
+      <div id="${prefix}-lookup">
+        <div class="field">
+          <label for="${prefix}-search">${escapeHtml(label)}</label>
+          <input id="${prefix}-search" type="search" maxlength="120" autocomplete="off"
+            aria-controls="${prefix}-search-results"${hint ? ` aria-describedby="${prefix}-search-hint"` : ''}>
+          ${hint ? `<p class="hint" id="${prefix}-search-hint">${escapeHtml(hint)}</p>` : ''}
+        </div>
+        <p class="hint student-search-status" id="${prefix}-search-status" role="status"></p>
+        <ul class="student-search-results" id="${prefix}-search-results" aria-label="${escapeHtml(resultsLabel)}" hidden></ul>
+        ${missing}
+      </div>
+      <div class="student-selected" id="${prefix}-selected" hidden>
+        <div class="student-identity" id="${prefix}-identity"></div>
+        <button class="btn ghost" id="${prefix}-change" type="button">${escapeHtml(changeLabel)}</button>
+      </div>`;
+  }
+
+  function personSearchTerm(raw) {
+    const term = raw.trim();
+    return /^[0-9\s-]+$/.test(term) ? term.replace(/[\s-]/g, '') : term.replace(/\s+/g, ' ');
+  }
+
+  function bindPersonLookup(prefix, {
+    searchPeople, renderIdentity, onSelect, onClear, onMissing, prefill = '',
+    nameOnly = false, resetFormOnChange = true,
+    searchError = 'No se pudo consultar la acreditación. Revisa la conexión y vuelve a intentar.'
+  }) {
+    const byId = function (id) { return document.getElementById(id); };
+    const documentPattern = /^[0-9]{10}$/;
+    const input = byId(prefix + '-search');
+    const results = byId(prefix + '-search-results');
+    const status = byId(prefix + '-search-status');
+    const missing = byId(prefix + '-missing');
+    const lookup = byId(prefix + '-lookup');
+    const selected = byId(prefix + '-selected');
+    const identity = byId(prefix + '-identity');
+    const change = byId(prefix + '-change');
+    let timer;
+    let searchRequest = 0;
+
+    function resetSearch() {
+      clearTimeout(timer);
+      ++searchRequest;
+      results.replaceChildren();
+      results.hidden = true;
+      status.textContent = '';
+      if (missing) missing.hidden = true;
+    }
+
+    function selectPerson(person, focus) {
+      resetSearch();
+      identity.innerHTML = renderIdentity(person);
+      lookup.hidden = true;
+      selected.hidden = false;
+      onSelect(person, focus);
+    }
+
+    function clearSelection() {
+      resetSearch();
+      input.value = '';
+      identity.replaceChildren();
+      selected.hidden = true;
+      lookup.hidden = false;
+      onClear();
+    }
+
+    async function search(term, request, selectExact) {
+      try {
+        const people = await searchPeople(term);
+        if (request !== searchRequest || term !== personSearchTerm(input.value)) return;
+        if (!people.length) {
+          status.textContent = 'No se encontraron personas acreditadas.';
+          if (missing) missing.hidden = false;
+          if (documentPattern.test(term) && onMissing) onMissing();
+          return;
+        }
+        if (selectExact && people.length === 1 && people[0].cedula === term) {
+          selectPerson(people[0], false);
+          return;
+        }
+        status.textContent = people.length === 1 ? '1 coincidencia.' : people.length + ' coincidencias.';
+        if (people.length === 8) status.textContent = 'Mostrando hasta 8 coincidencias. Escribe más para precisar la búsqueda.';
+        people.forEach(function (person) {
+          const item = document.createElement('li');
+          const button = document.createElement('button');
+          button.className = 'student-identity';
+          button.type = 'button';
+          button.innerHTML = renderIdentity(person);
+          button.onclick = function () { selectPerson(person, true); };
+          item.append(button);
+          results.append(item);
+        });
+        results.hidden = false;
+      } catch {
+        if (request !== searchRequest) return;
+        status.textContent = searchError;
+      }
+    }
+
+    function queueSearch(event) {
+      resetSearch();
+      const term = personSearchTerm(input.value);
+      if (event.isComposing || !term) return;
+      if (nameOnly && (/[0-9]/.test(term) || !/\p{L}/u.test(term))) return;
+      if (term.length > 10 && /^[0-9]+$/.test(term)) {
+        status.textContent = 'La cédula debe tener 10 dígitos.';
+        return;
+      }
+      status.textContent = 'Buscando personas acreditadas…';
+      const request = searchRequest;
+      timer = setTimeout(function () { search(term, request, false); }, 250);
+    }
+
+    input.addEventListener('input', queueSearch);
+    input.addEventListener('compositionend', queueSearch);
+    input.addEventListener('keydown', function (event) {
+      if (event.isComposing) return;
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (results.hidden) queueSearch(event);
+      }
+      if (event.key === 'ArrowDown' && !results.hidden) {
+        event.preventDefault();
+        results.querySelector('button').focus();
+      }
+    });
+    if (missing) missing.onclick = onMissing;
+    change.onclick = function () {
+      if (resetFormOnChange) input.form.reset();
+      clearSelection();
+      input.focus();
+    };
+    input.value = prefill;
+    if (prefill) {
+      status.textContent = 'Buscando persona acreditada…';
+      search(prefill, searchRequest, true);
+    }
+    return { input, change, clearSelection };
+  }
+
   function bindCounter(inputEl, counterEl, max) {
     function update() {
       const length = inputEl.value.length;
@@ -433,6 +581,9 @@
   window.CIYA_UI = {
     renderWhenChanged,
     bindCounter,
+    personLookupTemplate,
+    bindPersonLookup,
+    personSearchTerm,
     bindIntegerInput,
     panels: PANELS,
     icon: icon,

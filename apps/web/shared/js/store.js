@@ -377,6 +377,9 @@
     groupDetails: function (id) {
       return rpc('ciya_group_details', { group_id: id }, false);
     },
+    searchWishAuthors: function (term) {
+      return rpc('ciya_wish_authors', { term }, false);
+    },
     ranking: function () {
       return state.ranking.length ? state.ranking : window.CIYA_DATA.carreras.map(function (carrera) {
         return { ...carrera, puntos: 0, juguetes: 0, caramelos: 0, total: 0, donantes: 0, puesto: 1 };

@@ -86,14 +86,14 @@ bash scripts/migrate.sh --status   # comparar local vs remoto
 bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
 ```
 
-**3.4 Verificar que quedaron 25/25.** En Supabase → SQL Editor:
+**3.4 Verificar que quedaron 27/27.** En Supabase → SQL Editor:
 
 ```sql
 select version from supabase_migrations.schema_migrations order by version;
 select count(*) as aplicadas from supabase_migrations.schema_migrations;
 ```
 
-✅ Esperado: versiones `0001` a `0025` y `aplicadas = 25`.
+✅ Esperado: versiones `0001` a `0027` y `aplicadas = 27`.
 
 > Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
 
@@ -126,6 +126,8 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0023_limpieza_ruleta_con_boletos.sql` | La limpieza devuelve boletos excepto los entregados |
 | `0024_codigo_boleto_representativo.sql` | Código de boleto `CIYA-2026-000012` |
 | `0025_retirar_importador_v1.sql` | Retiro del RPC del importador antiguo |
+| `0026_autores_registrados_buzon.sql` | Búsqueda de autores acreditados y validación de Estudiante o Docente |
+| `0027_busqueda_desde_primer_caracter.sql` | Búsqueda desde el primer carácter en Buzón y Recepción |
 
 **3.6 Desplegar la función de correo.**
 
@@ -313,14 +315,20 @@ Entrar con **Buzón Digital 2027** en el portal, con **Ir al Buzón 2027** en `q
 
 1. Encabezado: **Buzón «Compilando Deseos 2027»**.
 2. Completa los cuatro campos obligatorios:
-   - **Nombre del autor**
-   - **Rol**: *Estudiante*, *Docente* o *Personal*
+   - **Nombre del autor**. La búsqueda comienza con la primera letra del nombre. Selecciona tu registro entre las coincidencias de **Recepción Solidaria**. **Cambiar autor** vuelve a abrir la búsqueda y conserva el borrador del deseo.
+   - **Rol**. Selecciona *Estudiante* o *Docente*. El rol se declara al enviar el deseo.
    - **Carrera / Área**: las cinco carreras, *Decanato / Administración*, *Laboratorios CIYA* o *Otra área* (si eliges esta última aparece **Especifica el área**)
    - **Frase inspiradora o meta para 2027** (hasta 280 caracteres, con contador)
 3. Pulsa **Enviar al buzón**. Confirmación: *Frase enviada a curaduría.*
 4. **Frases aprobadas** muestra las últimas tres con formato *«frase» — nombre*.
 
 📍 La frase **no aparece de inmediato** en pantalla grande: primero debe ser aprobada en **Administración → Buzón «Compilando Deseos 2027» → Aprobar**. Después se proyecta en **Escenario → Deseos 2027**.
+
+Aplica las migraciones pendientes hasta `0027` antes de publicar este formulario. La búsqueda del
+Buzón filtra por nombre y devuelve hasta ocho coincidencias con el nombre y un
+identificador interno. Al fallar una consulta, el estado de búsqueda se limpia
+y se puede volver a escribir. Supabase toma el nombre del registro seleccionado
+y valida el rol al guardar.
 
 ### 2.6 Ruta de Códigos QR (`qr.html`)
 
@@ -367,13 +375,13 @@ Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **R
 ### 3.2 Corregir el mensaje del Muro
 
 1. En **Acreditar**, despliega **Modificar mensaje del Muro de la Empatía**.
-2. Busca por **Cédula o nombre del estudiante** (mínimo 3 caracteres) y elige el resultado; muestra nombre, cédula, carrera y ciclo. Usa **Cambiar estudiante** si hace falta.
+2. Busca por **Cédula o nombre del estudiante** desde el primer dígito o letra y elige el resultado. La ficha muestra nombre, cédula, carrera y ciclo. Usa **Cambiar estudiante** si hace falta.
 3. Escribe el texto en **Mensaje verificado** (hasta 140 caracteres).
 4. Pulsa **Guardar mensaje**. Confirmación: *Mensaje guardado y boleto base asignado.* o *Mensaje actualizado.*
 
 ### 3.3 Donar
 
-1. En **Cédula o nombre del estudiante** busca al asistente. Solo se puede donar si ya está acreditado; si no, aparece **Persona sin acreditar** y el diálogo *Primero hay que acreditar al estudiante* con **Ir a Acreditar**.
+1. En **Cédula o nombre del estudiante**, la búsqueda comienza con el primer dígito o letra. Solo se puede donar si el asistente está acreditado. Si no lo está, aparece **Persona sin acreditar** y el diálogo *Primero hay que acreditar al estudiante* ofrece **Ir a Acreditar**.
 2. Elige **Tipo**: *Juguete funcional* o *Funda de caramelos*.
 3. Indica **Cantidad** (1–1000) y **Carrera beneficiada**.
 4. Marca **Aporte válido con mensaje de empatía** y pulsa **Contabilizar donación**.
@@ -637,7 +645,7 @@ CIYA-navidad-2026/
 │  ├─ check-structure.py
 │  └─ local-stage.py               # consola local sin red (puerto 8080)
 ├─ supabase/
-│  ├─ migrations/                  # 0001 … 0025 (históricas; no borrar)
+│  ├─ migrations/                  # 0001 … 0027 (históricas; no borrar)
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización

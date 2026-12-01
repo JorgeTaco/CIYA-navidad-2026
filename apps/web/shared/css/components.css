@@ -113,6 +113,35 @@
 
 form .field { margin-bottom: 0.9rem; }
 
+.student-selected {
+  margin-bottom: 1rem;
+  padding: .75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-soft);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+}
+.student-search-status:empty { margin: 0; }
+.student-search-results { display: grid; gap: .4rem; padding: 0; list-style: none; }
+.student-identity { display: grid; gap: .15rem; min-width: 0; overflow-wrap: anywhere; }
+.student-identity small { color: var(--muted); font-variant-numeric: tabular-nums; }
+button.student-identity {
+  width: 100%;
+  min-height: 44px;
+  padding: .55rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+button.student-identity:is(:hover, :focus-visible) { border-color: var(--primary); background: var(--bg-soft); }
+
 label {
   display: block;
   font-size: 0.82rem;

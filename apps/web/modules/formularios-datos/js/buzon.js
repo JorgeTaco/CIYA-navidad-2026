@@ -13,8 +13,13 @@
       '<option value="Otra área">Otra área</option>';
     return `
       <form class="card" id="form-deseo">
-        <div class="field"><label for="des-nombre">Nombre del autor</label><input id="des-nombre" maxlength="120" required></div>
-        <div class="field"><label for="des-rol">Rol</label><select id="des-rol" required><option value="estudiante">Estudiante</option><option value="docente">Docente</option><option value="personal">Personal</option></select></div>
+        ${UI.personLookupTemplate('des-autor', {
+          label: 'Nombre del autor',
+          hint: '',
+          resultsLabel: 'Autores encontrados',
+          changeLabel: 'Cambiar autor'
+        })}
+        <div class="field"><label for="des-rol">Rol</label><select id="des-rol" required><option value="estudiante">Estudiante</option><option value="docente">Docente</option></select></div>
         <div class="field"><label for="des-carrera">Carrera / Área</label><select id="des-carrera" required>${areas}</select></div>
         <div class="field" id="des-carrera-otra-wrap" hidden><label for="des-carrera-otra">Especifica el área</label><input id="des-carrera-otra" maxlength="120"></div>
         <div class="field">
@@ -22,8 +27,7 @@
           <textarea id="des-frase" maxlength="280" required aria-describedby="des-frase-counter"></textarea>
           <p class="hint character-counter" id="des-frase-counter"></p>
         </div>
-        <button class="btn primary wide" type="submit"${Store.configured() ? '' : ' disabled'}>Enviar al buzón</button>
-        ${Store.configured() ? '' : '<p class="hint">El envío de deseos estará disponible cuando se configure la conexión.</p>'}
+        <button class="btn primary wide" type="submit" disabled>Enviar al buzón</button>
         <p class="hint">Las frases quedan pendientes de aprobación y podrán proyectarse durante la chocolatada final.</p>
       </form>`;
   }
@@ -33,6 +37,29 @@
     const root = document.getElementById('buzon-root');
     if (!root) return;
     root.innerHTML = template();
+    const wish = document.getElementById('form-deseo');
+    const role = document.getElementById('des-rol');
+    const submitButton = wish.querySelector('[type=submit]');
+    let author;
+
+    const lookup = UI.bindPersonLookup('des-autor', {
+      searchPeople: Store.searchWishAuthors,
+      renderIdentity: function (person) { return '<strong>' + esc(person.nombre) + '</strong>'; },
+      nameOnly: true,
+      searchError: '',
+      resetFormOnChange: false,
+      onSelect: function (person) {
+        author = person;
+        submitButton.disabled = false;
+        role.focus();
+      },
+      onClear: function () {
+        author = null;
+        submitButton.disabled = true;
+      }
+    });
+    lookup.input.disabled = !Store.configured();
+
     UI.bindCounter(document.getElementById('des-frase'), document.getElementById('des-frase-counter'), 280);
     const value = function (id) { return document.getElementById(id).value.trim(); };
     const areaSelect = document.getElementById('des-carrera');
@@ -44,17 +71,26 @@
       otherInput.required = isOther;
       if (!isOther) otherInput.value = '';
     });
-    const wish = document.getElementById('form-deseo');
-    wish.addEventListener('submit', function (event) {
+    wish.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      if (submitButton.disabled || !author) return;
       const carrera = areaSelect.value === 'Otra área' ? (value('des-carrera-otra') || 'Otra área') : value('des-carrera');
-      return UI.submit(event, 'wish', {
-        nombre: value('des-nombre'), rol: value('des-rol'), carrera: carrera, frase: value('des-frase')
-      }, false, function () {
-        wish.reset();
-        otherWrap.hidden = true;
-        otherInput.required = false;
-        UI.toast('Frase enviada a curaduría.');
-      });
+      lookup.change.disabled = true;
+      try {
+        await UI.submit(event, 'wish', {
+          autor: author.id, rol: role.value, carrera, frase: value('des-frase')
+        }, false, function () {
+          wish.reset();
+          lookup.clearSelection();
+          otherWrap.hidden = true;
+          otherInput.required = false;
+          UI.toast('Frase enviada a curaduría.');
+          lookup.input.focus();
+        });
+      } finally {
+        lookup.change.disabled = false;
+        submitButton.disabled = !author;
+      }
     });
   }
 

@@ -64,7 +64,7 @@
       <details class="card wall-confirmation">
         <summary>Modificar mensaje del Muro de la Empatía</summary>
         <form id="form-wall">
-          ${studentLookupTemplate('wall')}
+          ${UI.personLookupTemplate('wall')}
           <p class="hint student-search-status" id="wall-status" role="status"></p>
           <button class="btn ghost" id="wall-retry" type="button" hidden>Volver a cargar el mensaje</button>
           <fieldset class="reception-fields" id="wall-fields" disabled hidden>
@@ -80,28 +80,10 @@
       </details>`;
   }
 
-  function studentLookupTemplate(prefix, missing = '') {
-    return `
-      <div id="${prefix}-lookup">
-        <div class="field">
-          <label for="${prefix}-search">Cédula o nombre del estudiante</label>
-          <input id="${prefix}-search" type="search" maxlength="120" autocomplete="off" aria-describedby="${prefix}-search-hint">
-          <p class="hint" id="${prefix}-search-hint">Escribe al menos 3 caracteres y elige a un estudiante acreditado.</p>
-        </div>
-        <p class="hint student-search-status" id="${prefix}-search-status" role="status"></p>
-        <ul class="student-search-results" id="${prefix}-search-results" aria-label="Estudiantes encontrados" hidden></ul>
-        ${missing}
-      </div>
-      <div class="student-selected" id="${prefix}-selected" hidden>
-        <div class="student-identity" id="${prefix}-identity"></div>
-        <button class="btn ghost" id="${prefix}-change" type="button">Cambiar estudiante</button>
-      </div>`;
-  }
-
   function donationTemplate() {
     return `
       <form class="card" id="form-donation" aria-labelledby="reception-title">
-        ${studentLookupTemplate('don', '<button class="btn ghost" id="don-missing" type="button" hidden>Persona sin acreditar</button>')}
+        ${UI.personLookupTemplate('don', { missing: '<button class="btn ghost" id="don-missing" type="button" hidden>Persona sin acreditar</button>' })}
         <fieldset class="reception-fields" id="don-fields" disabled hidden>
           <p class="hint">Juguete funcional y completo o funda industrial sellada de al menos 200 g. Cada aporte debe llevar un mensaje de empatía.</p>
           <div class="form-row">
@@ -471,125 +453,9 @@
     setupWallEditor();
   }
 
-  function studentTerm(raw) {
-    const term = raw.trim();
-    return /^[0-9\s-]+$/.test(term) ? term.replace(/[\s-]/g, '') : term.replace(/\s+/g, ' ');
-  }
-
   function studentIdentity(person) {
     const details = [person.cedula, Store.carrera(person.carrera).nombre, Store.cicloNombre(person.ciclo)];
     return '<strong>' + esc(person.nombre || 'Estudiante') + '</strong><small>' + esc(details.filter(Boolean).join(' · ')) + '</small>';
-  }
-
-  function setupStudentLookup(prefix, { onSelect, onClear, onMissing, prefill = '' }) {
-    const input = byId(prefix + '-search');
-    const results = byId(prefix + '-search-results');
-    const status = byId(prefix + '-search-status');
-    const missing = byId(prefix + '-missing');
-    const lookup = byId(prefix + '-lookup');
-    const selected = byId(prefix + '-selected');
-    const identity = byId(prefix + '-identity');
-    const change = byId(prefix + '-change');
-    let timer;
-    let searchRequest = 0;
-
-    function resetSearch() {
-      clearTimeout(timer);
-      ++searchRequest;
-      results.replaceChildren();
-      results.hidden = true;
-      status.textContent = '';
-      if (missing) missing.hidden = true;
-    }
-
-    function selectStudent(person, focus) {
-      resetSearch();
-      identity.innerHTML = studentIdentity(person);
-      lookup.hidden = true;
-      selected.hidden = false;
-      onSelect(person, focus);
-    }
-
-    function clearSelection() {
-      resetSearch();
-      input.value = '';
-      identity.replaceChildren();
-      selected.hidden = true;
-      lookup.hidden = false;
-      onClear();
-    }
-
-    async function search(term, request, selectExact) {
-      try {
-        const people = await Store.searchAccreditedStudents(term);
-        if (request !== searchRequest || term !== studentTerm(input.value)) return;
-        if (!people.length) {
-          status.textContent = 'No se encontraron estudiantes acreditados.';
-          if (missing) missing.hidden = false;
-          if (documentPattern.test(term) && onMissing) onMissing();
-          return;
-        }
-        if (selectExact && people.length === 1 && people[0].cedula === term) {
-          selectStudent(people[0], false);
-          return;
-        }
-        status.textContent = people.length === 1 ? '1 estudiante encontrado.' : people.length + ' estudiantes encontrados.';
-        if (people.length === 8) status.textContent = 'Mostrando hasta 8 coincidencias. Escribe más para precisar la búsqueda.';
-        people.forEach(function (person) {
-          const item = document.createElement('li');
-          const button = document.createElement('button');
-          button.className = 'student-identity';
-          button.type = 'button';
-          button.innerHTML = studentIdentity(person);
-          button.onclick = function () { selectStudent(person, true); };
-          item.append(button);
-          results.append(item);
-        });
-        results.hidden = false;
-      } catch {
-        if (request !== searchRequest) return;
-        status.textContent = 'No se pudo consultar la acreditación. Revisa la conexión y vuelve a intentar.';
-      }
-    }
-
-    function queueSearch(event) {
-      resetSearch();
-      const term = studentTerm(input.value);
-      if (event.isComposing || term.length < 3) return;
-      if (/^[0-9]+$/.test(term) && term.length > 10) {
-        status.textContent = 'La cédula debe tener 10 dígitos.';
-        return;
-      }
-      status.textContent = 'Buscando estudiantes acreditados…';
-      const request = searchRequest;
-      timer = setTimeout(function () { search(term, request, false); }, 250);
-    }
-
-    input.addEventListener('input', queueSearch);
-    input.addEventListener('compositionend', queueSearch);
-    input.addEventListener('keydown', function (event) {
-      if (event.isComposing) return;
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        if (results.hidden) queueSearch(event);
-      }
-      if (event.key === 'ArrowDown' && !results.hidden) {
-        event.preventDefault();
-        results.querySelector('button').focus();
-      }
-    });
-    if (missing) missing.onclick = onMissing;
-    change.onclick = function () {
-      input.form.reset();
-      clearSelection();
-      input.focus();
-    };
-    input.value = prefill;
-    if (prefill) {
-      status.textContent = 'Buscando estudiante acreditado…';
-      search(prefill, searchRequest, true);
-    }
-    return { input, change, clearSelection };
   }
 
   function setupWallEditor() {
@@ -635,7 +501,9 @@
       }
     }
 
-    const lookup = setupStudentLookup('wall', {
+    const lookup = UI.bindPersonLookup('wall', {
+      searchPeople: Store.searchAccreditedStudents,
+      renderIdentity: studentIdentity,
       onSelect: function (person, focus) {
         if (focus) byId('wall-change').focus();
         loadMessage(person, focus);
@@ -682,7 +550,9 @@
     const dialog = byId('don-register');
     UI.bindIntegerInput(byId('don-cantidad'));
     let selected;
-    const lookup = setupStudentLookup('don', {
+    const lookup = UI.bindPersonLookup('don', {
+      searchPeople: Store.searchAccreditedStudents,
+      renderIdentity: studentIdentity,
       onSelect: function (person, focus) {
         selected = person;
         fields.hidden = fields.disabled = false;
@@ -698,7 +568,7 @@
       },
       prefill: takePrefill()
     });
-    byId('don-accredit').onclick = function () { openOperation('acreditar', studentTerm(lookup.input.value)); };
+    byId('don-accredit').onclick = function () { openOperation('acreditar', UI.personSearchTerm(lookup.input.value)); };
     byId('don-back').onclick = function () { dialog.close(); };
     dialog.addEventListener('close', function () {
       if (!byId('reception-workspace').hidden) lookup.input.focus();
