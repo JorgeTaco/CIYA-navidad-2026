@@ -39,6 +39,39 @@
 .donor-dialog::backdrop { background: #061b2ac4; }
 .donor-dialog-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
+#ranking-recepcion .ranking-head { align-items: center; }
+#ranking-recepcion .ranking-head strong { min-width: 0; overflow-wrap: anywhere; }
+#ranking-recepcion .ranking-actions { display: flex; flex-shrink: 0; align-items: center; gap: .45rem; }
+#ranking-recepcion .ranking-actions span { white-space: nowrap; }
+#ranking-recepcion .ranking-actions .btn { min-height: 44px; }
+
+.career-records-dialog {
+  width: min(49rem, calc(100% - 1.5rem));
+  max-height: min(86vh, 44rem);
+  max-height: min(86dvh, 44rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  color: var(--text);
+  overscroll-behavior: contain;
+}
+.career-records-dialog::backdrop { background: #061b2ac4; }
+.career-records-header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: grid;
+  gap: .65rem;
+  padding: .8rem 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.career-records-header h3 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.career-records-header .btn { min-height: 44px; }
+.career-records-content { padding: 1rem; }
+#career-records-status:empty { display: none; }
+.career-records-content :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+
 .reception-records {
   display: grid;
   gap: .75rem;

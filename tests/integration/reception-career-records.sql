@@ -1,0 +1,59 @@
+\set ON_ERROR_STOP on
+begin;
+
+do $$
+declare
+  receptionist uuid := gen_random_uuid();
+  administrator uuid := gen_random_uuid();
+  outside_donor uuid;
+  results jsonb;
+  donor jsonb;
+  ranking_entry jsonb;
+begin
+  if has_function_privilege('anon','public.ciya_reception_career_records(text)','EXECUTE') then
+    raise exception 'Los registros por carrera deben ser privados.';
+  end if;
+  insert into auth.users(id,email) values
+    (receptionist,'receptoria-copa@example.invalid'),(administrator,'admin-copa@example.invalid');
+  insert into ciya.roles values (receptionist,'recepcion'),(administrator,'admin');
+  perform set_config('request.jwt.claim.sub',administrator::text,true);
+  begin
+    perform public.ciya_reception_career_records('electricidad');
+    raise exception 'La cuenta sin rol de Recepción pudo consultar a los asistentes.';
+  exception when insufficient_privilege then null;
+  end;
+
+  with students as (
+    insert into ciya.attendees(cedula,nombre,carrera,ciclo,checked_in_at)
+    select '09202608' || lpad(number::text,2,'0'), 'Estudiante de ensayo ' || number,
+      'electricidad','ciclo4',now()
+    from generate_series(1,35) as number
+    returning id
+  )
+  insert into ciya.donations(attendee,carrera,tipo,cantidad)
+    select id,'electricidad','juguete',1 from students;
+  insert into ciya.attendees(cedula,nombre,carrera) values ('0920260890','Sin acreditar','electricidad');
+  insert into ciya.attendees(cedula,nombre,carrera,ciclo,checked_in_at)
+    values ('0920260891','Donante de otra carrera','industrial','ciclo3',now()) returning id into outside_donor;
+  insert into ciya.donations(attendee,carrera,tipo,cantidad) values
+    (outside_donor,'electricidad','juguete',2), (outside_donor,'electricidad','caramelos',3),
+    (outside_donor,'industrial','juguete',4);
+
+  perform set_config('request.jwt.claim.sub',receptionist::text,true);
+  results := public.ciya_reception_career_records('electricidad');
+  select item into donor from jsonb_array_elements(results->'donors') item where item->>'cedula'='0920260891';
+  select item into ranking_entry from jsonb_array_elements(ciya.ranking()) item where item->>'id'='electricidad';
+  if jsonb_array_length(results->'attendees') <> 35 or jsonb_array_length(results->'donors') <> 36
+    or exists (select 1 from jsonb_array_elements(results->'attendees') item where item->>'cedula' in ('0920260890','0920260891'))
+    or donor is distinct from '{"nombre":"Donante de otra carrera","cedula":"0920260891","juguetes":2,"caramelos":3,"puntos":16}'::jsonb
+    or (ranking_entry->>'donantes')::integer <> jsonb_array_length(results->'donors')
+    or (ranking_entry->>'puntos')::integer <> (select sum((item->>'puntos')::integer) from jsonb_array_elements(results->'donors') item) then
+    raise exception 'La carrera debe mostrar sus acreditados y agrupar a los donantes por beneficiario, con los puntos del ranking.';
+  end if;
+
+  if public.ciya_reception_career_records('sistemas') <> '{"attendees":[],"donors":[]}'::jsonb then
+    raise exception 'Una carrera sin actividad debe mostrar listas vacías.';
+  end if;
+end $$;
+
+rollback;

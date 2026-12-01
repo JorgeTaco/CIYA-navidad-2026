@@ -176,6 +176,24 @@
       <section class="section">
         <div class="section-head"><div><span class="kicker">En vivo</span><h2>Copa Solidaria Inter-Carreras</h2></div><button class="btn small" id="export-ranking">Descargar ranking CSV</button></div>
         <div class="card" id="ranking-recepcion"></div>
+        <dialog class="card career-records-dialog" id="career-records-dialog" aria-labelledby="career-records-title">
+          <header class="career-records-header">
+            <div class="row between">
+              <h3 id="career-records-title"></h3>
+              <form method="dialog"><button class="btn small" type="submit" autofocus>Cerrar</button></form>
+            </div>
+            <div class="row" id="career-records-switch" role="group" aria-label="Tipo de registro" hidden>
+              <button class="btn small" type="button" data-career-view="attendees" aria-pressed="false" aria-controls="career-registered">Registrados</button>
+              <button class="btn small" type="button" data-career-view="donors" aria-pressed="false" aria-controls="career-donors">Donantes</button>
+            </div>
+          </header>
+          <div class="career-records-content">
+            <p class="hint" id="career-records-status" role="status"></p>
+            <button class="btn small" id="career-records-retry" type="button" hidden>Reintentar</button>
+            <section id="career-registered" data-career-panel="attendees" aria-label="Asistentes registrados" hidden></section>
+            <section id="career-donors" data-career-panel="donors" aria-label="Donantes de la carrera" hidden></section>
+          </div>
+        </dialog>
       </section>
       <section class="section reception-records" aria-label="Registros de recepción">
         ${recordList('asistentes', 'Asistentes registrados', 'groups')}
@@ -283,7 +301,11 @@
 
   function renderOverview(state) {
     UI.renderWhenChanged('ranking-recepcion', state.ranking, function (element) {
-      if (state.ranking.length) UI.renderRanking('ranking-recepcion', Store.ranking());
+      if (state.ranking.length) UI.renderRanking('ranking-recepcion', Store.ranking(), function (career) {
+        return '<button class="btn small" type="button" data-career-records="' + esc(career.id) +
+          '" aria-haspopup="dialog" aria-controls="career-records-dialog" aria-label="Ver registros de ' +
+          esc(career.nombre) + '">Ver registros</button>';
+      });
       else element.textContent = 'Marcador aún no disponible.';
     });
     const attendees = state.attendees.filter(function (person) { return person.checked_in_at; });
@@ -643,7 +665,82 @@
     }
   }
 
+  function setupCareerRecords() {
+    const ranking = byId('ranking-recepcion');
+    const dialog = byId('career-records-dialog');
+    const status = byId('career-records-status');
+    const retry = byId('career-records-retry');
+    const controls = byId('career-records-switch');
+    const views = Array.from(controls.querySelectorAll('[data-career-view]'));
+    const panels = Array.from(dialog.querySelectorAll('[data-career-panel]'));
+    let active;
+
+    function showView(type) {
+      for (const button of views) {
+        const current = button.dataset.careerView === type;
+        button.setAttribute('aria-pressed', String(current));
+        button.classList.toggle('primary', current);
+      }
+      for (const panel of panels) panel.hidden = panel.dataset.careerPanel !== type;
+      dialog.scrollTop = 0;
+    }
+
+    async function loadRecords(selection) {
+      controls.hidden = retry.hidden = true;
+      showView(null);
+      status.textContent = 'Consultando registros…';
+      try {
+        const { attendees, donors } = await Store.receptionCareerRecords(selection.id);
+        if (active !== selection || !dialog.open) return;
+        byId('career-registered').innerHTML = attendees.length ?
+          UI.table(['Estudiante', 'Cédula', 'Ciclo', 'Acreditación'], attendees.map(function (person) {
+            return [esc(person.nombre), esc(person.cedula), esc(Store.cicloNombre(person.ciclo) || '—'),
+              esc(UI.dateTime(person.checked_in_at))];
+          }), true) : '<p class="empty">Aún no hay asistentes registrados en esta carrera.</p>';
+        byId('career-donors').innerHTML = donors.length ?
+          '<p class="hint">Aportes registrados a favor de esta carrera.</p>' +
+          UI.table(['Donante', 'Cédula', 'Juguetes', 'Fundas', 'Puntos'], donors.map(function (person) {
+            return [esc(person.nombre || 'Sin nombre registrado'), esc(person.cedula), esc(person.juguetes),
+              esc(person.caramelos), esc(person.puntos)];
+          }), true) : '<p class="empty">Aún no hay donantes para esta carrera.</p>';
+        controls.querySelector('[data-career-view="attendees"]').textContent = 'Registrados (' + attendees.length + ')';
+        controls.querySelector('[data-career-view="donors"]').textContent = 'Donantes (' + donors.length + ')';
+        status.textContent = '';
+        controls.hidden = false;
+        showView('attendees');
+      } catch {
+        if (active !== selection || !dialog.open) return;
+        status.textContent = 'No se pudieron consultar los registros de esta carrera.';
+        retry.hidden = false;
+      }
+    }
+
+    ranking.addEventListener('click', function (event) {
+      const button = event.target.closest('[data-career-records]');
+      if (!button) return;
+      const id = button.dataset.careerRecords;
+      active = { id, button };
+      byId('career-records-title').textContent = Store.carrera(id).nombre;
+      dialog.showModal();
+      loadRecords(active);
+    });
+    for (const button of views) {
+      button.addEventListener('click', function () { showView(button.dataset.careerView); });
+    }
+    retry.addEventListener('click', function () { if (active) loadRecords(active); });
+    dialog.addEventListener('close', function () {
+      if (!active || dialog.open) return;
+      const trigger = active.button.isConnected ? active.button :
+        Array.from(ranking.querySelectorAll('[data-career-records]')).find(function (button) {
+          return button.dataset.careerRecords === active.id;
+        });
+      (trigger || byId('export-ranking')).focus();
+      active = null;
+    });
+  }
+
   function setupOverview() {
+    setupCareerRecords();
     const close = byId('btn-cerrar');
     const reopen = byId('btn-abrir');
     close.onclick = async function () {

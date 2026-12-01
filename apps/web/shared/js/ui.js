@@ -569,7 +569,7 @@
     }).join('\n');
   }
 
-  function renderRanking(id, rows) {
+  function renderRanking(id, rows, renderAction) {
     const target = document.getElementById(id);
     if (!target) return;
     const best = Math.max(1, ...rows.map(function (row) { return Number(row.puntos) || 0; }));
@@ -580,8 +580,10 @@
       const caramelos = Number(row.caramelos) || 0;
       const total = Number(row.total) || 0;
       const donantes = Number(row.donantes) || 0;
+      const points = '<span>' + puntos + ' pts</span>';
+      const right = renderAction ? '<div class="ranking-actions">' + points + renderAction(row) + '</div>' : points;
       return '<div class="ranking-row"><div class="ranking-head"><strong>' + puesto + '. ' +
-        escapeHtml(row.nombre) + '</strong><span>' + puntos + ' pts</span></div>' +
+        escapeHtml(row.nombre) + '</strong>' + right + '</div>' +
         '<div class="bar"><span style="width:' + Math.round(puntos / best * 100) + '%;--bar-color:' +
         window.CIYA_STORE.carrera(row.id).color + '"></span></div><small>' + juguetes + ' juguetes · ' +
         caramelos + ' fundas · ' + total + ' artículos · ' + donantes + ' donantes únicos</small></div>';

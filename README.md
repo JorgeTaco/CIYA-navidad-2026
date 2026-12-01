@@ -86,14 +86,14 @@ bash scripts/migrate.sh --status   # comparar local vs remoto
 bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
 ```
 
-**3.4 Verificar que quedaron 28/28.** En Supabase → SQL Editor:
+**3.4 Verificar que quedaron 29/29.** En Supabase → SQL Editor:
 
 ```sql
 select version from supabase_migrations.schema_migrations order by version;
 select count(*) as aplicadas from supabase_migrations.schema_migrations;
 ```
 
-✅ Esperado: versiones `0001` a `0028` y `aplicadas = 28`.
+✅ Esperado: versiones `0001` a `0029` y `aplicadas = 29`.
 
 > Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
 
@@ -129,6 +129,7 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0026_autores_registrados_buzon.sql` | Búsqueda de autores acreditados y validación de Estudiante o Docente |
 | `0027_busqueda_desde_primer_caracter.sql` | Búsqueda desde el primer carácter en Buzón y Recepción |
 | `0028_orden_villancicos_administracion.sql` | Acceso al orden de presentación y las fichas con roles de Administración y Escenario |
+| `0029_registros_copa_por_carrera.sql` | Consulta privada de asistentes acreditados y donantes por carrera en Recepción |
 
 **3.6 Desplegar la función de correo.**
 
@@ -414,6 +415,7 @@ En **Estado de los QR Dorados** ves **QR 1 · Sin canjear** o **QR 1 · Canjeado
 
 En **Resumen**:
 
+- En **Copa Solidaria Inter-Carreras**, pulsa **Ver registros** a la derecha de una carrera. **Registrados** lista a los asistentes acreditados que pertenecen a esa carrera. **Donantes** muestra una fila por persona que aportó a favor de la carrera, con los juguetes, las fundas y los puntos acumulados. La consulta incluye todos los registros de la carrera y requiere la migración `0029`.
 - **Descargar ranking CSV** genera `ciya2026-ranking.csv` (*Puesto, Carrera, Puntos, Juguetes, Fundas, Total, Donantes únicos*).
 - **Asistentes registrados** y **Donaciones registradas** se despliegan con sus tablas.
 - **Marcar cierre de recepción** abre el diálogo *Sellar la recepción* → **Sellar recepción**. Confirmación: *Recepción sellada.* El cierre genera el respaldo que Escenario descarga en **Respaldo local**.
@@ -649,7 +651,7 @@ CIYA-navidad-2026/
 │  ├─ check-structure.py
 │  └─ local-stage.py               # consola local sin red (puerto 8080)
 ├─ supabase/
-│  ├─ migrations/                  # 0001 … 0028 (históricas; no borrar)
+│  ├─ migrations/                  # 0001 … 0029 (históricas; no borrar)
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización

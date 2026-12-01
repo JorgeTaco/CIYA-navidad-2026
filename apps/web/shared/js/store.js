@@ -365,6 +365,9 @@
     donationHistory: function (cedula) {
       return rpc('ciya_reception_donation_history', { document_number: cedula }, true);
     },
+    receptionCareerRecords: function (id) {
+      return rpc('ciya_reception_career_records', { career_id: id }, true);
+    },
     gold: function (secret) {
       return rpc('ciya_gold', { secret, scan_token: goldScanToken(secret) }, false);
     },
