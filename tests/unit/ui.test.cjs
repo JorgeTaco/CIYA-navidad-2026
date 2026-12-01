@@ -102,6 +102,18 @@ test('escapeHtml neutraliza caracteres especiales HTML', () => {
   assert.equal(ui.escapeHtml(null), '');
 });
 
+test('renderWhenChanged espera a que exista la sección', () => {
+  const { ui, statusEl } = loadShared();
+  const writes = [];
+  const render = element => writes.push(element);
+
+  ui.renderWhenChanged('seccion-sin-montar', [], render);
+  assert.deepEqual(writes, []);
+  ui.renderWhenChanged('sync-status', [], render);
+  ui.renderWhenChanged('sync-status', [], render);
+  assert.deepEqual(writes, [statusEl]);
+});
+
 test('csv protege contra inyección de fórmulas y escapa comillas', () => {
   const { ui } = loadShared();
   const output = ui.csv([

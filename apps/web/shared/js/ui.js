@@ -210,6 +210,7 @@
 
   function renderWhenChanged(id, data, render) {
     const element = document.getElementById(id);
+    if (!element) return;
     const key = JSON.stringify(data);
     if (renderedSections.get(element) === key) return;
     render(element);

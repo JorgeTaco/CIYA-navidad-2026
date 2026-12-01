@@ -166,7 +166,7 @@
           </div>
           <p><strong>¿Qué debes hacer?</strong> Toma una captura de pantalla ahora mismo y preséntate en la Mesa de Recepción Solidaria mientras el registro siga abierto. El canje es válido únicamente para el primer estudiante que lo complete.</p>
         </div>
-        <button class="btn" id="gold-refresh" type="button" hidden>Reintentar</button>
+        <button class="btn" id="gold-refresh" type="button" hidden>Revisar disponibilidad</button>
         <a class="btn ghost" href="qr.html#dorados">Ver la Ruta QR</a>
       </article>`;
     document.title = 'QR Dorado | CIYA Navidad 2026';
@@ -185,8 +185,13 @@
       return;
     }
     async function loadGold() {
-      button.hidden = true;
+      if (button.disabled) return;
+      button.disabled = true;
+      status.hidden = false;
       status.textContent = 'Consultando disponibilidad…';
+      title.textContent = 'QR Dorado CIYA 2026';
+      reward.hidden = true;
+      code.textContent = '';
       try {
         const result = await Store.gold(secret);
         const labels = {
@@ -194,6 +199,7 @@
           scanned: 'Este QR Dorado solo se puede escanear una vez. Ya no está disponible para canje.',
           closed: 'Recepción ya selló los registros de canje.'
         };
+        button.hidden = result.status === 'invalid';
         if (labels[result.status]) {
           status.textContent = labels[result.status];
           return;
@@ -208,6 +214,8 @@
       } catch (error) {
         status.textContent = error.message;
         button.hidden = false;
+      } finally {
+        button.disabled = false;
       }
     }
     button.addEventListener('click', loadGold);

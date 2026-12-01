@@ -86,14 +86,14 @@ bash scripts/migrate.sh --status   # comparar local vs remoto
 bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
 ```
 
-**3.4 Verificar que quedaron 35/35.** En Supabase → SQL Editor:
+**3.4 Verificar que quedaron 36/36.** En Supabase → SQL Editor:
 
 ```sql
 select version from supabase_migrations.schema_migrations order by version;
 select count(*) as aplicadas from supabase_migrations.schema_migrations;
 ```
 
-✅ Esperado: versiones `0001` a `0035` y `aplicadas = 35`.
+✅ Esperado: versiones `0001` a `0036` y `aplicadas = 36`.
 
 > Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
 
@@ -136,6 +136,7 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0033_correccion_boletos_qr.sql` | Retiro de boletos revocados al corregir un canje y conservación del consecutivo completo |
 | `0034_comprobante_resultado_incierto.sql` | Registro de envíos SMTP cuya aceptación no se puede confirmar |
 | `0035_claves_aleatorias_qr_dorados.sql` | Claves aleatorias para los QR Dorados y sustitución de reservas con código fijo |
+| `0036_un_correo_por_acreditacion.sql` | Evita encolar otro correo al confirmar el Muro desde un cliente antiguo |
 
 **3.6 Desplegar la función de correo.**
 
@@ -644,7 +645,7 @@ CIYA-navidad-2026/
 │  ├─ check-structure.py
 │  └─ local-stage.py               # consola local sin red (puerto 8080)
 ├─ supabase/
-│  ├─ migrations/                  # 0001 … 0035 (históricas; no borrar)
+│  ├─ migrations/                  # 0001 … 0036 (históricas; no borrar)
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización

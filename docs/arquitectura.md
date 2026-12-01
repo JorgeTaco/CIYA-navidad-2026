@@ -33,7 +33,8 @@ El correo no se envía desde el navegador: solo se encola y una tarea de base de
 datos lo entrega.
 
 - `ciya_write('checkin')` llama a `ciya.receipt()`, que inserta en
-  `ciya.receipts` con estado `pending`. Las acciones `donate`, `redeem` y
+  `ciya.receipts` con estado `pending` si la persona aún carece de comprobante.
+  Las acciones `donate`, `redeem` y
   `wall` llaman a `ciya.comprobante()`, que devuelve el mismo JSON para la
   pantalla **sin** encolar correo (migración `0020`).
 - El trabajo `ciya-receipts` de `pg_cron` (cada minuto) llama con `pg_net` a la

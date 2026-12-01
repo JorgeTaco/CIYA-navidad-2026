@@ -203,7 +203,7 @@ test('QR Dorados: muestran el mensaje y el código oficial por separado mientras
       textContent: '',
       hidden: id === 'gold-reward',
       querySelector() { return null; },
-      addEventListener() {}
+      addEventListener(type, listener) { this[type] = listener; }
     }]));
     const requests = [];
     const context = createContext({
@@ -220,7 +220,7 @@ test('QR Dorados: muestran el mensaje y el código oficial por separado mientras
         configured: () => true,
         async gold(value) {
           requests.push(value);
-          return result;
+          return typeof result === 'function' ? result() : result;
         }
       }
     });
@@ -249,6 +249,22 @@ test('QR Dorados: muestran el mensaje y el código oficial por separado mientras
 
   const shortCode = await runQr({ status: 'available', code: 'CIYA-ORO-01' });
   assert.equal(shortCode.elements.get('gold-reward').hidden, true);
+
+  const freshCode = 'CIYA-ORO-01-F1A2345678';
+  let currentResult = { status: 'claimed' };
+  const { elements, requests } = await runQr(() => currentResult);
+  const refresh = elements.get('gold-refresh');
+  assert.equal(refresh.hidden, false);
+  currentResult = { status: 'available', code: freshCode };
+  await refresh.click();
+  assert.equal(elements.get('gold-code').textContent, freshCode);
+  assert.equal(elements.get('gold-reward').hidden, false);
+  currentResult = { status: 'scanned' };
+  await refresh.click();
+  assert.equal(elements.get('gold-code').textContent, '');
+  assert.equal(elements.get('gold-reward').hidden, true);
+  assert.equal(elements.get('gold-status').hidden, false);
+  assert.deepEqual(requests, [secret, secret, secret]);
 
   for (const [status, message] of [
     ['invalid', 'Código no válido.'],

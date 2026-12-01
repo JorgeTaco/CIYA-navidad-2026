@@ -7,10 +7,12 @@ declare
   receptionist uuid := gen_random_uuid();
   administrator uuid := gen_random_uuid();
   first_request uuid := gen_random_uuid();
+  legacy_request uuid := gen_random_uuid();
   original text := E'Un saludo\npara todos.';
   corrected text := E'Un abrazo\npara todos.';
   first_message jsonb := jsonb_build_object('cedula','0920260002','wall',original,'previous_wall',null);
   edit_message jsonb := jsonb_build_object('cedula','0920260001','wall',corrected,'previous_wall',original);
+  legacy_confirmation jsonb := jsonb_build_object('cedula','0920260003','wall',original,'confirmOnly',true);
   result jsonb;
   ticket jsonb;
   receipt_count bigint;
@@ -81,6 +83,20 @@ begin
     or (select count(*) from ciya.receipts) <> receipt_count
     or public.ciya_reception_wall('0920260001')->>'message' is distinct from corrected then
     raise exception 'El primer mensaje posterior debe asignar exactamente un boleto sin generar otro correo.';
+  end if;
+
+  result := public.ciya_write('checkin','{"cedula":"0920260003","nombre":"María García","email":"legado@example.invalid",
+    "carrera":"sistemas","ciclo":"ciclo2","confirmed":true}',gen_random_uuid());
+  if result->>'id' is null or (select count(*) from ciya.receipts) <> receipt_count + 1 then
+    raise exception 'Una acreditación nueva debe encolar el comprobante.';
+  end if;
+  result := public.ciya_write('checkin',legacy_confirmation,legacy_request);
+  if (select count(*) from ciya.receipts) <> receipt_count + 1 then
+    raise exception 'La confirmación del Muro de un cliente antiguo encoló otro correo.';
+  end if;
+  if result->>'correo' is distinct from 'false' or jsonb_array_length(result->'tickets') is distinct from 1
+    or public.ciya_write('checkin',legacy_confirmation,legacy_request) is distinct from result then
+    raise exception 'La confirmación del Muro debe devolver un boleto visible y admitir reintentos.';
   end if;
 
   perform public.ciya_write('seal','{}',gen_random_uuid());
