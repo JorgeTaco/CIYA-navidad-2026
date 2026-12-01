@@ -11,18 +11,18 @@ Supabase en `supabase/`. No hay servidor propio ni build.
 - `CIYA_STORE.action(accion, payload, privada)` para `wish`, `group`, `checkin`,
   `donate`, `redeem`, `seal`, `score`, `door` y `moderate`.
 - `CIYA_STORE.gold(secret)`, `CIYA_STORE.ranking()` y `CIYA_STORE.subscribe()`.
-- `CIYA_STORE.groupDetails(id)` consulta `ciya_group_details(group_id)` al abrir
-  una ficha pública de villancicos. La RPC incluye representante, nómina y
-  obra musical junto con los datos resumidos del grupo.
+- Administración usa las inscripciones completas de `ciya_read('admin')` para
+  el orden, las fichas y el reporte `.xlsx` de villancicos. El reporte se genera
+  en el navegador con `xlsx.js`.
 
 Las RPC están definidas en `supabase/migrations/0002_rpc_read_write.sql`,
-`0005_role_discovery.sql`, `0006_ciclo.sql` y `0007_group_details.sql`. El acceso se controla con
+`0005_role_discovery.sql`, `0006_ciclo.sql` y `0028_orden_villancicos_administracion.sql`. El acceso se controla con
 `ciya.roles`, `ciya_access(panel)` y `ciya_my_roles()`. La migración `0006`
 agrega el ciclo (Nivelación a 8vo) a acreditaciones y grupos inscritos.
 
 | Vista | Datos que entrega `ciya_read` |
 | --- | --- |
-| Pública | Marcador de las cinco carreras, totales, estado del cierre, orden de los grupos inscritos y deseos aprobados. |
+| Pública | Marcador de las cinco carreras, totales de participación, estado del cierre y deseos aprobados. |
 | Recepción | Hasta 30 registros recientes de acreditación y donación por lista, estado de los QR Dorados y de los últimos 100 comprobantes. |
 | Escenario | Grupos, evaluaciones, deseos aprobados y respaldo sellado con los boletos elegibles. |
 | Administración | Grupos, evaluaciones, deseos para moderar y enlaces privados de los QR Dorados. |

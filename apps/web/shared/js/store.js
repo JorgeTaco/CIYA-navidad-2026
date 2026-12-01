@@ -374,9 +374,6 @@
     goldTestResetSlot: function (slot = null, revision = null) {
       return rpc('ciya_gold_test_reset_slot', { target_slot: slot, expected_revision: revision }, true);
     },
-    groupDetails: function (id) {
-      return rpc('ciya_group_details', { group_id: id }, false);
-    },
     searchWishAuthors: function (term) {
       return rpc('ciya_wish_authors', { term }, false);
     },

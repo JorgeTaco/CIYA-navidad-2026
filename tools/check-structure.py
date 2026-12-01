@@ -9,7 +9,10 @@ LOCAL = {".css", ".js", ".html", ".png", ".svg", ".ico", ".webp", ".woff2"}
 SHARED = ("shared/js/config.js", "shared/js/data.js", "shared/js/store.js", "shared/js/ui.js")
 ENTRY_POINTS = {
     "index.html": ("modules/formularios-datos/js/acceso.js",),
-    "admin.html": ("modules/portal-linterna/js/qr-code.js", "modules/formularios-datos/js/admin.js"),
+    "admin.html": (
+        "modules/portal-linterna/js/qr-code.js", "modules/formularios-datos/js/xlsx.js",
+        "modules/formularios-datos/js/admin.js",
+    ),
     "recepcion.html": ("modules/formularios-datos/js/recepcion.js",),
     "escenario.html": (
         "shared/js/sound.js", "modules/pantalla-gigante/js/draw.js", "modules/pantalla-gigante/js/ruleta.js",

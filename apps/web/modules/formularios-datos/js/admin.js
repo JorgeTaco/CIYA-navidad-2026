@@ -3,6 +3,7 @@
   const Store = window.CIYA_STORE;
   const Data = window.CIYA_DATA;
   const QRCode = window.CIYA_QR_CODE;
+  const XLSX = window.CIYA_XLSX;
   const esc = UI.escapeHtml;
   const goldTestResetUi = window.CIYA_CONFIG.goldTestResetUi === true;
   let wishFilter = 'pending';
@@ -58,9 +59,26 @@
           </form>
           <div class="card"><h3>Resultado de puertas</h3><div id="ranking-puertas"></div></div>
         </section>
-        <section class="section card">
-          <h2>Calificaciones de villancicos registradas</h2>
-          <div id="lista-scores"></div>
+        <section class="section" id="admin-villancicos" aria-labelledby="admin-villancicos-title">
+          <div class="section-head">
+            <h2 id="admin-villancicos-title">Villancicos</h2>
+            <button class="btn primary small" id="export-inscritos" type="button" disabled>Descargar inscritos en Excel</button>
+          </div>
+          <div class="card">
+            <h3>Orden de presentación</h3>
+            <div id="lista-grupos"></div>
+          </div>
+          <div class="card villancico-scores">
+            <h3>Calificaciones de villancicos registradas</h3>
+            <div id="lista-scores"></div>
+          </div>
+          <dialog class="villancico-dialog" id="villancico-dialog" aria-labelledby="villancico-dialog-title">
+            <header class="villancico-dialog-head">
+              <div><p class="kicker" id="villancico-dialog-turn"></p><h3 id="villancico-dialog-title"></h3></div>
+              <form method="dialog"><button class="btn small" type="submit" autofocus>Cerrar</button></form>
+            </header>
+            <div class="villancico-dialog-body" id="villancico-dialog-body"></div>
+          </dialog>
         </section>
         <section class="section card" id="admin-gold">
           <h2 id="admin-gold-title" tabindex="-1">Impresión privada de los QR Dorados</h2>
@@ -99,6 +117,40 @@
       rows.push([d.nombre, d.rol, d.carrera, d.frase, d.aprobado ? 'Aprobado' : 'Pendiente', UI.dateTime(d.creado)]);
     });
     UI.download(OnlyApproved ? 'ciya2026-deseos-aprobados.csv' : 'ciya2026-deseos-todos.csv', UI.csv(rows), 'text/csv;charset=utf-8');
+  }
+
+  function orderedGroups(groups) {
+    return groups.slice().sort(function (a, b) { return a.orden - b.orden; });
+  }
+
+  function groupMembers(group) {
+    return Array.isArray(group.integrantes) ? group.integrantes.filter(function (name) {
+      return typeof name === 'string' && name.trim();
+    }) : [];
+  }
+
+  async function exportVillancicos(event) {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await Store.init('admin');
+      if (!Store.isRemote()) throw new Error('No se pudo actualizar la lista de inscritos. Vuelve a intentar.');
+      const groups = orderedGroups(Store.get().groups);
+      if (!groups.length) return;
+
+      const rows = [['Turno', 'Grupo', 'Representante', 'Carrera', 'Ciclo', 'Modalidad', 'Obra musical', 'N.º de integrantes', 'Integrantes']];
+      groups.forEach(function (group) {
+        const integrantes = groupMembers(group);
+        rows.push([Number(group.orden), group.nombre, group.representante, Store.carrera(group.carrera).nombre,
+          Store.cicloNombre(group.ciclo), group.categoria, group.cancion, integrantes.length, integrantes.join('\n')]);
+      });
+      const file = XLSX.workbook(rows, [9, 30, 28, 25, 15, 28, 33, 20, 34]);
+      UI.download('ciya2026-villancicos-inscritos.xlsx', file, XLSX.mime);
+    } catch (error) {
+      UI.toast(error.message, 'bad');
+    } finally {
+      button.disabled = Store.get().groups.length === 0;
+    }
   }
 
   function findWishAction(list, wishId, action) {
@@ -354,10 +406,12 @@
     };
     window.addEventListener('afterprint', function () { document.body.classList.remove('print-gold'); });
     setupWishReview();
+    setupVillancicosDialog();
     if (goldTestResetUi) setupGoldTestReset();
 
     document.getElementById('export-aprobados').addEventListener('click', function () { exportDeseos(true); });
     document.getElementById('export-todos').addEventListener('click', function () { exportDeseos(false); });
+    document.getElementById('export-inscritos').addEventListener('click', exportVillancicos);
     Store.subscribe(render);
   }
 
@@ -429,11 +483,87 @@
     }).join('') : '<p class="empty">Sin evaluaciones registradas.</p>';
   }
 
+  function renderVillancicos(list, groups) {
+    if (!groups.length) {
+      list.innerHTML = '<p class="empty">Aún no hay grupos inscritos.</p>';
+      return;
+    }
+    list.innerHTML = `<ol class="villancico-list" role="list">${groups.map(function (group) {
+      return `
+        <li class="villancico-entry">
+          <div class="villancico-entry-head">
+            <span class="villancico-turn">Turno ${esc(group.orden)}</span>
+            <button class="villancico-trigger" type="button" data-group-id="${esc(group.id)}"
+              aria-haspopup="dialog" aria-controls="villancico-dialog">
+              <span class="villancico-name">${esc(group.nombre)}</span>
+              <span class="villancico-view">Ver ficha ${UI.icon('arrow_forward_ios')}</span>
+            </button>
+          </div>
+          ${UI.villancicoDetails(group)}
+        </li>`;
+    }).join('')}</ol>`;
+  }
+
+  function villancicoFullDetails(group) {
+    const integrantes = groupMembers(group);
+    return `
+      <div class="villancico-representative">
+        <span class="feature-icon">${UI.icon('groups')}</span>
+        <div><span>Representante del grupo</span><strong>${esc(group.representante || 'Sin registrar')}</strong></div>
+      </div>
+      ${UI.villancicoDetails(group)}
+      <div class="villancico-song"><h4>Obra musical</h4><p>${esc(group.cancion || 'Sin registrar')}</p></div>
+      <section class="villancico-members" aria-labelledby="villancico-members-title">
+        <h4 id="villancico-members-title">Integrantes${integrantes.length ? ' (' + integrantes.length + ')' : ''}</h4>
+        ${integrantes.length ? '<ol>' + integrantes.map(function (name) {
+          return '<li>' + esc(name) + '</li>';
+        }).join('') + '</ol>' : '<p class="muted">Sin integrantes registrados.</p>'}
+      </section>`;
+  }
+
+  function setupVillancicosDialog() {
+    const list = document.getElementById('lista-grupos');
+    const dialog = document.getElementById('villancico-dialog');
+    const title = document.getElementById('villancico-dialog-title');
+    const turn = document.getElementById('villancico-dialog-turn');
+    const body = document.getElementById('villancico-dialog-body');
+    let active;
+
+    list.addEventListener('click', function (event) {
+      const trigger = event.target.closest('.villancico-trigger');
+      if (!trigger) return;
+      const group = Store.get().groups.find(function (item) { return item.id === trigger.dataset.groupId; });
+      if (!group) return;
+      active = { group, trigger };
+      title.textContent = group.nombre;
+      turn.textContent = 'Turno ' + group.orden;
+      body.innerHTML = villancicoFullDetails(group);
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    });
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', function () {
+      if (!active || dialog.open) return;
+      const trigger = active.trigger.isConnected ? active.trigger :
+        Array.from(list.querySelectorAll('.villancico-trigger')).find(function (button) {
+          return button.dataset.groupId === active.group.id;
+        });
+      if (trigger) trigger.focus();
+      active = null;
+    });
+  }
+
   function render(state) {
     renderWishReview(state.deseos);
     const goldLinks = state.goldLinks || [];
     UI.renderWhenChanged('gold-links', goldLinks, function (element) { renderGold(element, goldLinks); });
     UI.renderWhenChanged('ranking-puertas', state.puertas, function (element) { renderDoors(element, state.puertas); });
+    document.getElementById('export-inscritos').disabled = state.groups.length === 0;
+    UI.renderWhenChanged('lista-grupos', state.groups, function (element) {
+      renderVillancicos(element, orderedGroups(state.groups));
+    });
     const groups = new Map(state.groups.map(function (g) { return [g.id, g.nombre]; }));
     const rows = state.scores.map(function (s) {
       return [esc(groups.get(s.grupoId) || 'Grupo'), Number(s.criterios?.creatividad || 0), Number(s.criterios?.musical || 0),

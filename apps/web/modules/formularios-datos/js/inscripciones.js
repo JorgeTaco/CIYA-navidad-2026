@@ -23,7 +23,6 @@
         <div class="field"><label for="vil-ciclo">Ciclo</label><select id="vil-ciclo" required>${ciclos}</select></div>
         <div class="field"><label for="vil-cancion">Obra musical seleccionada</label><input id="vil-cancion" maxlength="160" required></div>
         <div class="field"><label for="vil-categoria">Modalidad</label><select id="vil-categoria" required>${categorias}</select></div>
-        <p class="hint">La ficha pública del grupo incluye el nombre del representante y la nómina de integrantes.</p>
         <button class="btn primary wide" type="submit"${Store.configured() ? '' : ' disabled'}>Inscribir grupo</button>
         ${Store.configured() ? '' : '<p class="hint">La inscripción estará disponible cuando se configure la conexión.</p>'}
       </form>`;

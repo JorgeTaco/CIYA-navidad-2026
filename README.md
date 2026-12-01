@@ -86,14 +86,14 @@ bash scripts/migrate.sh --status   # comparar local vs remoto
 bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
 ```
 
-**3.4 Verificar que quedaron 27/27.** En Supabase → SQL Editor:
+**3.4 Verificar que quedaron 28/28.** En Supabase → SQL Editor:
 
 ```sql
 select version from supabase_migrations.schema_migrations order by version;
 select count(*) as aplicadas from supabase_migrations.schema_migrations;
 ```
 
-✅ Esperado: versiones `0001` a `0027` y `aplicadas = 27`.
+✅ Esperado: versiones `0001` a `0028` y `aplicadas = 28`.
 
 > Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
 
@@ -107,7 +107,7 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0004_legacy_import.sql` | Importador v1: histórico; RPC retirado por `0025` |
 | `0005_role_discovery.sql` | Detección de roles al iniciar sesión |
 | `0006_ciclo.sql` | Ciclo Nivelación a 8vo en acreditaciones y grupos |
-| `0007_group_details.sql` | Ficha pública de villancicos |
+| `0007_group_details.sql` | Ficha pública histórica de villancicos, retirada por `0028` |
 | `0008_recepcion_sin_horario.sql` | Registros en cualquier fecha hasta el sellado |
 | `0009_registros_sin_horario.sql` | Inscripción y canjes fuera del horario del evento |
 | `0010_qr_dorados_codigo_fijo.sql` | Código fijo `CIYA-ORO-NN` por QR oficial |
@@ -128,6 +128,7 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0025_retirar_importador_v1.sql` | Retiro del RPC del importador antiguo |
 | `0026_autores_registrados_buzon.sql` | Búsqueda de autores acreditados y validación de Estudiante o Docente |
 | `0027_busqueda_desde_primer_caracter.sql` | Búsqueda desde el primer carácter en Buzón y Recepción |
+| `0028_orden_villancicos_administracion.sql` | Acceso al orden de presentación y las fichas con roles de Administración y Escenario |
 
 **3.6 Desplegar la función de correo.**
 
@@ -297,17 +298,16 @@ Entrar: tarjeta **Mar de Linternas** del portal o botón **Abrir Modo Linterna**
 
 Entrar con **Inscribirse a villancicos** en el Portal.
 
-1. En **Orden de presentación** ves los **Turno N** ya inscritos. Pulsa **Ver ficha** para ver representante, carrera, ciclo, **Obra musical** e **Integrantes (N)**; cierra con **Cerrar**.
-2. Para inscribir, llena:
+1. Completa los datos de la inscripción:
    - **Nombre artístico del grupo**
    - **Nómina de integrantes (uno por línea)**
    - **Representante del grupo**
    - **Carrera representada** y **Ciclo**
    - **Obra musical seleccionada**
    - **Modalidad**: *Acústico / Rock Navideño*, *Villancico Parodia CIYA* o *Coro de Carrera*
-3. Pulsa **Inscribir grupo**. Confirmación: *Grupo inscrito en el orden de presentación.*
+2. Pulsa **Inscribir grupo**. El formulario confirma *Grupo inscrito en el orden de presentación*.
 
-El orden y las fichas salen de las inscripciones registradas; en Escenario → **Villancicos** se proyecta el grupo activo.
+La organización consulta el turno y la ficha en **Administración → Villancicos**. En **Escenario → Villancicos** se proyecta el grupo activo.
 
 ### 2.5 Buzón 2027 — captura de deseos con autor
 
@@ -509,9 +509,13 @@ Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **a
 3. Escribe **Observaciones** (hasta 400 caracteres) y pulsa **Guardar evaluación**.
 4. **Resultado de puertas** muestra el orden con barras por carrera y las observaciones.
 
-### 5.3 Calificaciones de villancicos
+### 5.3 Villancicos
 
-La sección **Calificaciones de villancicos registradas** muestra Grupo, Creatividad, Musical, Escena, Aplauso y Total (sobre 100). Son las notas guardadas en Escenario → **Villancicos**.
+1. En **Orden de presentación**, revisa los grupos ordenados por turno. **Ver ficha** muestra el representante, la carrera, el ciclo, la modalidad, la obra musical y la nómina de integrantes.
+2. Pulsa **Descargar inscritos en Excel** para obtener `ciya2026-villancicos-inscritos.xlsx`. La hoja **Inscritos** incluye una fila por grupo con el turno, el nombre, el representante, la carrera, el ciclo, la modalidad, la obra musical, el número de integrantes y sus nombres.
+3. **Calificaciones de villancicos registradas** muestra Grupo, Creatividad, Musical, Escena, Aplauso y Total (sobre 100). Las notas se guardan en **Escenario → Villancicos**.
+
+Aplica la migración `0028` al publicar para que el orden y la nómina se consulten desde los paneles autorizados. El portal público recibe el total de grupos.
 
 ### 5.4 Impresión privada de los QR Dorados
 
@@ -645,7 +649,7 @@ CIYA-navidad-2026/
 │  ├─ check-structure.py
 │  └─ local-stage.py               # consola local sin red (puerto 8080)
 ├─ supabase/
-│  ├─ migrations/                  # 0001 … 0027 (históricas; no borrar)
+│  ├─ migrations/                  # 0001 … 0028 (históricas; no borrar)
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización
