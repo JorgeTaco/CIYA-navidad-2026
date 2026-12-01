@@ -319,7 +319,7 @@ Entrar: tarjeta **Mar de Linternas** del portal o botón **Abrir Modo Linterna**
 6. Si el texto es largo aparecen **Pausar** / **Reanudar** y **Siguiente parte**.
 7. Para volver: **Volver al portal**.
 
-📌 La selección se conserva al recargar en este navegador. Si se corta el internet con la pestaña abierta, la linterna sigue funcionando. El QR para imprimir o proyectar está en **Ruta QR**.
+📌 La selección se conserva al recargar en este navegador. Si se corta el internet con la pestaña abierta, la linterna sigue funcionando.
 
 ### 2.4 Inscripción de villancicos
 
@@ -368,8 +368,7 @@ Barra superior: **Portal**, **Ruta QR**, **Cronograma**. Botón **Volver al port
 | **Memes de la Ruta QR** | 5 memes: Cheems, Drake, dos botones rojos, Spider-Man y gato | QR que abre la imagen |
 | **QR Dorados** | Explica que hay tres ocultos en la facultad | Aquí **no** está el QR: se imprime desde Administración |
 | **Zona Instagrameable · Buzón 2027** | QR imprimible del buzón | Etiqueta **Código QR del Buzón 2027**, botón **Abrir el buzón** y enlace a `portal.html?modo=buzon` |
-| **Mar de Linternas** | QR para proyectar antes del apagón | Abre `portal.html?modo=linterna#linterna` |
-| **Impresión de la ruta** | Una hoja A4 por código | Botón **Imprimir códigos QR** |
+| **Impresión de la ruta** | Mensajes, trivias, memes y Buzón 2027, una hoja A4 por código | Botón **Imprimir códigos QR** |
 
 Al final están **Abrir Modo Linterna** e **Ir al Buzón 2027**.
 
