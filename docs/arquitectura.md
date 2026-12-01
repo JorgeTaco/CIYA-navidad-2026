@@ -41,14 +41,15 @@ datos lo entrega.
   `ciya.secrets` (migración `0021`, sin acceso para `anon`, `authenticated` ni
   `service_role`).
 - `ciya_receipts_take()` alquila hasta 25 filas con `FOR UPDATE SKIP LOCKED` y
-  `ciya_receipts_finish(id, outcome)` registra `accepted`, `failed` o `retry`.
+  `ciya_receipts_finish(id, outcome)` recibe `accepted`, `failed`, `retry` o `uncertain`.
 - La función (`supabase/functions/ciya-receipts/`) envía con el cliente SMTP
   propio `smtp.js` sobre TLS (una sesión por tanda, con `RSET` tras cada
   rechazo) y, si el resultado es `retry`, reintenta con la API de Brevo.
-  `smtp.js` recibe la fábrica de conexiones, por eso sus 8 pruebas unitarias
-  corren en Node sin red.
-- Los estados son los que Recepción muestra en vivo; a los 10 minutos sin
-  confirmación la fila pasa a `uncertain` y deja de reintentarse.
+  Si se pierde la respuesta final después de enviar el contenido, registra
+  `uncertain` y deja de reintentar para evitar otro envío. `smtp.js` recibe la
+  fábrica de conexiones para que sus pruebas unitarias corran en Node sin red.
+- Recepción muestra los estados en vivo. La cola también pasa a `uncertain`
+  las filas que llevan 10 minutos en proceso y agotan su plazo de reintento.
 
 ## Contratos entre módulos
 

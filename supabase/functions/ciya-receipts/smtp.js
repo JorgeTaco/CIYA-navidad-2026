@@ -5,7 +5,6 @@
 // (Gmail SMTP sobre TLS implícito, puerto 465).
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
 
 export function utf8(text) {
   return encoder.encode(String(text ?? ''));
@@ -110,6 +109,7 @@ export class SmtpSession {
     this.connect = opts.connect || defaultConnect;
     this.timeoutMs = opts.timeoutMs || 15000;
     this.buffer = '';
+    this.decoder = new TextDecoder();
     this.dead = false;
     this.conn = null;
     this.reader = null;
@@ -118,15 +118,21 @@ export class SmtpSession {
 
   async open() {
     this.conn = await withTimeout(this.connect({ host: this.host, port: this.port }), this.timeoutMs);
-    this.reader = this.conn.readable.getReader();
-    this.writer = this.conn.writable.getWriter();
-    const greeting = await this.readReply();
-    if (greeting.code !== 220) throw new Error('Saludo SMTP inesperado: ' + greeting.text);
-    await this.ok(await this.command('EHLO ciya.navidad.ec'), [250]);
-    await this.ok(await this.command('AUTH LOGIN'), [334]);
-    await this.ok(await this.command(base64(utf8(this.user))), [334]);
-    await this.ok(await this.command(base64(utf8(this.pass))), [235]);
-    return this;
+    try {
+      this.reader = this.conn.readable.getReader();
+      this.writer = this.conn.writable.getWriter();
+      const greeting = await this.readReply();
+      if (greeting.code !== 220) throw new Error('Saludo SMTP inesperado: ' + greeting.text);
+      await this.ok(await this.command('EHLO ciya.navidad.ec'), [250]);
+      await this.ok(await this.command('AUTH LOGIN'), [334]);
+      await this.ok(await this.command(base64(utf8(this.user))), [334]);
+      await this.ok(await this.command(base64(utf8(this.pass))), [235]);
+      return this;
+    } catch (error) {
+      this.dead = true;
+      await this.close();
+      throw error;
+    }
   }
 
   ok(reply, codes) {
@@ -149,7 +155,7 @@ export class SmtpSession {
       if (found) { this.buffer = found.rest; return { code: found.code, text: found.text }; }
       const chunk = await withTimeout(this.reader.read(), this.timeoutMs);
       if (chunk.done) throw new Error('El servidor SMTP cerró la conexión.');
-      this.buffer += decoder.decode(chunk.value, { stream: true });
+      this.buffer += this.decoder.decode(chunk.value, { stream: true });
     }
   }
 
@@ -161,6 +167,7 @@ export class SmtpSession {
   async send(receipt) {
     if (this.dead || !this.conn) return 'retry';
     const message = dotStuff(buildMessage(receipt, this.from));
+    let awaitingAcceptance = false;
     let reply;
     try {
       reply = await this.command('MAIL FROM:<' + this.from + '>');
@@ -169,13 +176,15 @@ export class SmtpSession {
       if (reply.code !== 250 && reply.code !== 251) return this.recover(classifyReply(reply));
       reply = await this.command('DATA');
       if (reply.code !== 354) return this.recover(classifyReply(reply));
+      // La conexión puede perderse después de que el servidor haya recibido el mensaje completo.
+      awaitingAcceptance = true;
       await this.write(message.replace(/\r\n$/, '') + '\r\n.\r\n');
       reply = await this.readReply();
       if (reply.code !== 250) return this.recover(classifyReply(reply));
       return 'accepted';
     } catch (error) {
       this.dead = true;
-      return 'retry';
+      return awaitingAcceptance ? 'uncertain' : 'retry';
     }
   }
 
@@ -187,8 +196,8 @@ export class SmtpSession {
 
   async close() {
     if (!this.conn) return;
-    try { await this.command('QUIT'); } catch (error) { /* la conexión ya no sirve */ }
-    try { if (this.reader) this.reader.cancel(); } catch (error) { /* sin efecto */ }
+    try { if (!this.dead) await this.command('QUIT'); } catch (error) { /* la conexión ya no sirve */ }
+    try { if (this.reader) this.reader.cancel().catch(function () {}); } catch (error) { /* sin efecto */ }
     try { if (this.writer) this.writer.releaseLock(); } catch (error) { /* sin efecto */ }
     try { await this.conn.close(); } catch (error) { /* sin efecto */ }
     this.conn = null;

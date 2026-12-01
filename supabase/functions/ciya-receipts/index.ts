@@ -8,7 +8,7 @@ type Receipt = {
   created_at: string;
 };
 
-type Outcome = 'accepted' | 'failed' | 'retry';
+type Outcome = 'accepted' | 'failed' | 'retry' | 'uncertain';
 
 function optional(name: string): string {
   const value = Deno.env.get(name);

@@ -150,7 +150,7 @@ test('un límite diario del proveedor se marca para reintento', async () => {
   await s.close();
 });
 
-test('si el servidor se corta a mitad de envío la sesión queda inutilizable', async () => {
+test('si el servidor se corta antes de DATA el comprobante admite reintento', async () => {
   const mod = await smtp();
   const conn = fakeServer(greeting);
   const s = await session(mod, conn).open();
@@ -159,9 +159,21 @@ test('si el servidor se corta a mitad de envío la sesión queda inutilizable', 
   await s.close();
 });
 
-test('un saludo inesperado impide abrir la sesión', async () => {
+test('si se pierde la respuesta final de DATA el envío queda incierto', async () => {
+  const mod = await smtp();
+  const conn = fakeServer(greeting.concat(['250 remitente', '250 destinatario', '354 enviar mensaje']));
+  const s = await session(mod, conn).open();
+  assert.equal(await s.send(receipt), 'uncertain');
+  assert.equal(s.dead, true);
+  assert.match(conn.written.at(-1), /\r\n\.\r\n$/);
+  await s.close();
+});
+
+test('un saludo inesperado libera la conexión', async () => {
   const mod = await smtp();
   const conn = fakeServer(['554 no service']);
-  await assert.rejects(() => session(mod, conn).open(), /Saludo SMTP/);
-  await session(mod, conn).close();
+  const s = session(mod, conn);
+  await assert.rejects(() => s.open(), /Saludo SMTP/);
+  assert.equal(conn.closed, true);
+  assert.equal(s.conn, null);
 });

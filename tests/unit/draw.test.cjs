@@ -46,6 +46,15 @@ function fixture({ storage = new Map(), tabStorage = new Map(), random = [] } = 
   };
 }
 
+test('la ruleta distingue boletos antiguos con más de seis dígitos', () => {
+  const { draw, snapshot } = fixture();
+  snapshot.tickets[0].number = 'CIYA-0000000000000000001';
+  snapshot.tickets[1].number = 'CIYA-0000000000001000001';
+  assert.doesNotThrow(() => draw.install(snapshot));
+  snapshot.tickets[2].number = 'CIYA-2026-1000001';
+  assert.throws(() => draw.install(snapshot), /boleto inválido o duplicado/);
+});
+
 test('la lista manual permite agregar y quitar nombres y se conserva en la pestaña', () => {
   const { draw, snapshot, storage, tabStorage } = fixture();
   draw.install(snapshot);

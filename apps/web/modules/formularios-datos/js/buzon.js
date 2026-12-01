@@ -46,7 +46,7 @@
       searchPeople: Store.searchWishAuthors,
       renderIdentity: function (person) { return '<strong>' + esc(person.nombre) + '</strong>'; },
       nameOnly: true,
-      searchError: '',
+      searchError: 'No se pudieron buscar autores. Revisa la conexión y vuelve a intentar.',
       resetFormOnChange: false,
       onSelect: function (person) {
         author = person;

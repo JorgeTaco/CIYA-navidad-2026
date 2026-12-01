@@ -86,14 +86,14 @@ bash scripts/migrate.sh --status   # comparar local vs remoto
 bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
 ```
 
-**3.4 Verificar que quedaron 32/32.** En Supabase → SQL Editor:
+**3.4 Verificar que quedaron 34/34.** En Supabase → SQL Editor:
 
 ```sql
 select version from supabase_migrations.schema_migrations order by version;
 select count(*) as aplicadas from supabase_migrations.schema_migrations;
 ```
 
-✅ Esperado: versiones `0001` a `0032` y `aplicadas = 32`.
+✅ Esperado: versiones `0001` a `0034` y `aplicadas = 34`.
 
 > Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
 
@@ -133,6 +133,8 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0030_registros_publicos_copa.sql` | Consulta pública de nombres y aportes por carrera en el Portal |
 | `0031_acreditacion_publica.sql` | Acreditación desde el Portal con comprobante por correo y validación de duplicados |
 | `0032_nombres_y_apellidos_acreditacion.sql` | Validación de dos nombres y dos apellidos para acreditarse desde el Portal |
+| `0033_correccion_boletos_qr.sql` | Retiro de boletos revocados al corregir un canje y conservación del consecutivo completo |
+| `0034_comprobante_resultado_incierto.sql` | Registro de envíos SMTP cuya aceptación no se puede confirmar |
 
 **3.6 Desplegar la función de correo.**
 
@@ -640,7 +642,7 @@ CIYA-navidad-2026/
 │  ├─ check-structure.py
 │  └─ local-stage.py               # consola local sin red (puerto 8080)
 ├─ supabase/
-│  ├─ migrations/                  # 0001 … 0032 (históricas; no borrar)
+│  ├─ migrations/                  # 0001 … 0034 (históricas; no borrar)
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización

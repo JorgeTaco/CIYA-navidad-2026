@@ -15,7 +15,7 @@
   const requestedMode = params.get('modo');
   const mode = requestedMode === 'acreditar' ? 'muro' : requestedMode;
   const operation = operations.find(function (item) { return item.id === mode; });
-  let displayedGoldSlot;
+  let displayedGoldClaim;
   let changingReception = false;
 
   function selectOptions(items) {
@@ -188,8 +188,9 @@
       }
       if (busyControl) busyControl.disabled = true;
       await UI.submit(event, action, data, true, function (result) {
-        displayedGoldSlot = action === 'redeem' ? Number(data.code.slice(-2)) : null;
+        displayedGoldClaim = action === 'redeem' ? { slot: Number(data.code.slice(-2)), tickets: result.tickets } : null;
         showReceipt(result);
+        if (displayedGoldClaim && Store.isRemote()) updateGoldReceipt(Store.get().qrClaims);
         form.reset();
         if (completed) completed(data);
         if (form.getClientRects().length) byId('chk-result').focus();
@@ -228,14 +229,22 @@
     const registerDialog = byId('don-register');
     if (sealed && registerDialog?.open) registerDialog.close();
     if (operation.id === 'canjear') {
-      byId('estado-dorados').innerHTML = state.qrClaims.map(function (gold) {
-        return '<span class="badge ' + (gold.canjeado ? 'warn' : 'ok') + '">QR ' + gold.slot + ' · ' + (gold.canjeado ? 'Canjeado' : 'Sin canjear') + '</span>';
-      }).join('');
-      if (state.qrClaims.some(function (gold) { return gold.slot === displayedGoldSlot && !gold.canjeado; })) {
-        displayedGoldSlot = null;
-        byId('chk-result').textContent = 'Este canje se reinició. Sus boletos de QR fueron retirados.';
-      }
+      const claims = state.qrClaims;
+      UI.renderWhenChanged('estado-dorados', claims.map(function (gold) { return [gold.slot, gold.canjeado]; }), function (element) {
+        element.innerHTML = claims.map(function (gold) {
+          return '<span class="badge ' + (gold.canjeado ? 'warn' : 'ok') + '">QR ' + gold.slot + ' · ' + (gold.canjeado ? 'Canjeado' : 'Sin canjear') + '</span>';
+        }).join('');
+      });
+      updateGoldReceipt(claims);
     }
+  }
+
+  function updateGoldReceipt(claims) {
+    if (!displayedGoldClaim) return;
+    const claim = claims.find(function (gold) { return gold.slot === displayedGoldClaim.slot; });
+    if (!claim || (claim.canjeado && (!claim.primer_boleto || displayedGoldClaim.tickets.includes(claim.primer_boleto)))) return;
+    displayedGoldClaim = null;
+    byId('chk-result').textContent = 'Este canje se reinició. Sus boletos de QR fueron retirados.';
   }
 
   function studentIdentity(person) {
@@ -320,7 +329,7 @@
         status.textContent = result.receipt ? 'Mensaje guardado y boleto base asignado.' : 'Mensaje actualizado.';
         showSavedMessage();
         if (result.receipt) {
-          displayedGoldSlot = null;
+          displayedGoldClaim = null;
           showReceipt(result.receipt);
         }
       });

@@ -12,7 +12,7 @@
   // consecutivo para no admitir el mismo boleto en dos formatos distintos.
   function ticketKey(number) {
     const legacy = /^CIYA-(\d{19})$/.exec(number);
-    return legacy ? 'CIYA-2026-' + legacy[1].slice(-6) : number;
+    return legacy ? 'CIYA-2026-' + legacy[1].replace(/^0+/, '').padStart(6, '0') : number;
   }
 
   function validate(snapshot) {

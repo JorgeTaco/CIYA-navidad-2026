@@ -10,7 +10,6 @@ const migration = readFileSync(join(root, 'supabase/migrations/0024_codigo_bolet
 test('la ruleta admite el código del evento y el formato anterior', () => {
   assert.match(draw, /CIYA-2026-\\d\{6,\}/);
   assert.match(draw, /ticketKey\(ticket\.number\)/);
-  assert.match(draw, /legacy\[1\]\.slice\(-6\)/);
 });
 
 test('la migración genera y convierte los boletos al formato nuevo', () => {

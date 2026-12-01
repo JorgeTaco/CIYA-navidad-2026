@@ -26,8 +26,9 @@ begin
   exception when insufficient_privilege then null;
   end;
   perform set_config('request.jwt.claim.sub',operator_id::text,true);
+  revision := (public.ciya_read('escenario')->'officialDraw'->>'revision')::bigint;
   begin
-    perform public.ciya_official_draw('start',0,'Premio');
+    perform public.ciya_official_draw('start',revision,'Premio');
     raise exception 'Se inició un giro con Recepción abierta.';
   exception when raise_exception then
     if sqlerrm <> 'Cierra Recepción Solidaria para cargar los boletos oficiales.' then raise; end if;

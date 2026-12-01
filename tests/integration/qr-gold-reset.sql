@@ -7,6 +7,7 @@ declare
   staff_id uuid := gen_random_uuid();
   operator_id uuid := gen_random_uuid();
   first_request uuid := gen_random_uuid();
+  wall_request uuid := gen_random_uuid();
   scan_a uuid := gen_random_uuid();
   scan_b uuid := gen_random_uuid();
   secret_a uuid := (select secret from ciya.gold where slot=1);
@@ -15,6 +16,12 @@ declare
   payload_a jsonb;
   response_a jsonb;
   response_b jsonb;
+  new_response jsonb;
+  claimed_ticket text;
+  wall_payload jsonb := '{"cedula":"0000000111","wall":"Ensayo","previous_wall":null}';
+  wall_tickets jsonb;
+  pending_receipt uuid;
+  sent_receipt uuid;
   reset_result jsonb;
   revision_a text;
   revision_c text;
@@ -27,6 +34,10 @@ begin
 
   if has_function_privilege('anon', 'public.ciya_gold_test_reset_slot(integer,text)', 'EXECUTE') then
     raise exception 'El reinicio quedó expuesto a anónimos.';
+  end if;
+  if ciya.ticket_code(1000001::bigint) is distinct from 'CIYA-2026-1000001'
+    or ciya.ticket_code('CIYA-0000000000001000001') is distinct from 'CIYA-2026-1000001' then
+    raise exception 'El formato corto trunca los consecutivos de más de seis dígitos.';
   end if;
   insert into auth.users(id,email) values (staff_id,'admin@example.invalid'), (operator_id,'recepcion@example.invalid');
   insert into ciya.roles values (staff_id,'admin'),(staff_id,'recepcion'),(staff_id,'escenario'),
@@ -43,7 +54,7 @@ begin
     raise exception 'La migración 0017 debe habilitar la corrección de canjes.';
   end if;
   perform public.ciya_write('checkin',
-    '{"cedula":"0000000111","nombre":"Ensayo A","email":"a@example.invalid","carrera":"sistemas","ciclo":"ciclo4","wall":"Ensayo","confirmed":true}',gen_random_uuid());
+    '{"cedula":"0000000111","nombre":"Ensayo A","email":"a@example.invalid","carrera":"sistemas","ciclo":"ciclo4","confirmed":true}',gen_random_uuid());
   perform public.ciya_write('checkin',
     '{"cedula":"0000000222","nombre":"Ensayo B","email":"b@example.invalid","carrera":"sistemas","ciclo":"ciclo5","wall":"Ensayo","confirmed":true}',gen_random_uuid());
   perform public.ciya_write('donate',
@@ -51,15 +62,25 @@ begin
   payload_a := jsonb_build_object('cedula','0000000111','confirmed',true,
     'code',public.ciya_gold(secret_a,scan_a)->>'code');
   response_a := public.ciya_write('redeem',payload_a,first_request);
+  claimed_ticket := public.ciya_read('recepcion') #>> '{qrClaims,0,primer_boleto}';
+  if claimed_ticket is null or not (response_a->'tickets') ? claimed_ticket then
+    raise exception 'Recepción no recibió el identificador del canje vigente.';
+  end if;
   response_b := public.ciya_write('redeem',jsonb_build_object('cedula','0000000222','confirmed',true,
     'code',public.ciya_gold(secret_b,scan_b)->>'code'),gen_random_uuid());
+  wall_tickets := public.ciya_write('wall',wall_payload,wall_request) #> '{receipt,tickets}';
+  if (select count(*) from ciya.receipts) <> 2
+    or jsonb_array_length(response_a->'tickets') is distinct from 5
+    or jsonb_array_length(wall_tickets) is distinct from 6 then
+    raise exception 'Solo se debe encolar correo al acreditar y el comprobante en pantalla debe incluir todos los boletos.';
+  end if;
   revision_a := public.ciya_gold_test_reset_slot(null,null) #>> '{slots,0,revision}';
   update ciya.event set gold_test_reset_enabled=false where singleton;
   begin
     perform public.ciya_gold_test_reset_slot(1,revision_a);
     raise exception 'El reinicio se ejecutó con la corrección de canjes desactivada.';
   exception when raise_exception then
-    if sqlerrm not like '%solo se habilita%' then raise; end if;
+    if sqlerrm not like '%desactivada%' then raise; end if;
   end;
   update ciya.event set gold_test_reset_enabled=true where singleton;
   begin
@@ -67,32 +88,34 @@ begin
     raise exception 'Se aceptó una revisión obsoleta.';
   exception when serialization_failure then null;
   end;
-  update ciya.receipts set status='sending' where id=(response_a->>'id')::uuid;
+  -- Simula un comprobante anterior que incluía los boletos del canje.
+  insert into ciya.receipts(attendee,email,nombre,tickets,status)
+    select winner,'a@example.invalid','Ensayo A',wall_tickets,'sending' from ciya.gold where slot=1
+    returning id into sent_receipt;
   begin
     perform public.ciya_gold_test_reset_slot(1,revision_a);
     raise exception 'Se reinició con un comprobante en envío.';
   exception when raise_exception then
     if sqlerrm not like '%en proceso de envío%' then raise; end if;
   end;
-  update ciya.receipts set status='accepted' where id=(response_a->>'id')::uuid;
+  update ciya.receipts set status='accepted' where id=sent_receipt;
 
-  -- This later pending receipt includes both the QR and ordinary tickets.
   insert into ciya.receipts(attendee,email,nombre,tickets)
-    select winner,'a@example.invalid','Ensayo A',response_a->'tickets' from ciya.gold where slot=1;
+    select winner,'a@example.invalid','Ensayo A',wall_tickets || (
+      select jsonb_agg('CIYA-' || to_char(id,'FM0000000000000000000')) from ciya.tickets where source='gold:1'
+    ) from ciya.gold where slot=1 returning id into pending_receipt;
   reset_result := public.ciya_gold_test_reset_slot(1,revision_a);
   if (reset_result->>'tickets_removed')::int is distinct from 3
     or reset_result #>> '{slots,0,status}' is distinct from 'available'
     or reset_result #>> '{slots,1,status}' is distinct from 'claimed'
     or public.ciya_read('recepcion') #>> '{qrClaims,0,canjeado}' is distinct from 'false'
-    or (select count(*) from ciya.receipts) <> 6
-    or (select tickets from ciya.receipts where id=(response_a->>'id')::uuid) is distinct from response_a->'tickets'
-    or (select tickets from ciya.receipts where id=(response_b->>'id')::uuid) is distinct from response_b->'tickets'
-    or exists (
-      select 1 from ciya.receipts r join ciya.attendees a on a.id=r.attendee
-      where a.cedula='0000000111' and r.status='pending'
-        and r.tickets ?| array(select jsonb_array_elements_text(response_a->'tickets') except
-          select jsonb_array_elements_text(ciya.ticket_list(a.id)))
-    ) then
+    or (select count(*) from ciya.receipts) <> 4
+    or (select tickets from ciya.receipts where id=sent_receipt) is distinct from wall_tickets
+    or (select tickets from ciya.receipts where id=pending_receipt) is distinct from
+      ciya.ticket_list((select id from ciya.attendees where cedula='0000000111'))
+    or public.ciya_write('wall',wall_payload,wall_request) #> '{receipt,tickets}' is distinct from
+      ciya.ticket_list((select id from ciya.attendees where cedula='0000000111'))
+    or response_b->'tickets' is distinct from ciya.ticket_list((select winner from ciya.gold where slot=2)) then
     raise exception 'El reinicio cambió datos ajenos o dejó boletos revocados en comprobantes pendientes.';
   end if;
 
@@ -104,13 +127,18 @@ begin
   end;
   if public.ciya_gold(secret_a,scan_b)->>'status' is distinct from 'available'
     or public.ciya_write('redeem',payload_a,first_request)->>'revoked' is distinct from 'true'
+    or jsonb_array_length(public.ciya_write('redeem',payload_a,first_request)->'tickets') is distinct from 2
     or exists (select 1 from ciya.tickets where source='gold:1') then
     raise exception 'El reintento anterior sigue funcionando o el QR no admite otro escaneo.';
   end if;
-  perform public.ciya_write('redeem',payload_a,gen_random_uuid());
+  new_response := public.ciya_write('redeem',payload_a,gen_random_uuid());
   if (select count(*) from ciya.tickets where source in ('gold:1','gold:2')) <> 6
     or (select count(*) from ciya.tickets where source like 'wall:%' or source like 'donation:%') <> 4 then
     raise exception 'El siguiente canje no generó exactamente tres boletos nuevos.';
+  end if;
+  if (new_response->'tickets') ? claimed_ticket
+    or public.ciya_read('recepcion') #>> '{qrClaims,0,primer_boleto}' is not distinct from claimed_ticket then
+    raise exception 'Recepción no puede distinguir el nuevo canje del anterior.';
   end if;
 
   perform public.ciya_gold(secret_c,scan_a);

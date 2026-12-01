@@ -12,6 +12,7 @@ declare
   name_field text;
   result jsonb;
   student uuid;
+  checkin_receipt uuid;
 begin
   insert into auth.users(id,email) values (receptionist,'recepcion-acreditacion@example.invalid');
   insert into ciya.roles values (receptionist,'recepcion');
@@ -100,6 +101,20 @@ begin
     or (select count(*) from ciya.receipts where attendee=student) <> 1 then
     raise exception 'El primer mensaje confirmado debe asignar un boleto base sin generar otro correo.';
   end if;
+
+  select id into strict checkin_receipt from ciya.receipts where attendee=student;
+  set local role service_role;
+  if not (public.ciya_receipts_take() @> jsonb_build_array(jsonb_build_object('id',checkin_receipt)))
+    or public.ciya_receipts_finish(checkin_receipt,'uncertain') is distinct from true then
+    raise exception 'El worker no pudo retirar el comprobante ni registrar un envío incierto.';
+  end if;
+  reset role;
+  update ciya.receipts set next_attempt=now()-interval '1 second' where id=checkin_receipt;
+  if (select status from ciya.receipts where id=checkin_receipt) is distinct from 'uncertain'
+    or public.ciya_receipts_take() @> jsonb_build_array(jsonb_build_object('id',checkin_receipt)) then
+    raise exception 'Un comprobante de entrega incierta se volvió a poner en la cola.';
+  end if;
+
   perform public.ciya_write('seal','{}',gen_random_uuid());
   perform set_config('request.jwt.claim.sub','',true);
   set local role anon;

@@ -16,6 +16,7 @@ begin
   insert into auth.users(id,email) values
     (operator_id,'escenario-limpieza@example.invalid'),(receptionist,'recepcion-limpieza@example.invalid');
   insert into ciya.roles values (operator_id,'escenario'),(operator_id,'recepcion'),(receptionist,'recepcion');
+  perform set_config('request.jwt.claim.sub',operator_id::text,true);
 
   for student in 1..3 loop
     perform public.ciya_write('checkin',jsonb_build_object(
@@ -25,9 +26,9 @@ begin
   end loop;
   perform public.ciya_write('seal','{}',gen_random_uuid());
 
+  revision := (public.ciya_read('escenario')->'officialDraw'->>'revision')::bigint;
   perform set_config('request.jwt.claim.sub',receptionist::text,true);
   begin
-    revision := (public.ciya_read('escenario')->'officialDraw'->>'revision')::bigint;
     perform public.ciya_official_draw('clean',revision);
     raise exception 'Una cuenta de Recepción pudo limpiar la ruleta.';
   exception when insufficient_privilege then null;
@@ -63,7 +64,7 @@ begin
   end if;
 
   if public.ciya_read('recepcion')->>'sealedAt' is null
-     or public.ciya_read('public')->>'sealed' is null then
+     or (public.ciya_read('public')->>'sealed')::boolean is distinct from true then
     raise exception 'La limpieza cerró o reabrió Recepción.';
   end if;
 
