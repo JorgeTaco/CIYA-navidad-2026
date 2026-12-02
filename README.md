@@ -420,7 +420,7 @@ Al acreditar el ingreso en el **Portal**, el comprobante queda en la cola de env
 
 En **Resumen**:
 
-- En **Copa Solidaria Inter-Carreras**, pulsa **Ver registros** a la derecha de una carrera. **Registrados** lista a los asistentes acreditados que pertenecen a esa carrera. **Aportantes** muestra los acumulados de juguetes, fundas de caramelos y víveres por curso, junto con el historial de aportes individuales.
+- En **Copa Solidaria Inter-Carreras**, pulsa **Ver registros** a la derecha de una carrera. **Registrados** lista a los asistentes acreditados que pertenecen a esa carrera. **Aportes por curso** muestra una fila por ciclo y paralelo, con el total de juguetes, fundas de caramelos y víveres.
 - **Descargar aportes CSV** genera `ciya2026-aportes.csv` con la carrera y los totales de juguetes, fundas de caramelos y víveres.
 
 El cierre y la reapertura se gestionan en [Escenario → Gran Ruleta](#45-gran-ruleta-digital).

@@ -715,14 +715,14 @@
         </div>
         <div class="row" id="career-records-switch" role="group" aria-label="Tipo de registro" hidden>
           <button class="btn small" type="button" data-career-view="attendees" aria-pressed="false" aria-controls="career-registered">Registrados</button>
-          <button class="btn small" type="button" data-career-view="donors" aria-pressed="false" aria-controls="career-donors">Aportantes</button>
+          <button class="btn small" type="button" data-career-view="courses" aria-pressed="false" aria-controls="career-courses">Aportes por curso</button>
         </div>
       </header>
       <div class="career-records-content">
         <p class="hint" id="career-records-status" role="status"></p>
         <button class="btn small" id="career-records-retry" type="button" hidden>Reintentar</button>
         <section id="career-registered" data-career-panel="attendees" aria-label="Asistentes registrados" hidden></section>
-        <section id="career-donors" data-career-panel="donors" aria-label="Donantes de la carrera" hidden></section>
+        <section id="career-courses" data-career-panel="courses" aria-label="Aportes por curso" hidden></section>
       </div>
     </dialog>`;
   }
@@ -742,7 +742,6 @@
     const views = Array.from(controls.querySelectorAll('[data-career-view]'));
     const panels = Array.from(dialog.querySelectorAll('[data-career-panel]'));
     const attendeeHeaders = includeDetails ? ['Estudiante', 'Cédula', 'Ciclo', 'Acreditación'] : ['Estudiante'];
-    const donorHeaders = includeDetails ? ['Donante', 'Cédula', 'Juguetes', 'Fundas de caramelos', 'Víveres'] : ['Donante', 'Juguetes', 'Fundas de caramelos', 'Víveres'];
     let active;
 
     function showView(type) {
@@ -760,29 +759,22 @@
       showView(null);
       status.textContent = 'Consultando registros…';
       try {
-        const { attendees, donors, courses = [] } = await load(selection.id);
+        const { attendees, courses = [] } = await load(selection.id);
         if (active !== selection || !dialog.open) return;
         document.getElementById('career-registered').innerHTML = attendees.length ?
           table(attendeeHeaders, attendees.map(function (person) {
             const details = includeDetails ? [person.cedula, Store.cicloNombre(person.ciclo) || '—', dateTime(person.checked_in_at)] : [];
             return [person.nombre, ...details].map(escapeHtml);
           }), includeDetails) : '<p class="empty">Aún no hay asistentes registrados en esta carrera.</p>';
-        const byCourse = courses.length ? '<h4>Aportes por curso</h4>' +
+        document.getElementById('career-courses').innerHTML = courses.length ?
           table(['Ciclo', 'Paralelo', 'Juguetes', 'Fundas de caramelos', 'Víveres'], courses.map(function (course) {
             return [Store.cicloNombre(course.ciclo), course.paralelo, course.juguetes,
               course.caramelos, course.viveres].map(escapeHtml);
-          }), true) : '';
-        const individuals = donors.length ? '<h4>Aportes individuales anteriores</h4>' +
-          table(donorHeaders, donors.map(function (person) {
-            const details = includeDetails ? [person.cedula] : [];
-            return [person.nombre || 'Sin nombre registrado', ...details, person.juguetes, person.caramelos, person.viveres ?? 0].map(escapeHtml);
-          }), true) : '';
-        document.getElementById('career-donors').innerHTML = byCourse + individuals ||
-          '<p class="empty">Aún no hay aportes para esta carrera.</p>';
+          }), true) : '<p class="empty">Aún no hay aportes por curso para esta carrera.</p>';
         for (const button of views) {
           const isAttendees = button.dataset.careerView === 'attendees';
-          const count = isAttendees ? attendees.length : donors.length + courses.length;
-          button.textContent = (isAttendees ? 'Registrados' : 'Aportantes') + ' (' + count + ')';
+          const count = isAttendees ? attendees.length : courses.length;
+          button.textContent = (isAttendees ? 'Registrados' : 'Aportes por curso') + ' (' + count + ')';
         }
         status.textContent = '';
         controls.hidden = false;
