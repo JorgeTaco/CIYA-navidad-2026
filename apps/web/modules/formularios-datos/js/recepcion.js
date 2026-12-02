@@ -12,11 +12,11 @@
     { id: 'donar', title: 'Registrar una donación por curso', template: donationTemplate, setup: setupDonation },
     { id: 'canjear', title: 'Canje de QR Dorados', template: goldTemplate, setup: setupGold }
   ];
-  const scope = byId('recepcion-root').dataset.panel || 'recepcion';
-  const isGoldDesk = scope === 'canje';
+  const isGoldDesk = byId('recepcion-root').dataset.panel === 'canje';
   const params = new URLSearchParams(location.search);
   const mode = params.get('modo');
   const operation = operations.find(function (item) { return item.id === (isGoldDesk ? 'canjear' : mode); });
+  const scope = isGoldDesk ? 'canje' : operation?.id === 'donar' ? 'donaciones' : 'recepcion';
   let displayedGoldClaim;
   const wallReviewing = new Set();
 
@@ -198,7 +198,7 @@
       </div>
       <div id="locked" hidden><p class="empty">Inicia sesión con una cuenta de recepción.</p></div>
       <div id="panel" hidden>
-        ${isGoldDesk ? '' : navigationTemplate()}
+        ${scope === 'recepcion' || (scope === 'donaciones' && Store.sessionRoles().includes('recepcion')) ? navigationTemplate() : ''}
         ${operation ? workspaceTemplate(operation.template(), 'reception-title') : overviewTemplate()}
       </div>`;
   }
@@ -692,11 +692,11 @@
     }
     mount();
     UI.initNav(scope);
-    if (!await UI.requireAccount(scope, isGoldDesk ? 'Canje de QR Dorados' : 'Panel de recepción')) {
+    if (!await UI.requireAccount(scope, UI.panels[scope].label)) {
       byId('locked').hidden = false;
       return;
     }
-    await Store.init('recepcion');
+    await Store.init(scope);
     if (operation) operation.setup();
     else setupWallReview(setupWallEditor());
     Store.subscribe(operation ? renderOperation : renderOverview);

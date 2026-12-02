@@ -197,7 +197,7 @@ test('initNav oculta pestañas de otros roles en asistente, recepción y modo lo
     storedRoles: { email: 'recepcion@example.test', roles: ['recepcion'], mode: 'staff' }
   });
   assert.deepEqual(Array.from(recepcion.store.sessionRoles()), ['recepcion']);
-  assert.deepEqual(Array.from(recepcion.ui.staffPanelsFor(['recepcion'])), ['recepcion', 'canje']);
+  assert.deepEqual(Array.from(recepcion.ui.staffPanelsFor(['recepcion'])), ['recepcion', 'donaciones', 'canje']);
   recepcion.ui.initNav('recepcion');
   assert.match(recepcion.roleLinksEl.innerHTML, /index\.html#acceso-panels/);
   assert.doesNotMatch(recepcion.roleLinksEl.innerHTML, /canje\.html|portal\.html|qr\.html|escenario\.html|admin\.html/);
@@ -243,7 +243,7 @@ test('los paneles sin sesión de organización llevan al login de la portada', a
   assert.deepEqual(canje.redirects, ['index.html?modo=acceso&next=canje']);
 });
 
-test('el panel separado de Canje valida el acceso con el rol de Recepción', async () => {
+test('Canje valida su permiso y conserva el acceso de Recepción', async () => {
   const authorized = loadShared({
     storedSession: { access_token: 'token', expires_at: 4102444800 },
     respond(url) {
@@ -252,8 +252,10 @@ test('el panel separado de Canje valida el acceso con el rol de Recepción', asy
   });
   assert.equal(await authorized.ui.requireAccount('canje', 'Canje de QR Dorados'), true);
   assert.match(authorized.network[0][0], /ciya_access$/);
-  assert.deepEqual(JSON.parse(authorized.network[0][1].body), { panel: 'recepcion' });
-  assert.deepEqual(Array.from(authorized.ui.staffPanelsFor(['escenario', 'admin'])), ['escenario', 'admin', 'rutaqr']);
+  assert.deepEqual(JSON.parse(authorized.network[0][1].body), { panel: 'canje' });
+  assert.deepEqual(Array.from(authorized.ui.staffPanelsFor(['canje'])), ['canje']);
+  assert.deepEqual(Array.from(authorized.ui.staffPanelsFor(['donaciones'])), ['donaciones']);
+  assert.deepEqual(Array.from(authorized.ui.staffPanelsFor(['escenario', 'admin', 'canje'])), ['canje', 'escenario', 'admin', 'rutaqr']);
 });
 
 test('Ruta Tecnológica QR se ofrece solo a Administración y verifica ese rol', async () => {

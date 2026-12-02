@@ -5,7 +5,7 @@
   const sessionKey = 'ciya2026:session:v2';
   const rolesKey = 'ciya2026:roles:v1';
   const staffStorageKey = 'ciya2026:staff-storage:v1';
-  const staffPanels = ['recepcion', 'escenario', 'admin', 'deseos'];
+  const staffPanels = ['recepcion', 'donaciones', 'canje', 'escenario', 'admin', 'deseos'];
   const endedSessionCodes = new Set(['invalid_grant', 'refresh_token_not_found', 'refresh_token_already_used',
     'session_not_found', 'session_expired', 'user_not_found', 'user_banned']);
   const empty = { attendees: [], donations: [], groups: [], deseos: [], scores: [], puertas: [],

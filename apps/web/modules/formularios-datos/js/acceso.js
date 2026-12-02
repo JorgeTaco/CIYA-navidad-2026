@@ -83,8 +83,10 @@
     const params = new URLSearchParams(location.search);
     const requested = params.get('next');
     if (modules.includes(requested)) {
-      const query = new URLSearchParams(params.get('panelQuery') || '').toString();
-      return UI.panels[requested].href + (query ? '?' + query : '');
+      const [href, defaultQuery] = UI.panels[requested].href.split('?');
+      const query = new URLSearchParams(params.get('panelQuery') || '');
+      for (const [key, value] of new URLSearchParams(defaultQuery)) query.set(key, value);
+      return href + (query.size ? '?' + query : '');
     }
     if (modules.length === 1) {
       return UI.panels[modules[0]].href;

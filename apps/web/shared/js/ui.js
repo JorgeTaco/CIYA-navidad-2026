@@ -18,12 +18,18 @@
       actor: 'Equipo de Recepción (Industrial)',
       description: 'Muro de la Empatía, donaciones por carrera y cierre de recepción.'
     },
+    donaciones: {
+      id: 'donaciones',
+      label: 'Donaciones',
+      href: 'recepcion.html?modo=donar',
+      symbol: 'favorite',
+      description: 'Registro de juguetes, fundas de caramelos y víveres por curso.'
+    },
     canje: {
       id: 'canje',
       label: 'Canje de QR Dorados',
       href: 'canje.html',
       symbol: 'qr_code_scanner',
-      requiredRole: 'recepcion',
       description: 'Validación de códigos de canje y asignación de boletos.'
     },
     escenario: {
@@ -63,7 +69,7 @@
       description: 'Aprobación, descarte y exportación de los mensajes del Buzón “Compilando Deseos 2027”.'
     }
   };
-  const staffPanels = ['recepcion', 'canje', 'escenario', 'admin', 'rutaqr', 'deseos'];
+  const staffPanels = ['recepcion', 'donaciones', 'canje', 'escenario', 'admin', 'rutaqr', 'deseos'];
   const sessionMenuHref = 'index.html#acceso-panels';
   const sessionReturnLabel = 'Volver a Sesión activa';
   let lastNavActive = '';
@@ -570,7 +576,10 @@
   }
 
   function staffPanelsFor(roles) {
-    return staffPanels.filter(function (id) { return roles.includes(PANELS[id].requiredRole || id); });
+    return staffPanels.filter(function (id) {
+      return roles.includes(PANELS[id].requiredRole || id) ||
+        (roles.includes('recepcion') && (id === 'donaciones' || id === 'canje'));
+    });
   }
 
   function buildNavLinks(roles, active, isLocal) {
@@ -683,27 +692,32 @@
     });
   }
 
+  const donationCategories = [
+    { key: 'juguetes', label: 'juguetes' },
+    { key: 'caramelos', label: 'fundas de caramelos' },
+    { key: 'viveres', label: 'víveres' }
+  ];
+
+  function donationQuantities(row) {
+    const counts = donationCategories.map(function (category) {
+      return Math.max(0, Number(row[category.key]) || 0);
+    });
+    return { counts, total: counts.reduce(function (sum, count) { return sum + count; }, 0) };
+  }
+
   function renderRanking(id, rows, renderAction) {
     const target = document.getElementById(id);
     if (!target) return;
-    const categories = [
-      { key: 'juguetes', label: 'juguetes' },
-      { key: 'caramelos', label: 'fundas de caramelos' },
-      { key: 'viveres', label: 'víveres' }
-    ];
     const report = donationReportRows(rows).map(function (row) {
-      const counts = categories.map(function (category) {
-        return Math.max(0, Number(row[category.key]) || 0);
-      });
-      return { row, counts, total: counts.reduce(function (sum, count) { return sum + count; }, 0) };
+      return { row, ...donationQuantities(row) };
     });
     const scale = Math.max(1, ...report.map(function (entry) { return entry.total; }));
     target.innerHTML = report.map(function ({ row, counts, total }) {
       const action = renderAction ? '<div class="ranking-actions">' + renderAction(row) + '</div>' : '';
-      const segments = categories.map(function ({ key }, index) {
+      const segments = donationCategories.map(function ({ key }, index) {
         return '<span class="donation-color-' + key + '" style="width:' + (counts[index] / scale * 100) + '%"></span>';
       }).join('');
-      const legend = categories.map(function ({ key, label }, index) {
+      const legend = donationCategories.map(function ({ key, label }, index) {
         return '<span><i class="donation-color-' + key + '" aria-hidden="true"></i>' +
           counts[index] + ' ' + label + '</span>';
       }).join('');
@@ -720,6 +734,7 @@
           <h3 id="career-records-title"></h3>
           <form method="dialog"><button class="btn small" type="submit" autofocus>Cerrar</button></form>
         </div>
+        <p class="career-records-total" id="career-records-total" hidden></p>
         <div class="row" id="career-records-switch" role="group" aria-label="Tipo de registro" hidden>
           <button class="btn small" type="button" data-career-view="attendees" aria-pressed="false" aria-controls="career-registered">Registrados</button>
           <button class="btn small" type="button" data-career-view="courses" aria-pressed="false" aria-controls="career-courses">Aportes por curso</button>
@@ -743,6 +758,7 @@
   function bindCareerRecords(ranking, { load, includeDetails = false, focusFallback }) {
     const dialog = document.getElementById('career-records-dialog');
     const title = document.getElementById('career-records-title');
+    const donationTotal = document.getElementById('career-records-total');
     const status = document.getElementById('career-records-status');
     const retry = document.getElementById('career-records-retry');
     const controls = document.getElementById('career-records-switch');
@@ -762,22 +778,29 @@
     }
 
     async function loadRecords(selection) {
-      controls.hidden = retry.hidden = true;
+      controls.hidden = retry.hidden = donationTotal.hidden = true;
       showView(null);
       status.textContent = 'Consultando registros…';
       try {
-        const { attendees, courses = [] } = await load(selection.id);
+        const { attendees, courses = [], donors = [] } = await load(selection.id);
         if (active !== selection || !dialog.open) return;
         document.getElementById('career-registered').innerHTML = attendees.length ?
           table(attendeeHeaders, attendees.map(function (person) {
             const details = includeDetails ? [person.cedula, Store.cicloNombre(person.ciclo) || '—', dateTime(person.checked_in_at)] : [];
             return [person.nombre, ...details].map(escapeHtml);
           }), includeDetails) : '<p class="empty">Aún no hay asistentes registrados en esta carrera.</p>';
-        document.getElementById('career-courses').innerHTML = courses.length ?
-          table(['Ciclo', 'Paralelo', 'Juguetes', 'Fundas de caramelos', 'Víveres'], courses.map(function (course) {
-            return [Store.cicloNombre(course.ciclo), course.paralelo, course.juguetes,
-              course.caramelos, course.viveres].map(escapeHtml);
-          }), true) : '<p class="empty">Aún no hay aportes por curso para esta carrera.</p>';
+        const courseRows = courses.map(function (course) {
+          const { counts, total } = donationQuantities(course);
+          return [Store.cicloNombre(course.ciclo), course.paralelo, ...counts, total];
+        });
+        document.getElementById('career-courses').innerHTML = courseRows.length ?
+          table(['Ciclo', 'Paralelo', 'Juguetes', 'Fundas de caramelos', 'Víveres', 'Total'],
+            courseRows.map(function (row) { return row.map(escapeHtml); }), true) :
+          '<p class="empty">Aún no hay aportes por curso para esta carrera.</p>';
+        const courseTotal = courseRows.reduce(function (sum, row) { return sum + row.at(-1); }, 0);
+        const earlierTotal = donors.reduce(function (sum, donor) { return sum + donationQuantities(donor).total; }, 0);
+        donationTotal.textContent = 'Total de donaciones: ' + (courseTotal + earlierTotal);
+        donationTotal.hidden = false;
         for (const button of views) {
           const isAttendees = button.dataset.careerView === 'attendees';
           const count = isAttendees ? attendees.length : courses.length;

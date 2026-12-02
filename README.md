@@ -157,7 +157,7 @@ supabase functions deploy ciya-receipts
 
 Los **asistentes no necesitan cuenta**. Solo el personal de organización.
 
-**4.1 Crear el usuario.** En Supabase → **Authentication → Users → Add user**, crea una cuenta con correo y contraseña para cada persona de Recepción, Escenario, Administración o curaduría del Buzón.
+**4.1 Crear el usuario.** En Supabase → **Authentication → Users → Add user**, crea una cuenta con correo y contraseña para cada integrante de la organización.
 
 **4.2 Asignar el rol.** En SQL Editor, ejecuta una de estas según el panel que debe abrir (sustituye el correo):
 
@@ -165,6 +165,14 @@ Los **asistentes no necesitan cuenta**. Solo el personal de organización.
 -- Recepción
 insert into ciya.roles (user_id, panel)
 select id, 'recepcion' from auth.users where email = '<correo-del-organizador>';
+
+-- Donaciones por curso
+insert into ciya.roles (user_id, panel)
+select id, 'donaciones' from auth.users where email = '<correo-del-organizador>';
+
+-- Canje de QR Dorados
+insert into ciya.roles (user_id, panel)
+select id, 'canje' from auth.users where email = '<correo-del-organizador>';
 
 -- Escenario
 insert into ciya.roles (user_id, panel)
@@ -179,7 +187,7 @@ insert into ciya.roles (user_id, panel)
 select id, 'deseos' from auth.users where email = '<correo-del-curador>';
 ```
 
-Una misma cuenta puede tener varios roles; repite las sentencias que hagan falta.
+Una misma cuenta puede tener varios roles. La migración `0051` habilita los roles independientes de Donaciones y Canje. Las cuentas de Recepción también pueden operar ambas mesas.
 
 **4.3 Confirmar los roles asignados:**
 
