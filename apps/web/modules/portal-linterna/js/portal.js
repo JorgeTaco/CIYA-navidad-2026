@@ -414,9 +414,9 @@
         <p>Completa tu <a href="#acreditacion">acreditación en el Portal</a>. Lleva tu credencial o documento de identificación para las actividades que requieren validación en Recepción.</p>
         <ul>
           <li>Ingreso acreditado y mensaje en el Muro de la Empatía: 1 boleto base.</li>
-          <li>Las donaciones se registran por curso para la Copa Solidaria.</li>
           <li>QR Dorado canjeado: 3 boletos extra.</li>
         </ul>
+        <p>Las donaciones se reciben únicamente por curso para la Copa Solidaria y no otorgan boletos para la ruleta.</p>
         <p class="hint">La acreditación, las donaciones y los canjes están disponibles hasta que el equipo confirme el cierre. Cada estudiante puede ganar un premio y tiene 45 segundos para presentarse con su identificación.</p>
       </section>
 

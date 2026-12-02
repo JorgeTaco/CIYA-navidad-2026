@@ -7,7 +7,7 @@
   const value = function (id) { return byId(id).value.trim(); };
   const checked = function (id) { return byId(id).checked; };
   const operations = [
-    { id: 'donar', title: 'Registrar una donación', template: donationTemplate, setup: setupDonation },
+    { id: 'donar', title: 'Registrar una donación por curso', template: donationTemplate, setup: setupDonation },
     { id: 'canjear', title: 'Canje de QR Dorados', template: goldTemplate, setup: setupGold }
   ];
   const scope = byId('recepcion-root').dataset.panel || 'recepcion';
@@ -129,7 +129,7 @@
         </section>
       </section>
       <section class="section">
-        <div class="section-head"><div><span class="kicker">En vivo</span><h2>Copa Solidaria Inter-Carreras</h2></div><button class="btn small" id="export-ranking">Descargar ranking CSV</button></div>
+        <div class="section-head"><div><span class="kicker">En vivo</span><h2>Copa Solidaria Inter-Carreras</h2></div><button class="btn small" id="export-ranking">Descargar aportes CSV</button></div>
         <div class="card" id="ranking-recepcion"></div>
         ${UI.careerRecordsTemplate()}
       </section>`;
@@ -497,9 +497,11 @@
   function setupOverview() {
     setupCareerRecords();
     byId('export-ranking').onclick = function () {
-      const rows = Store.ranking().map(function (r) { return [r.puesto, r.nombre, r.puntos, r.juguetes, r.caramelos, r.total, r.donantes]; });
-      rows.unshift(['Puesto', 'Carrera', 'Puntos', 'Juguetes', 'Fundas', 'Total', 'Aportantes únicos']);
-      UI.download('ciya2026-ranking.csv', UI.csv(rows), 'text/csv;charset=utf-8');
+      const rows = UI.donationReportRows(Store.ranking()).map(function (row) {
+        return [row.nombre, row.juguetes, row.caramelos, row.viveres];
+      });
+      rows.unshift(['Carrera', 'Juguetes', 'Fundas de caramelos', 'Víveres']);
+      UI.download('ciya2026-aportes.csv', UI.csv(rows), 'text/csv;charset=utf-8');
     };
   }
 

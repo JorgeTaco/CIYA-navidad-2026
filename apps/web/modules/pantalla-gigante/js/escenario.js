@@ -11,7 +11,7 @@
     new URLSearchParams(location.search).get('modo') === 'local';
   const stageTabs = [
     { id: 'villancicos', label: 'Villancicos' },
-    { id: 'ranking', label: 'Ranking' },
+    { id: 'ranking', label: 'Copa Solidaria' },
     { id: 'encendido', label: 'Encendido 5 en 1' },
     { id: 'ruleta', label: 'Gran Ruleta' },
     { id: 'respaldo', label: 'Respaldo local' }
@@ -100,9 +100,8 @@
             </section>
 
             <section class="card tab-panel" id="panel-ranking" data-panel="ranking" role="tabpanel" aria-labelledby="tab-ranking" hidden>
-              <h2>Ranking en vivo</h2>
+              <h2>Aportes por carrera</h2>
               <div id="ranking-detalle"></div>
-              <p class="hint">Puntuación: juguete 5 pts, funda de caramelos 2 pts. Desempate: juguetes operativos y aportantes únicos.</p>
             </section>
 
             <section class="card tab-panel" id="panel-encendido" data-panel="encendido" role="tabpanel" aria-labelledby="tab-encendido" hidden>
@@ -349,13 +348,10 @@
       renderVillancicos(screen);
     } else if (activeTab === 'ranking') {
       const rows = ranking();
-      const max = Math.max(1, ...rows.map(function (row) { return row.puntos; }));
-      screen.innerHTML = projectHeading('Copa Solidaria Inter-Carreras', 'Ranking en vivo', 'dashboard') + '<div class="stage-ranking">' +
-        rows.map(function (r) {
-          return '<div class="stage-ranking-row"><div class="ranking-head"><span>' + esc(r.nombre) + '</span><strong>' + r.puntos + ' pts</strong></div>' +
-            '<div class="bar"><span style="width:' + Math.round((r.puntos / max) * 100) + '%;--bar-color:' + Store.carrera(r.id).color +
-            '"></span></div><small>' + r.juguetes + ' juguetes · ' + r.caramelos + ' fundas · ' + r.total + ' artículos</small></div>';
-        }).join('') + (rows.length ? '' : '<p class="muted">Marcador aún no disponible.</p>') + '</div>';
+      screen.innerHTML = projectHeading('Copa Solidaria Inter-Carreras', 'Aportes por carrera', 'dashboard') +
+        '<div class="stage-ranking" id="ranking-proyeccion">' +
+        (rows.length ? '' : '<p class="muted">Aún no hay totales disponibles.</p>') + '</div>';
+      if (rows.length) UI.renderRanking('ranking-proyeccion', rows);
     } else if (activeTab === 'encendido') {
       const estado = Ignite.status();
       const cerrado = !estado.running && estado.step >= 0;

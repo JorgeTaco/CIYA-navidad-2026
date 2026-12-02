@@ -668,24 +668,22 @@
     }).join('\n');
   }
 
+  function donationReportRows(rows) {
+    return [...rows].sort(function (a, b) {
+      return a.nombre.localeCompare(b.nombre, 'es');
+    }).map(function (row) {
+      return { ...row, viveres: row.viveres ?? 0 };
+    });
+  }
+
   function renderRanking(id, rows, renderAction) {
     const target = document.getElementById(id);
     if (!target) return;
-    const best = Math.max(1, ...rows.map(function (row) { return Number(row.puntos) || 0; }));
-    target.innerHTML = rows.map(function (row) {
-      const puntos = Number(row.puntos) || 0;
-      const puesto = Number(row.puesto) || 0;
-      const juguetes = Number(row.juguetes) || 0;
-      const caramelos = Number(row.caramelos) || 0;
-      const total = Number(row.total) || 0;
-      const donantes = Number(row.donantes) || 0;
-      const points = '<span>' + puntos + ' pts</span>';
-      const right = renderAction ? '<div class="ranking-actions">' + points + renderAction(row) + '</div>' : points;
-      return '<div class="ranking-row"><div class="ranking-head"><strong>' + puesto + '. ' +
-        escapeHtml(row.nombre) + '</strong>' + right + '</div>' +
-        '<div class="bar"><span style="width:' + Math.round(puntos / best * 100) + '%;--bar-color:' +
-        window.CIYA_STORE.carrera(row.id).color + '"></span></div><small>' + juguetes + ' juguetes · ' +
-        caramelos + ' fundas · ' + total + ' artículos · ' + donantes + ' aportantes únicos</small></div>';
+    target.innerHTML = donationReportRows(rows).map(function (row) {
+      const action = renderAction ? '<div class="ranking-actions">' + renderAction(row) + '</div>' : '';
+      return '<div class="ranking-row"><div class="ranking-head"><strong>' + escapeHtml(row.nombre) +
+        '</strong>' + action + '</div><small>' + (Number(row.juguetes) || 0) + ' juguetes · ' +
+        (Number(row.caramelos) || 0) + ' fundas de caramelos · ' + (Number(row.viveres) || 0) + ' víveres</small></div>';
     }).join('');
   }
 
@@ -725,7 +723,7 @@
     const views = Array.from(controls.querySelectorAll('[data-career-view]'));
     const panels = Array.from(dialog.querySelectorAll('[data-career-panel]'));
     const attendeeHeaders = includeDetails ? ['Estudiante', 'Cédula', 'Ciclo', 'Acreditación'] : ['Estudiante'];
-    const donorHeaders = includeDetails ? ['Donante', 'Cédula', 'Juguetes', 'Fundas', 'Víveres', 'Puntos'] : ['Donante', 'Juguetes', 'Fundas', 'Víveres', 'Puntos'];
+    const donorHeaders = includeDetails ? ['Donante', 'Cédula', 'Juguetes', 'Fundas de caramelos', 'Víveres'] : ['Donante', 'Juguetes', 'Fundas de caramelos', 'Víveres'];
     let active;
 
     function showView(type) {
@@ -751,14 +749,14 @@
             return [person.nombre, ...details].map(escapeHtml);
           }), includeDetails) : '<p class="empty">Aún no hay asistentes registrados en esta carrera.</p>';
         const byCourse = courses.length ? '<h4>Aportes por curso</h4>' +
-          table(['Ciclo', 'Paralelo', 'Juguetes', 'Fundas', 'Víveres', 'Puntos'], courses.map(function (course) {
+          table(['Ciclo', 'Paralelo', 'Juguetes', 'Fundas de caramelos', 'Víveres'], courses.map(function (course) {
             return [Store.cicloNombre(course.ciclo), course.paralelo, course.juguetes,
-              course.caramelos, course.viveres, course.puntos].map(escapeHtml);
+              course.caramelos, course.viveres].map(escapeHtml);
           }), true) : '';
         const individuals = donors.length ? '<h4>Aportes individuales anteriores</h4>' +
           table(donorHeaders, donors.map(function (person) {
             const details = includeDetails ? [person.cedula] : [];
-            return [person.nombre || 'Sin nombre registrado', ...details, person.juguetes, person.caramelos, person.viveres ?? 0, person.puntos].map(escapeHtml);
+            return [person.nombre || 'Sin nombre registrado', ...details, person.juguetes, person.caramelos, person.viveres ?? 0].map(escapeHtml);
           }), true) : '';
         document.getElementById('career-donors').innerHTML = byCourse + individuals ||
           '<p class="empty">Aún no hay aportes para esta carrera.</p>';
@@ -833,6 +831,7 @@
     initNav: initNav,
     csv: csv,
     renderRanking: renderRanking,
+    donationReportRows,
     careerRecordsTemplate,
     careerRecordsAction,
     bindCareerRecords,

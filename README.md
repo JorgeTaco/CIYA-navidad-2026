@@ -420,8 +420,8 @@ Al acreditar el ingreso en el **Portal**, el comprobante queda en la cola de env
 
 En **Resumen**:
 
-- En **Copa Solidaria Inter-Carreras**, pulsa **Ver registros** a la derecha de una carrera. **Registrados** lista a los asistentes acreditados que pertenecen a esa carrera. **Aportantes** muestra los acumulados de juguetes, fundas, víveres y puntos por curso, junto con el historial de aportes individuales.
-- **Descargar ranking CSV** genera `ciya2026-ranking.csv` (*Puesto, Carrera, Puntos, Juguetes, Fundas, Total, Aportantes únicos*).
+- En **Copa Solidaria Inter-Carreras**, pulsa **Ver registros** a la derecha de una carrera. **Registrados** lista a los asistentes acreditados que pertenecen a esa carrera. **Aportantes** muestra los acumulados de juguetes, fundas de caramelos y víveres por curso, junto con el historial de aportes individuales.
+- **Descargar aportes CSV** genera `ciya2026-aportes.csv` con la carrera y los totales de juguetes, fundas de caramelos y víveres.
 
 El cierre y la reapertura se gestionan en [Escenario → Gran Ruleta](#45-gran-ruleta-digital).
 
@@ -448,7 +448,7 @@ En este orden: **Villancicos**, **Ranking**, **Encendido 5 en 1**, **Gran Ruleta
 
 ### 4.3 Ranking
 
-Muestra la **Copa Solidaria Inter-Carreras** con puesto, carrera, puntos, juguetes, fundas y artículos. Regla visible: *juguete 5 pts, funda de caramelos 2 pts; desempate por juguetes operativos y aportantes únicos*. Los datos vienen de las donaciones de Recepción o del respaldo sellado.
+La **Copa Solidaria Inter-Carreras** muestra los totales de juguetes, fundas de caramelos y víveres por carrera. Los datos vienen de las donaciones de Recepción o del respaldo sellado.
 
 ### 4.4 Encendido 5 en 1
 

@@ -32,7 +32,8 @@
       if (!row || !careerIds.includes(row.id) || ids.has(row.id) ||
           !['puntos', 'juguetes', 'caramelos', 'total', 'donantes', 'puesto'].every(function (field) {
             return Number.isSafeInteger(row[field]) && row[field] >= 0;
-          }) || row.total !== row.juguetes + row.caramelos || row.puntos !== row.juguetes * 5 + row.caramelos * 2) {
+          }) || (row.viveres !== undefined && (!Number.isSafeInteger(row.viveres) || row.viveres < 0)) ||
+          row.total !== row.juguetes + row.caramelos || row.puntos !== row.juguetes * 5 + row.caramelos * 2) {
         throw new Error('El marcador del respaldo no es válido.');
       }
       ids.add(row.id);
@@ -51,7 +52,8 @@
 
   function sameSnapshot(left, right) {
     return left.sealedAt === right.sealedAt && JSON.stringify(left.tickets) === JSON.stringify(right.tickets) &&
-      JSON.stringify(left.ranking) === JSON.stringify(right.ranking);
+      JSON.stringify(left.ranking.map(({ viveres, ...row }) => row)) ===
+      JSON.stringify(right.ranking.map(({ viveres, ...row }) => row));
   }
 
   function load() {
@@ -99,7 +101,12 @@
     const same = current && sameSnapshot(current.snapshot, snapshot);
     const previousAwards = current?.snapshot.awarded || [];
     const awarded = [...new Set([...previousAwards, ...(snapshot.awarded || [])])];
-    if (same && awarded.length === previousAwards.length) return current;
+    if (same && awarded.length === previousAwards.length) {
+      if (snapshot.ranking.some((row, index) =>
+        row.viveres !== undefined && current.snapshot.ranking[index].viveres !== row.viveres
+      )) return save({ ...current, snapshot: { ...current.snapshot, ranking: snapshot.ranking } });
+      return current;
+    }
     if (current && (current.current || current.retry)) throw new Error('Hay un sorteo iniciado con otro respaldo. Termina el giro antes de cargar el nuevo.');
     if (current && !same && Date.parse(snapshot.sealedAt) <= Date.parse(current.snapshot.sealedAt)) {
       throw new Error('Selecciona un respaldo con un cierre más reciente.');

@@ -140,7 +140,8 @@
 .stage-divider::after { background: linear-gradient(90deg, var(--red), transparent); }
 
 .stage-ranking { display: grid; gap: clamp(.17rem, 1cqh, .62rem); width: min(100%, 49rem); }
-.stage-ranking-row {
+.stage-ranking .ranking-row {
+  margin: 0;
   display: grid;
   gap: .2em;
   padding: .26em .65em;
@@ -156,8 +157,7 @@
   font-weight: 700;
   line-height: 1.1;
 }
-.stage-ranking .ranking-head strong { color: var(--green); white-space: nowrap; }
-.stage-ranking .bar { height: clamp(.16rem, 1cqh, .55rem); background: #dfe7f2; }
+.stage-ranking .ranking-head strong { color: var(--green); }
 .stage-ranking small { font-size: clamp(.55rem, min(1.8cqw, 2.3cqh), 1.1rem); line-height: 1; }
 
 .stage-backup-note { width: min(100%, 62rem); overflow-wrap: anywhere; }
