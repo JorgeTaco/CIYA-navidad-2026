@@ -693,9 +693,9 @@
   }
 
   const donationCategories = [
-    { key: 'juguetes', label: 'juguetes' },
-    { key: 'caramelos', label: 'fundas de caramelos' },
-    { key: 'viveres', label: 'víveres' }
+    { key: 'juguetes', label: 'Juguetes' },
+    { key: 'caramelos', label: 'Fundas de caramelos' },
+    { key: 'viveres', label: 'Víveres' }
   ];
 
   function donationQuantities(row) {
@@ -719,12 +719,66 @@
       }).join('');
       const legend = donationCategories.map(function ({ key, label }, index) {
         return '<span><i class="donation-color-' + key + '" aria-hidden="true"></i>' +
-          counts[index] + ' ' + label + '</span>';
+          counts[index] + ' ' + label.toLowerCase() + '</span>';
       }).join('');
       return '<div class="ranking-row"><div class="ranking-head"><strong>' + escapeHtml(row.nombre) +
         '</strong>' + action + '</div><div class="donation-bar" aria-hidden="true">' + segments +
         '</div><small class="donation-legend">' + legend + '<span><strong>Total: ' + total + '</strong></span></small></div>';
     }).join('');
+  }
+
+  const topCourseColumns = ['Carrera', 'Ciclo', 'Paralelo', 'Juguetes', 'Fundas de caramelos', 'Víveres', 'Total'];
+
+  function topCourseRows(courses) {
+    return courses.map(function (course) {
+      return [Store.carrera(course.carrera).nombre, Store.cicloNombre(course.ciclo), course.paralelo,
+        course.juguetes, course.caramelos, course.viveres, course.total];
+    });
+  }
+
+  function renderTopDonationCourses(element, courses) {
+    if (!courses?.length) {
+      element.textContent = courses ? 'Aún no hay donaciones por curso.' : 'El reporte aún no está disponible.';
+      return;
+    }
+    const rows = topCourseRows(courses).map(function (row) { return row.map(escapeHtml); });
+    element.innerHTML = (courses.length > 1 ? '<p>Empate en la cantidad total donada.</p>' : '') +
+      table(topCourseColumns, rows, true);
+  }
+
+  function renderDonationReport(element, rows) {
+    if (!rows.length) {
+      element.innerHTML = '<p class="empty">Aún no hay totales disponibles.</p>';
+      return;
+    }
+
+    const report = donationReportRows(rows).map(function (row) {
+      return { nombre: row.nombre, counts: donationQuantities(row).counts };
+    });
+    const largest = Math.max(1, ...report.flatMap(({ counts }) => counts));
+    const magnitude = 10 ** Math.floor(Math.log10(Math.max(1, largest / 4)));
+    const step = Math.ceil(largest / (4 * magnitude)) * magnitude;
+    const axis = [4, 3, 2, 1, 0].map(function (tick) {
+      return '<span>' + (tick * step) + '</span>';
+    }).join('');
+    const groups = report.map(function ({ nombre, counts }) {
+      const columns = donationCategories.map(function ({ key, label }, index) {
+        const count = counts[index];
+        return '<div class="donation-chart-column" style="--column-height:' + (count / (4 * step) * 100) +
+          '%" aria-label="' + label + ': ' + count + '" role="img">' +
+          '<span aria-hidden="true">' + count + '</span><i aria-hidden="true" class="donation-color-' + key + '"></i></div>';
+      }).join('');
+      return '<section class="donation-chart-group" aria-label="' + escapeHtml(nombre) + '">' +
+        '<div class="donation-chart-columns">' + columns + '</div>' +
+        '<h3>' + escapeHtml(nombre) + '</h3></section>';
+    }).join('');
+    const legend = donationCategories.map(function ({ key, label }) {
+      return '<span><i class="donation-color-' + key + '" aria-hidden="true"></i>' + label + '</span>';
+    }).join('');
+    element.innerHTML = '<div class="donation-chart-scroll" tabindex="0" role="region" aria-label="Gráfico de donaciones">' +
+      '<div class="donation-chart"><div class="donation-chart-axis" aria-hidden="true">' + axis +
+      '</div><div class="donation-chart-plot" style="--career-count:' + report.length + '">' + groups +
+      '</div></div></div><div class="donation-legend donation-chart-legend">' + legend + '</div>';
   }
 
   function careerRecordsTemplate() {
@@ -873,6 +927,10 @@
     csv: csv,
     renderRanking: renderRanking,
     donationReportRows,
+    renderDonationReport,
+    renderTopDonationCourses,
+    topCourseColumns,
+    topCourseRows,
     careerRecordsTemplate,
     careerRecordsAction,
     bindCareerRecords,

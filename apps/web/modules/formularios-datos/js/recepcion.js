@@ -4,7 +4,6 @@
   const Data = window.CIYA_DATA;
   const XLSX = window.CIYA_XLSX;
   const esc = UI.escapeHtml;
-  const topCourseColumns = ['Carrera', 'Ciclo', 'Paralelo', 'Juguetes', 'Fundas de caramelos', 'Víveres', 'Total'];
   const byId = function (id) { return document.getElementById(id); };
   const value = function (id) { return byId(id).value.trim(); };
   const checked = function (id) { return byId(id).checked; };
@@ -258,69 +257,12 @@
     });
     byId('export-donation-report').disabled = state.ranking.length === 0;
     UI.renderWhenChanged('donation-report', state.ranking, function (element) {
-      renderDonationReport(element, state.ranking);
+      UI.renderDonationReport(element, state.ranking);
     });
     byId('export-top-donation-course').disabled = !state.topDonationCourses?.length;
     UI.renderWhenChanged('top-donation-course', state.topDonationCourses ?? null, function (element) {
-      renderTopDonationCourses(element, state.topDonationCourses);
+      UI.renderTopDonationCourses(element, state.topDonationCourses);
     });
-  }
-
-  function topCourseRows(courses) {
-    return courses.map(function (course) {
-      return [Store.carrera(course.carrera).nombre, Store.cicloNombre(course.ciclo), course.paralelo,
-        course.juguetes, course.caramelos, course.viveres, course.total];
-    });
-  }
-
-  function renderTopDonationCourses(element, courses) {
-    if (!courses?.length) {
-      element.textContent = courses ? 'Aún no hay donaciones por curso.' : 'El reporte aún no está disponible.';
-      return;
-    }
-    const rows = topCourseRows(courses).map(function (row) { return row.map(esc); });
-    element.innerHTML = (courses.length > 1 ? '<p>Empate en la cantidad total donada.</p>' : '') +
-      UI.table(topCourseColumns, rows, true);
-  }
-
-  function renderDonationReport(element, rows) {
-    if (!rows.length) {
-      element.innerHTML = '<p class="empty">Aún no hay totales disponibles.</p>';
-      return;
-    }
-
-    const categories = [
-      ['juguetes', 'Juguetes'],
-      ['caramelos', 'Fundas de caramelos'],
-      ['viveres', 'Víveres']
-    ];
-    const report = UI.donationReportRows(rows).map(function (row) {
-      return { nombre: row.nombre, counts: categories.map(([key]) => Math.max(0, Number(row[key]) || 0)) };
-    });
-    const largest = Math.max(1, ...report.flatMap(({ counts }) => counts));
-    const magnitude = 10 ** Math.floor(Math.log10(Math.max(1, largest / 4)));
-    const step = Math.ceil(largest / (4 * magnitude)) * magnitude;
-    const axis = [4, 3, 2, 1, 0].map(function (tick) {
-      return '<span>' + (tick * step) + '</span>';
-    }).join('');
-    const groups = report.map(function ({ nombre, counts }) {
-      const columns = categories.map(function ([key, label], index) {
-        const count = counts[index];
-        return '<div class="donation-chart-column" style="--column-height:' + (count / (4 * step) * 100) +
-          '%" aria-label="' + label + ': ' + count + '" role="img">' +
-          '<span aria-hidden="true">' + count + '</span><i aria-hidden="true" class="donation-color-' + key + '"></i></div>';
-      }).join('');
-      return '<section class="donation-chart-group" aria-label="' + esc(nombre) + '">' +
-        '<div class="donation-chart-columns">' + columns + '</div>' +
-        '<h3>' + esc(nombre) + '</h3></section>';
-    }).join('');
-    const legend = categories.map(function ([key, label]) {
-      return '<span><i class="donation-color-' + key + '" aria-hidden="true"></i>' + label + '</span>';
-    }).join('');
-    element.innerHTML = '<div class="donation-chart-scroll" tabindex="0" role="region" aria-label="Gráfico de donaciones">' +
-      '<div class="donation-chart"><div class="donation-chart-axis" aria-hidden="true">' + axis +
-      '</div><div class="donation-chart-plot" style="--career-count:' + report.length + '">' + groups +
-      '</div></div></div><div class="donation-legend donation-chart-legend">' + legend + '</div>';
   }
 
   function renderOperation(state) {
@@ -671,7 +613,7 @@
     byId('export-top-donation-course').onclick = function () {
       const courses = Store.get().topDonationCourses;
       if (!courses?.length) return;
-      const rows = [topCourseColumns, ...topCourseRows(courses)];
+      const rows = [UI.topCourseColumns, ...UI.topCourseRows(courses)];
       const file = XLSX.workbook(rows, [30, 17, 12, 14, 22, 14, 12], 'Curso con mayor aporte');
       UI.download('ciya2026-curso-mayor-aporte.xlsx', file, XLSX.mime);
     };

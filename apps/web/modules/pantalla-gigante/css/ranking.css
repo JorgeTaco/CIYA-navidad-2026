@@ -161,6 +161,29 @@
 .stage-ranking .donation-bar { height: clamp(.25rem, 1cqh, .6rem); margin-bottom: 0; }
 .stage-ranking small { font-size: clamp(.55rem, min(1.8cqw, 2.3cqh), 1.1rem); line-height: 1; }
 
+.stage-donation-operator .donation-chart {
+  --donation-plot-height: 10rem;
+  min-width: 36rem;
+}
+.stage-donation-operator .donation-chart-group h3 { overflow-wrap: anywhere; }
+.stage-donation-projection { width: min(100%, 67rem); }
+.stage-donation-projection .donation-chart {
+  --donation-plot-height: clamp(4rem, 44cqh, 25rem);
+  min-width: 0;
+  padding-top: 1em;
+}
+.stage-donation-projection .donation-chart-axis,
+.stage-donation-projection .donation-chart-legend,
+.stage-donation-projection .donation-chart-group h3,
+.stage-donation-projection .donation-chart-column > span {
+  font-size: clamp(.55rem, min(1.8cqw, 2.6cqh), 1.3rem);
+}
+.stage-donation-projection .donation-chart-column { width: min(23%, 4cqw); }
+.stage-donation-projection :is(th, td) {
+  white-space: normal;
+  font-size: clamp(.6rem, min(2cqw, 2.9cqh), 1.45rem);
+}
+
 .stage-backup-note { width: min(100%, 62rem); overflow-wrap: anywhere; }
 .stage-content .stage-ignition-count {
   color: var(--green);

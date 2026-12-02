@@ -6,6 +6,8 @@
   gap: clamp(.5rem, 3cqw, 3rem);
 }
 
+.stage-score-fields { align-items: end; row-gap: .25rem; }
+
 .stage-performer { min-width: 0; text-align: start; }
 .stage-performer .stage-heading { margin-bottom: clamp(.45rem, min(3.3cqw, 7cqh), 2rem); }
 .stage-performer p.stage-eyebrow { margin: 0 0 .55em; letter-spacing: .06em; text-transform: uppercase; }

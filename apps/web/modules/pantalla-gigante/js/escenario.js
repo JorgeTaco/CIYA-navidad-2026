@@ -10,7 +10,7 @@
   const localMode = location.origin === 'http://127.0.0.1:8080' &&
     new URLSearchParams(location.search).get('modo') === 'local';
   const stageTabs = [
-    { id: 'villancicos', label: 'Villancicos' },
+    { id: 'villancicos', label: 'Villancicos', panels: 'panel-villancicos panel-villancicos-calificaciones' },
     { id: 'ranking', label: 'Copa Solidaria' },
     { id: 'encendido', label: 'Encendido 5 en 1' },
     { id: 'ruleta', label: 'Gran Ruleta' },
@@ -25,7 +25,13 @@
     '<path d="M15 53L7 45l8-15q2-4 5-2t1 6L32 15q2-3 5-1t1 5L28 35 41 14q2-3 5-1t1 5L35 37 46 21q2-3 5-1t0 6L43 53 29 61Z"/>' +
     '<path d="M9 35L5 30 16 11q2-4 5-2t1 6L15 28M24 6l-1-5M37 7l3-6M51 9l5-4M56 18l7-1"/></svg>';
 
+  const donationViews = {
+    totals: 'Aportes por carrera',
+    chart: 'Gráfico de donaciones',
+    course: 'Curso con mayor aporte'
+  };
   let activeTab = 'villancicos';
+  let activeDonationView = 'totals';
   const cron = { remaining: 180, running: false, timer: null };
   const lastSeconds = 10;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -68,7 +74,7 @@
           ${stageTabs.map(function (tab) {
             const active = tab.id === activeTab;
             return '<button class="btn small' + (active ? ' active' : '') + '" type="button" role="tab" id="tab-' + tab.id +
-              '" data-tab="' + tab.id + '" aria-controls="panel-' + tab.id + '" aria-selected="' + active +
+              '" data-tab="' + tab.id + '" aria-controls="' + (tab.panels || 'panel-' + tab.id) + '" aria-selected="' + active +
               '" tabindex="' + (active ? 0 : -1) + '">' + tab.label + '</button>';
           }).join('')}
         </div>
@@ -91,17 +97,19 @@
               <div class="row"><button class="btn small" id="mic-start">Activar micrófono</button><button class="btn small ghost" id="mic-stop">Detener</button></div>
               <div class="field" style="margin-top:0.8rem"><label for="aplauso-manual">Nivel manual</label><input id="aplauso-manual" type="range" min="0" max="100" value="0"></div>
               <div class="bar"><span id="aplauso-bar" style="width:0%;--bar-color:var(--green)"></span></div>
-              <h3 style="margin-top:1.2rem">Calificación del jurado</h3>
-              <form id="form-score">
-                <div id="score-fields"></div>
-                <button class="btn primary wide" type="submit">Guardar calificación</button>
-              </form>
-              <div id="scores-list" style="margin-top:1rem"></div>
             </section>
 
             <section class="card tab-panel" id="panel-ranking" data-panel="ranking" role="tabpanel" aria-labelledby="tab-ranking" hidden>
-              <h2>Aportes por carrera</h2>
-              <div id="ranking-detalle"></div>
+              <h2>Copa Solidaria</h2>
+              <div class="field">
+                <label for="stage-donation-view">Reporte en pantalla</label>
+                <select id="stage-donation-view">
+                  ${Object.entries(donationViews).map(function ([id, title]) {
+                    return '<option value="' + id + '">' + esc(title) + '</option>';
+                  }).join('')}
+                </select>
+              </div>
+              <div class="stage-donation-operator" id="ranking-detalle"></div>
             </section>
 
             <section class="card tab-panel" id="panel-encendido" data-panel="encendido" role="tabpanel" aria-labelledby="tab-encendido" hidden>
@@ -157,6 +165,22 @@
             </section>
           </div>
         </div>
+        <div class="grid tab-panel stage-wide-panel" id="panel-villancicos-calificaciones" data-panel="villancicos" role="tabpanel" aria-labelledby="tab-villancicos">
+          <section class="card" aria-labelledby="stage-jury-title">
+            <h2 id="stage-jury-title">Calificación del jurado</h2>
+            <form id="form-score">
+              <div class="grid cols-2 stage-score-fields" id="score-fields"></div>
+              <div class="row between">
+                <strong>Total: <output id="score-total" aria-label="Puntaje total">0</output> / 100</strong>
+                <button class="btn primary" type="submit">Guardar calificación</button>
+              </div>
+            </form>
+          </section>
+          <section class="card" aria-labelledby="stage-scores-title">
+            <h2 id="stage-scores-title">Clasificación de villancicos</h2>
+            <div id="scores-list"></div>
+          </section>
+        </div>
         <section class="card tab-panel stage-wide-panel" id="panel-ruleta-tabla" data-panel="ruleta" role="tabpanel" aria-labelledby="tab-ruleta" hidden>
           <div class="row between">
             <h2>Participantes y premios</h2>
@@ -172,8 +196,21 @@
     Ignite.mount();
   }
 
-  function ranking() {
-    return localMode && draws.recepcion ? draws.recepcion.snapshot.ranking : Store.ranking();
+  function renderDonationView(id) {
+    const backup = (localMode || backupLoaded) ? draws.recepcion?.snapshot : null;
+    let data;
+    if (activeDonationView === 'course') {
+      data = backup ? backup.topDonationCourses : Store.get().topDonationCourses;
+    } else {
+      data = backup ? backup.ranking.map(function (row) {
+        return { ...row, nombre: Store.carrera(row.id).nombre };
+      }) : Store.ranking();
+    }
+    UI.renderWhenChanged(id, [activeDonationView, data], function (element) {
+      if (activeDonationView === 'chart') UI.renderDonationReport(element, data);
+      else if (activeDonationView === 'course') UI.renderTopDonationCourses(element, data);
+      else UI.renderRanking(id, data);
+    });
   }
 
   function activeGroup() {
@@ -347,11 +384,13 @@
     if (activeTab === 'villancicos') {
       renderVillancicos(screen);
     } else if (activeTab === 'ranking') {
-      const rows = ranking();
-      screen.innerHTML = projectHeading('Copa Solidaria Inter-Carreras', 'Aportes por carrera', 'dashboard') +
-        '<div class="stage-ranking" id="ranking-proyeccion">' +
-        (rows.length ? '' : '<p class="muted">Aún no hay totales disponibles.</p>') + '</div>';
-      if (rows.length) UI.renderRanking('ranking-proyeccion', rows);
+      if (!screen.firstElementChild || screen.dataset.donationView !== activeDonationView) {
+        screen.dataset.donationView = activeDonationView;
+        const reportClass = activeDonationView === 'totals' ? 'stage-ranking' : 'stage-donation-projection';
+        screen.innerHTML = projectHeading('Copa Solidaria Inter-Carreras', donationViews[activeDonationView], 'dashboard') +
+          '<div class="' + reportClass + '" id="ranking-proyeccion"></div>';
+      }
+      renderDonationView('ranking-proyeccion');
     } else if (activeTab === 'encendido') {
       const estado = Ignite.status();
       const cerrado = !estado.running && estado.step >= 0;
@@ -390,7 +429,7 @@
     container.innerHTML = Data.criteriosVillancicos.map(function (c) {
       return '<div class="field"><label for="score-' + c.id + '">' + esc(c.nombre) + ' (0–' + c.peso + ')</label>' +
         '<input id="score-' + c.id + '" type="number" inputmode="numeric" min="0" max="' + c.peso + '" value="0" data-peso="' + c.peso + '" required></div>';
-    }).join('') + '<p><strong>Total: <span id="score-total">0</span> / 100</strong></p>';
+    }).join('');
     container.querySelectorAll('input').forEach(function (input) {
       UI.bindIntegerInput(input);
       input.addEventListener('input', updateScoreTotal);
@@ -631,7 +670,14 @@
     for (const result of draws.recepcion?.history || []) {
       if (result.estado === 'entregado') awarded.add(result.person);
     }
-    const backup = awarded.size ? { ...snapshot, awarded: [...awarded] } : snapshot;
+    const backup = { ...snapshot };
+    if (!backupLoaded && !localMode) {
+      const state = Store.get();
+      if (state.snapshot?.sealedAt === snapshot.sealedAt && state.topDonationCourses !== undefined) {
+        backup.topDonationCourses = state.topDonationCourses;
+      }
+    }
+    if (awarded.size) backup.awarded = [...awarded];
     UI.download('ciya2026-escenario-v2.json', JSON.stringify(backup, null, 2));
   }
 
@@ -920,12 +966,13 @@
     }).join('') : '<option value="">Sin grupos inscritos</option>';
     if (previous && state.groups.some(function (g) { return g.id === previous; })) select.value = previous;
 
-    document.getElementById('scores-list').innerHTML = UI.table(['Grupo', 'Total', 'Aplauso'], state.scores.map(function (s) {
+    const scores = state.scores.slice().sort(function (a, b) { return b.total - a.total; });
+    document.getElementById('scores-list').innerHTML = UI.table(['Grupo', 'Total', 'Aplauso'], scores.map(function (s) {
       const group = state.groups.find(function (g) { return g.id === s.grupoId; });
       return [esc(group ? group.nombre : 'Grupo'), Number(s.total) + '/100', Number(s.aplauso)];
-    }));
+    }), true);
 
-    UI.renderRanking('ranking-detalle', ranking());
+    renderDonationView('ranking-detalle');
     renderRuleta();
     Ignite.renderSequence();
     renderStage();
@@ -989,6 +1036,11 @@
     renderScoreFields();
     Ignite.renderSequence();
     setupStageTabs();
+    document.getElementById('stage-donation-view').addEventListener('change', function (event) {
+      activeDonationView = event.target.value;
+      renderDonationView('ranking-detalle');
+      renderStage();
+    });
     activateAudio();
 
     document.getElementById('cronometro-start').addEventListener('click', startCronometro);

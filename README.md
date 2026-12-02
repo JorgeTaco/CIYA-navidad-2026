@@ -443,12 +443,12 @@ En este orden: **Villancicos**, **Ranking**, **Encendido 5 en 1**, **Gran Ruleta
 1. Elige el **Grupo en escenario** de la lista ordenada por turno.
 2. Cronómetro: **Iniciar 3:00**, **Pausar** y **Reiniciar**. Al terminar aparece *Tiempo de presentación agotado*.
 3. **Aplausómetro**: **Activar micrófono** / **Detener**, o mueve **Nivel manual** (0–100). La proyección muestra **Pico del grupo** en dBFS o *Nivel manual N / 100*.
-4. En **Calificación del jurado** llena creatividad (0–30), musicalidad (0–30), escena (0–20) y aplauso (0–20); el total se ve sobre 100. Pulsa **Guardar calificación**.
-5. La tabla de calificaciones y la ficha del grupo se proyectan en pantalla grande.
+4. Debajo de la proyección, abre **Calificación del jurado** y llena creatividad (0–30), musicalidad (0–30), escena (0–20) y aplauso (0–20). Revisa el total sobre 100 y pulsa **Guardar calificación**.
+5. Consulta **Clasificación de villancicos** debajo del formulario. Los grupos calificados se ordenan por puntaje total de mayor a menor.
 
 ### 4.3 Ranking
 
-La **Copa Solidaria Inter-Carreras** muestra los totales de juguetes, fundas de caramelos y víveres por carrera. Los datos vienen de las donaciones de Recepción o del respaldo sellado.
+En **Copa Solidaria**, usa **Reporte en pantalla** para proyectar los aportes por carrera, el gráfico de donaciones o el curso con mayor aporte. Si hay empate, se muestran todos los cursos que comparten el mayor total. Si proyectas sin conexión, descarga un respaldo nuevo después de aplicar la migración `0052` para incluir el reporte por curso.
 
 ### 4.4 Encendido 5 en 1
 

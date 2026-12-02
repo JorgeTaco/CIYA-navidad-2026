@@ -63,11 +63,15 @@ test('el JSON descargado vuelve a cargarse en la ruleta', () => {
   };
   const downloaded = {};
   const toasts = [];
+  const topDonationCourses = [
+    { carrera: 'sistemas', ciclo: 'ciclo2', paralelo: 'A', juguetes: 2, caramelos: 3, viveres: 8, total: 13 }
+  ];
   Object.assign(context, {
     localMode: false,
     backupLoaded: false,
     officialRequest: false,
     officialSnapshot: () => snapshot,
+    Store: { get: () => ({ snapshot, topDonationCourses }) },
     draws: { recepcion: { history: [{ estado: 'entregado', person }] } },
     UI: {
       toast: (...args) => toasts.push(args),
@@ -81,11 +85,16 @@ test('el JSON descargado vuelve a cargarse en la ruleta', () => {
   assert.equal(downloaded.filename, 'ciya2026-escenario-v2.json');
   const backup = JSON.parse(downloaded.content);
   assert.deepEqual(backup.awarded, [person]);
+  assert.deepEqual(backup.topDonationCourses, topDonationCourses);
   assert.deepEqual(toasts, []);
 
-  const installed = context.window.CIYA_DRAW.install(backup);
+  const draw = context.window.CIYA_DRAW;
+  const previous = draw.install({ ...snapshot, awarded: [person] });
+  const installed = draw.install(backup, previous);
   assert.equal(installed.snapshot.tickets[0].number, 'CIYA-2026-000001');
-  assert.equal(context.window.CIYA_DRAW.eligible(installed).length, 0);
+  assert.deepEqual(installed.snapshot.topDonationCourses, topDonationCourses);
+  assert.equal(draw.eligible(installed).length, 0);
+  assert.deepEqual(draw.install(snapshot, installed).snapshot.topDonationCourses, topDonationCourses);
 });
 
 test('un respaldo cargado desactiva el mando conectado sin perder el giro local', () => {

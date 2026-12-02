@@ -38,6 +38,17 @@
       }
       ids.add(row.id);
     });
+    if (snapshot.topDonationCourses !== undefined && (!Array.isArray(snapshot.topDonationCourses) ||
+        !snapshot.topDonationCourses.every(function (course) {
+          return course && careerIds.includes(course.carrera) &&
+            typeof course.ciclo === 'string' && /^(nivelacion|ciclo[1-8])$/.test(course.ciclo) &&
+            typeof course.paralelo === 'string' && /^[A-Z0-9]{1,12}$/.test(course.paralelo) &&
+            ['juguetes', 'caramelos', 'viveres', 'total'].every(function (field) {
+              return Number.isSafeInteger(course[field]) && course[field] >= 0;
+            }) && course.total === course.juguetes + course.caramelos + course.viveres;
+        }))) {
+      throw new Error('El reporte de aportes del respaldo no es válido.');
+    }
     const numbers = new Set();
     snapshot.tickets.forEach(function (ticket) {
       if (!ticket || !ticketNumber.test(ticket.number) || numbers.has(ticketKey(ticket.number)) ||
@@ -101,17 +112,25 @@
     const same = current && sameSnapshot(current.snapshot, snapshot);
     const previousAwards = current?.snapshot.awarded || [];
     const awarded = [...new Set([...previousAwards, ...(snapshot.awarded || [])])];
+    const courseReport = snapshot.topDonationCourses ?? (same ? current.snapshot.topDonationCourses : undefined);
     if (same && awarded.length === previousAwards.length) {
+      const updates = {};
       if (snapshot.ranking.some((row, index) =>
         row.viveres !== undefined && current.snapshot.ranking[index].viveres !== row.viveres
-      )) return save({ ...current, snapshot: { ...current.snapshot, ranking: snapshot.ranking } });
+      )) updates.ranking = snapshot.ranking;
+      if (JSON.stringify(courseReport) !== JSON.stringify(current.snapshot.topDonationCourses)) {
+        updates.topDonationCourses = courseReport;
+      }
+      if (Object.keys(updates).length) return save({ ...current, snapshot: { ...current.snapshot, ...updates } });
       return current;
     }
     if (current && (current.current || current.retry)) throw new Error('Hay un sorteo iniciado con otro respaldo. Termina el giro antes de cargar el nuevo.');
     if (current && !same && Date.parse(snapshot.sealedAt) <= Date.parse(current.snapshot.sealedAt)) {
       throw new Error('Selecciona un respaldo con un cierre más reciente.');
     }
-    const backup = awarded.length ? { ...snapshot, awarded } : snapshot;
+    const backup = { ...snapshot };
+    if (courseReport !== undefined) backup.topDonationCourses = courseReport;
+    if (awarded.length) backup.awarded = awarded;
     if (same || current?.history.length) return save({ ...current, snapshot: backup });
     return save({ ...emptyDraw(), snapshot: backup });
   }
