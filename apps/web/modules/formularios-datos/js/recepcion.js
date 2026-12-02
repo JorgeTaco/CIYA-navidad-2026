@@ -50,26 +50,19 @@
   function donationTemplate() {
     return `
       <form class="card" id="form-donation" aria-labelledby="reception-title">
-        ${UI.personLookupTemplate('don', { missing: '<button class="btn ghost" id="don-missing" type="button" hidden>Persona sin acreditar</button>' })}
-        <fieldset class="reception-fields" id="don-fields" disabled hidden>
-          <p class="hint">Se reciben juguetes funcionales y completos, fundas de caramelos industriales selladas de al menos 200 g y víveres. Cada aporte debe llevar un mensaje de empatía.</p>
-          <div class="form-row">
-            <div class="grow field"><label for="don-tipo">Tipo</label><select id="don-tipo"><option value="juguete">Juguete funcional</option><option value="caramelos">Funda de caramelos</option><option value="viveres">Víveres</option></select></div>
-            <div class="grow field"><label for="don-cantidad">Cantidad</label><input id="don-cantidad" type="number" inputmode="numeric" min="1" max="1000" value="1" required></div>
-          </div>
-          <div class="field"><label for="don-carrera">Carrera beneficiada</label><select id="don-carrera" required><option value="">Selecciona una carrera</option>${selectOptions(Data.carreras)}</select></div>
-          <label><input id="don-confirm" type="checkbox" required> Aporte válido con mensaje de empatía</label>
-          <button class="btn primary wide" type="submit">Contabilizar donación</button>
-        </fieldset>
-      </form>
-      <dialog class="card donor-dialog" id="don-register" aria-labelledby="don-register-title" aria-describedby="don-register-help">
-        <h2 id="don-register-title">Primero hay que acreditar al estudiante</h2>
-        <p id="don-register-help">Pide al estudiante que se registre desde su dispositivo en el Portal. Después, vuelve a buscarlo para contabilizar su donación.</p>
-        <div class="donor-dialog-actions">
-          <a class="btn primary" href="portal.html#acreditacion" target="_blank" rel="noopener">Abrir acreditación del Portal</a>
-          <button class="btn ghost" id="don-back" type="button" autofocus>Volver a la búsqueda</button>
+        <div class="form-row">
+          <div class="grow field"><label for="don-carrera">Carrera</label><select id="don-carrera" required><option value="">Selecciona una carrera</option>${selectOptions(Data.carreras)}</select></div>
+          <div class="grow field"><label for="don-ciclo">Ciclo</label><select id="don-ciclo" required><option value="">Selecciona un ciclo</option>${selectOptions(Data.ciclos)}</select></div>
+          <div class="grow field"><label for="don-paralelo">Paralelo</label><input id="don-paralelo" required maxlength="12" pattern="[A-Za-z0-9]+" autocapitalize="characters" placeholder="A"></div>
         </div>
-      </dialog>`;
+        <div class="form-row">
+          <div class="grow field"><label for="don-caramelos">Fundas de caramelos</label><input id="don-caramelos" type="number" inputmode="numeric" min="0" max="1000" value="0" required></div>
+          <div class="grow field"><label for="don-juguetes">Juguetes funcionales</label><input id="don-juguetes" type="number" inputmode="numeric" min="0" max="1000" value="0" required></div>
+          <div class="grow field"><label for="don-viveres">Víveres</label><input id="don-viveres" type="number" inputmode="numeric" min="0" max="1000" value="0" required></div>
+        </div>
+        <button class="btn primary wide" type="submit">Registrar donación del curso</button>
+        <p id="don-result" role="status"></p>
+      </form>`;
   }
 
   function goldTemplate() {
@@ -213,8 +206,6 @@
     const sealed = state.sealed === true;
     byId('reception-workspace').hidden = sealed;
     byId('reception-sealed').hidden = !sealed;
-    const registerDialog = byId('don-register');
-    if (sealed && registerDialog?.open) registerDialog.close();
     if (isGoldDesk) {
       const claims = state.qrClaims;
       UI.renderWhenChanged('estado-dorados', claims.map(function (gold) { return [gold.slot, gold.canjeado]; }), function (element) {
@@ -419,36 +410,33 @@
   }
 
   function setupDonation() {
-    const fields = byId('don-fields');
-    const dialog = byId('don-register');
-    UI.bindIntegerInput(byId('don-cantidad'));
-    let selected;
-    const lookup = UI.bindPersonLookup('don', {
-      searchPeople: Store.searchAccreditedStudents,
-      renderIdentity: studentIdentity,
-      onSelect: function (person, focus) {
-        selected = person;
-        fields.hidden = fields.disabled = false;
-        byId('don-carrera').value = person.carrera || '';
-        if (focus) byId('don-tipo').focus();
-      },
-      onClear: function () {
-        selected = null;
-        fields.hidden = fields.disabled = true;
-      },
-      onMissing: function () {
-        if (!dialog.open && !byId('reception-workspace').hidden) dialog.showModal();
+    const form = byId('form-donation');
+    const status = byId('don-result');
+    for (const id of ['don-caramelos', 'don-juguetes', 'don-viveres']) {
+      UI.bindIntegerInput(byId(id));
+    }
+    form.addEventListener('submit', function (event) {
+      const data = {
+        carrera: value('don-carrera'),
+        ciclo: value('don-ciclo'),
+        paralelo: value('don-paralelo').toUpperCase(),
+        caramelos: Number(value('don-caramelos')),
+        juguetes: Number(value('don-juguetes')),
+        viveres: Number(value('don-viveres'))
+      };
+      if (data.caramelos + data.juguetes + data.viveres === 0) {
+        event.preventDefault();
+        status.textContent = 'Ingresa al menos una cantidad mayor que cero.';
+        byId('don-caramelos').focus();
+        return;
       }
+      status.textContent = '';
+      UI.submit(event, 'donate', data, true, function () {
+        form.reset();
+        const course = [Store.carrera(data.carrera).nombre, Store.cicloNombre(data.ciclo), 'paralelo ' + data.paralelo];
+        status.textContent = 'Donación registrada para ' + course.join(' · ') + '.';
+      });
     });
-    byId('don-back').onclick = function () { dialog.close(); };
-    dialog.addEventListener('close', function () {
-      if (!byId('reception-workspace').hidden) lookup.input.focus();
-    });
-    bind('form-donation', 'donate', function () {
-      if (!selected) return null;
-      return { cedula: selected.cedula, tipo: value('don-tipo'), cantidad: Number(value('don-cantidad')),
-        carrera: value('don-carrera'), confirmed: checked('don-confirm') };
-    }, lookup.clearSelection, lookup.change);
   }
 
   function normalizeGoldCode(raw) {
@@ -510,7 +498,7 @@
     setupCareerRecords();
     byId('export-ranking').onclick = function () {
       const rows = Store.ranking().map(function (r) { return [r.puesto, r.nombre, r.puntos, r.juguetes, r.caramelos, r.total, r.donantes]; });
-      rows.unshift(['Puesto', 'Carrera', 'Puntos', 'Juguetes', 'Fundas', 'Total', 'Donantes únicos']);
+      rows.unshift(['Puesto', 'Carrera', 'Puntos', 'Juguetes', 'Fundas', 'Total', 'Aportantes únicos']);
       UI.download('ciya2026-ranking.csv', UI.csv(rows), 'text/csv;charset=utf-8');
     };
   }

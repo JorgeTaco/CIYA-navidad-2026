@@ -60,8 +60,9 @@ begin
     '{"cedula":"0000000111","nombre":"Ensayo A","email":"a@example.invalid","carrera":"sistemas","ciclo":"ciclo4","confirmed":true}',gen_random_uuid());
   perform public.ciya_write('checkin',
     '{"cedula":"0000000222","nombre":"Ensayo B","email":"b@example.invalid","carrera":"sistemas","ciclo":"ciclo5","wall":"Ensayo","confirmed":true}',gen_random_uuid());
-  perform public.ciya_write('donate',
-    '{"cedula":"0000000111","carrera":"sistemas","tipo":"juguete","cantidad":1,"confirmed":true}',gen_random_uuid());
+  -- Boletos de una donación individual registrada antes del cambio a cursos.
+  perform ciya.issue(id,'donation:' || gen_random_uuid(),2)
+  from ciya.attendees where cedula='0000000111';
   payload_a := jsonb_build_object('cedula','0000000111','confirmed',true,
     'code',public.ciya_gold(secret_a,scan_a)->>'code');
   if coalesce(payload_a->>'code','') !~ '^CIYA-ORO-01-[A-F0-9]{10}$'

@@ -12,7 +12,7 @@ declare
   first_seal timestamptz;
   latest_seal timestamptz;
   download jsonb;
-  donation jsonb := '{"cedula":"0920260030","tipo":"juguete","cantidad":1,"carrera":"sistemas","confirmed":true}';
+  donation jsonb := '{"carrera":"sistemas","ciclo":"ciclo2","paralelo":"A","juguetes":1,"caramelos":0,"viveres":0}';
 begin
   if has_function_privilege('anon','public.ciya_seal_reception(uuid)','EXECUTE')
     or has_function_privilege('anon','public.ciya_reopen_reception(timestamptz)','EXECUTE') then
@@ -83,8 +83,9 @@ begin
   perform public.ciya_seal_reception(gen_random_uuid());
   download := public.ciya_read('escenario')->'snapshot';
   latest_seal := (download->>'sealedAt')::timestamptz;
-  if latest_seal is null or latest_seal <= first_seal or jsonb_array_length(download->'tickets') <> 3 then
-    raise exception 'El nuevo cierre no incluyó todos los boletos.';
+  if latest_seal is null or latest_seal <= first_seal or jsonb_array_length(download->'tickets') <> 1
+    or not (download->'ranking' @> '[{"id":"sistemas","juguetes":1}]') then
+    raise exception 'El nuevo cierre no conservó los boletos o el aporte del curso.';
   end if;
   begin
     perform public.ciya_reopen_reception(first_seal);

@@ -397,12 +397,11 @@ Cada estudiante completa su acreditación en [la portada del Portal](apps/web/po
 
 ### 3.3 Donar
 
-1. En **Cédula o nombre del estudiante**, la búsqueda comienza con el primer dígito o letra. Solo se puede donar si el asistente está acreditado. Si aún falta el registro, **Persona sin acreditar** abre un diálogo con acceso al formulario del Portal.
-2. Elige **Tipo**: *Juguete funcional* o *Funda de caramelos*.
-3. Indica **Cantidad** (1–1000) y **Carrera beneficiada**.
-4. Marca **Aporte válido con mensaje de empatía** y pulsa **Contabilizar donación**.
+1. En **Recepción → Donar**, selecciona la carrera y el ciclo e ingresa el paralelo del curso.
+2. Ingresa por separado las cantidades de fundas de caramelos, juguetes funcionales y víveres. Deja en cero las categorías que el curso no entrega.
+3. Pulsa **Registrar donación del curso**.
 
-📍 Cada juguete suma **5 puntos** y cada funda **2 puntos** a la Copa Solidaria; los boletos extra aparecen en el comprobante en pantalla, sin correo.
+Cada juguete suma **5 puntos** y cada funda **2 puntos** a la Copa Solidaria. Los víveres se contabilizan en el detalle de aportes y las donaciones por curso quedan registradas sin boletos individuales. El formulario requiere las migraciones `0043` y `0044`.
 
 ### 3.4 Canjear un QR Dorado
 
@@ -415,14 +414,14 @@ En **Estado de los QR Dorados** ves **QR 1 · Sin canjear** o **QR 1 · Canjeado
 
 ### 3.5 Comprobantes
 
-Al acreditar el ingreso en el **Portal**, el comprobante queda en la cola de envío. En **Recepción**, el primer mensaje confirmado del Muro, cada donación y cada canje actualizan **Último comprobante** con los boletos acumulados y el botón **Copiar comprobante**. Los códigos usan el formato `CIYA-2026-000012`.
+Al acreditar el ingreso en el **Portal**, el comprobante queda en la cola de envío. En **Recepción**, el primer mensaje confirmado del Muro y cada canje actualizan **Último comprobante** con los boletos acumulados y el botón **Copiar comprobante**. Los códigos usan el formato `CIYA-2026-000012`.
 
 ### 3.6 Resumen y exportación
 
 En **Resumen**:
 
-- En **Copa Solidaria Inter-Carreras**, pulsa **Ver registros** a la derecha de una carrera. **Registrados** lista a los asistentes acreditados que pertenecen a esa carrera. **Donantes** muestra una fila por persona que aportó a favor de la carrera, con los juguetes, las fundas y los puntos acumulados. La consulta incluye todos los registros de la carrera y requiere la migración `0029`.
-- **Descargar ranking CSV** genera `ciya2026-ranking.csv` (*Puesto, Carrera, Puntos, Juguetes, Fundas, Total, Donantes únicos*).
+- En **Copa Solidaria Inter-Carreras**, pulsa **Ver registros** a la derecha de una carrera. **Registrados** lista a los asistentes acreditados que pertenecen a esa carrera. **Aportantes** muestra los acumulados de juguetes, fundas, víveres y puntos por curso, junto con el historial de aportes individuales.
+- **Descargar ranking CSV** genera `ciya2026-ranking.csv` (*Puesto, Carrera, Puntos, Juguetes, Fundas, Total, Aportantes únicos*).
 
 El cierre y la reapertura se gestionan en [Escenario → Gran Ruleta](#45-gran-ruleta-digital).
 
@@ -449,7 +448,7 @@ En este orden: **Villancicos**, **Ranking**, **Encendido 5 en 1**, **Gran Ruleta
 
 ### 4.3 Ranking
 
-Muestra la **Copa Solidaria Inter-Carreras** con puesto, carrera, puntos, juguetes, fundas y artículos. Regla visible: *juguete 5 pts, funda de caramelos 2 pts; desempate por juguetes operativos y donantes únicos*. Los datos vienen de las donaciones de Recepción o del respaldo sellado.
+Muestra la **Copa Solidaria Inter-Carreras** con puesto, carrera, puntos, juguetes, fundas y artículos. Regla visible: *juguete 5 pts, funda de caramelos 2 pts; desempate por juguetes operativos y aportantes únicos*. Los datos vienen de las donaciones de Recepción o del respaldo sellado.
 
 ### 4.4 Encendido 5 en 1
 

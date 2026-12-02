@@ -102,7 +102,7 @@
             <section class="card tab-panel" id="panel-ranking" data-panel="ranking" role="tabpanel" aria-labelledby="tab-ranking" hidden>
               <h2>Ranking en vivo</h2>
               <div id="ranking-detalle"></div>
-              <p class="hint">Puntuación: juguete 5 pts, funda de caramelos 2 pts. Desempate: juguetes operativos y donantes únicos.</p>
+              <p class="hint">Puntuación: juguete 5 pts, funda de caramelos 2 pts. Desempate: juguetes operativos y aportantes únicos.</p>
             </section>
 
             <section class="card tab-panel" id="panel-encendido" data-panel="encendido" role="tabpanel" aria-labelledby="tab-encendido" hidden>

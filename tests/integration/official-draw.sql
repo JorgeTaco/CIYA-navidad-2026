@@ -40,7 +40,9 @@ begin
       'email','sorteo-'||student||'@example.invalid','carrera','sistemas',
       'ciclo','ciclo1','confirmed',true,'wall','Buenas fiestas'),gen_random_uuid());
   end loop;
-  perform public.ciya_write('donate','{"cedula":"0920260091","tipo":"juguete","cantidad":1,"carrera":"sistemas","confirmed":true}',gen_random_uuid());
+  -- Boletos de una donación individual registrada antes del cambio a cursos.
+  perform ciya.issue(id,'donation:' || gen_random_uuid(),2)
+  from ciya.attendees where cedula='0920260091';
   perform public.ciya_write('seal','{}',gen_random_uuid());
   draw_state := public.ciya_read('escenario')->'officialDraw';
   revision := (draw_state->>'revision')::bigint;

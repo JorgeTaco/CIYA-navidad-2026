@@ -685,7 +685,7 @@
         escapeHtml(row.nombre) + '</strong>' + right + '</div>' +
         '<div class="bar"><span style="width:' + Math.round(puntos / best * 100) + '%;--bar-color:' +
         window.CIYA_STORE.carrera(row.id).color + '"></span></div><small>' + juguetes + ' juguetes · ' +
-        caramelos + ' fundas · ' + total + ' artículos · ' + donantes + ' donantes únicos</small></div>';
+        caramelos + ' fundas · ' + total + ' artículos · ' + donantes + ' aportantes únicos</small></div>';
     }).join('');
   }
 
@@ -698,7 +698,7 @@
         </div>
         <div class="row" id="career-records-switch" role="group" aria-label="Tipo de registro" hidden>
           <button class="btn small" type="button" data-career-view="attendees" aria-pressed="false" aria-controls="career-registered">Registrados</button>
-          <button class="btn small" type="button" data-career-view="donors" aria-pressed="false" aria-controls="career-donors">Donantes</button>
+          <button class="btn small" type="button" data-career-view="donors" aria-pressed="false" aria-controls="career-donors">Aportantes</button>
         </div>
       </header>
       <div class="career-records-content">
@@ -743,23 +743,29 @@
       showView(null);
       status.textContent = 'Consultando registros…';
       try {
-        const { attendees, donors } = await load(selection.id);
+        const { attendees, donors, courses = [] } = await load(selection.id);
         if (active !== selection || !dialog.open) return;
         document.getElementById('career-registered').innerHTML = attendees.length ?
           table(attendeeHeaders, attendees.map(function (person) {
             const details = includeDetails ? [person.cedula, Store.cicloNombre(person.ciclo) || '—', dateTime(person.checked_in_at)] : [];
             return [person.nombre, ...details].map(escapeHtml);
           }), includeDetails) : '<p class="empty">Aún no hay asistentes registrados en esta carrera.</p>';
-        document.getElementById('career-donors').innerHTML = donors.length ?
-          '<p class="hint">Aportes registrados a favor de esta carrera.</p>' +
+        const byCourse = courses.length ? '<h4>Aportes por curso</h4>' +
+          table(['Ciclo', 'Paralelo', 'Juguetes', 'Fundas', 'Víveres', 'Puntos'], courses.map(function (course) {
+            return [Store.cicloNombre(course.ciclo), course.paralelo, course.juguetes,
+              course.caramelos, course.viveres, course.puntos].map(escapeHtml);
+          }), true) : '';
+        const individuals = donors.length ? '<h4>Aportes individuales anteriores</h4>' +
           table(donorHeaders, donors.map(function (person) {
             const details = includeDetails ? [person.cedula] : [];
             return [person.nombre || 'Sin nombre registrado', ...details, person.juguetes, person.caramelos, person.viveres ?? 0, person.puntos].map(escapeHtml);
-          }), true) : '<p class="empty">Aún no hay donantes para esta carrera.</p>';
+          }), true) : '';
+        document.getElementById('career-donors').innerHTML = byCourse + individuals ||
+          '<p class="empty">Aún no hay aportes para esta carrera.</p>';
         for (const button of views) {
           const isAttendees = button.dataset.careerView === 'attendees';
-          const count = isAttendees ? attendees.length : donors.length;
-          button.textContent = (isAttendees ? 'Registrados' : 'Donantes') + ' (' + count + ')';
+          const count = isAttendees ? attendees.length : donors.length + courses.length;
+          button.textContent = (isAttendees ? 'Registrados' : 'Aportantes') + ' (' + count + ')';
         }
         status.textContent = '';
         controls.hidden = false;
