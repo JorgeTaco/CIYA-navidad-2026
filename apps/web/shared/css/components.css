@@ -278,6 +278,22 @@ details p:last-child { margin-bottom: 0; }
 .ranking-actions span { white-space: nowrap; }
 .ranking-actions .btn { min-height: 44px; }
 
+.donation-bar {
+  display: flex;
+  height: .65rem;
+  margin-bottom: .3rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+.donation-bar > span { flex: 0 0 auto; }
+.donation-color-juguetes { background: #3276c3; }
+.donation-color-caramelos { background: #d68a17; }
+.donation-color-viveres { background: #138267; }
+.donation-legend { display: flex; flex-wrap: wrap; gap: .2em 1em; }
+.donation-legend > span { display: inline-flex; align-items: center; gap: .35em; }
+.donation-legend i { width: .65em; height: .65em; border-radius: 50%; }
+
 .career-records-dialog {
   width: min(49rem, calc(100% - 1.5rem));
   max-height: min(86vh, 44rem);

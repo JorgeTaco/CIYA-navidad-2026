@@ -679,11 +679,30 @@
   function renderRanking(id, rows, renderAction) {
     const target = document.getElementById(id);
     if (!target) return;
-    target.innerHTML = donationReportRows(rows).map(function (row) {
+    const categories = [
+      { key: 'juguetes', label: 'juguetes' },
+      { key: 'caramelos', label: 'fundas de caramelos' },
+      { key: 'viveres', label: 'víveres' }
+    ];
+    const report = donationReportRows(rows).map(function (row) {
+      const counts = categories.map(function (category) {
+        return Math.max(0, Number(row[category.key]) || 0);
+      });
+      return { row, counts, total: counts.reduce(function (sum, count) { return sum + count; }, 0) };
+    });
+    const scale = Math.max(1, ...report.map(function (entry) { return entry.total; }));
+    target.innerHTML = report.map(function ({ row, counts }) {
       const action = renderAction ? '<div class="ranking-actions">' + renderAction(row) + '</div>' : '';
+      const segments = categories.map(function ({ key }, index) {
+        return '<span class="donation-color-' + key + '" style="width:' + (counts[index] / scale * 100) + '%"></span>';
+      }).join('');
+      const legend = categories.map(function ({ key, label }, index) {
+        return '<span><i class="donation-color-' + key + '" aria-hidden="true"></i>' +
+          counts[index] + ' ' + label + '</span>';
+      }).join('');
       return '<div class="ranking-row"><div class="ranking-head"><strong>' + escapeHtml(row.nombre) +
-        '</strong>' + action + '</div><small>' + (Number(row.juguetes) || 0) + ' juguetes · ' +
-        (Number(row.caramelos) || 0) + ' fundas de caramelos · ' + (Number(row.viveres) || 0) + ' víveres</small></div>';
+        '</strong>' + action + '</div><div class="donation-bar" aria-hidden="true">' + segments +
+        '</div><small class="donation-legend">' + legend + '</small></div>';
     }).join('');
   }
 

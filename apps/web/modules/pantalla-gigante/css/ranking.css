@@ -158,6 +158,7 @@
   line-height: 1.1;
 }
 .stage-ranking .ranking-head strong { color: var(--green); }
+.stage-ranking .donation-bar { height: clamp(.25rem, 1cqh, .6rem); margin-bottom: 0; }
 .stage-ranking small { font-size: clamp(.55rem, min(1.8cqw, 2.3cqh), 1.1rem); line-height: 1; }
 
 .stage-backup-note { width: min(100%, 62rem); overflow-wrap: anywhere; }
