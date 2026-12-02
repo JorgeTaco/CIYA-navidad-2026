@@ -47,7 +47,7 @@ Abre estas URL y comprueba que cargan:
 | --- | --- |
 | `http://127.0.0.1:8000/index.html` | Abre el Portal, con **Acceso de organización** al pie de página |
 | `http://127.0.0.1:8000/portal.html` | Portal del asistente |
-| `http://127.0.0.1:8000/qr.html` | Ruta de Códigos QR |
+| `http://127.0.0.1:8000/qr.html` | Catálogo de Ruta Tecnológica QR (pide cuenta de Administración) |
 | `http://127.0.0.1:8000/cronograma.html` | Programa del evento |
 | `http://127.0.0.1:8000/recepcion.html` | Recepción Solidaria (pide cuenta) |
 | `http://127.0.0.1:8000/canje.html` | Mesa de canje de QR Dorados (pide cuenta de Recepción) |
@@ -119,7 +119,7 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0014_qr_dorados_reinicio_individual.sql` | Reinicio de un QR con revocación de boletos |
 | `0015_donaciones_con_acreditacion.sql` | Búsqueda de estudiante y acreditación obligatoria para donar |
 | `0016_edicion_muro_empatia.sql` | Edición del mensaje del Muro y boleto base único |
-| `0017_habilitar_reinicio_qr_operacion.sql` | Botón **Reiniciar un QR Dorado** en Administración |
+| `0017_habilitar_reinicio_qr_operacion.sql` | Botón **Reiniciar un QR Dorado** en Ruta Tecnológica QR |
 | `0018_reabrir_recepcion.sql` | Botón **Abrir recepción** |
 | `0019_ruleta_oficial_en_linea.sql` | Ruleta conectada: giros y premios guardados en Supabase |
 | `0020_comprobante_solo_acreditacion.sql` | Correo solo al acreditar |
@@ -284,8 +284,7 @@ python3 tools/local-stage.py
 ### 2.1 Entrar
 
 1. Abre la portada. El Portal se muestra directamente y tiene acceso libre para estudiantes y docentes.
-2. Usa **Inscribirse a villancicos** para registrar a tu grupo.
-3. También puedes abrir `portal.html?modo=linterna#linterna`, `portal.html?modo=villancicos`, `portal.html?modo=buzon` y `qr.html`.
+2. También puedes abrir `portal.html?modo=linterna#linterna`, `portal.html?modo=villancicos` y `portal.html?modo=buzon`.
 
 ### 2.2 Portal (`portal.html`)
 
@@ -321,20 +320,9 @@ Entrar: tarjeta **Mar de Linternas** del portal o botón **Abrir Modo Linterna**
 
 📌 La selección se conserva al recargar en este navegador. Si se corta el internet con la pestaña abierta, la linterna sigue funcionando.
 
-### 2.4 Inscripción de villancicos
+### 2.4 Concurso de villancicos
 
-Entrar con **Inscribirse a villancicos** en el Portal.
-
-1. Completa los datos de la inscripción:
-   - **Nombre artístico del grupo**
-   - **Nómina de integrantes (uno por línea)**
-   - **Representante del grupo**
-   - **Carrera representada** y **Ciclo**
-   - **Obra musical seleccionada**
-   - **Modalidad**: *Acústico / Rock Navideño*, *Villancico Parodia CIYA* o *Coro de Carrera*
-2. Pulsa **Inscribir grupo**. El formulario confirma *Grupo inscrito en el orden de presentación*.
-
-La organización consulta el turno y la ficha en **Administración → Villancicos**. En **Escenario → Villancicos** se proyecta el grupo activo.
+En el Portal, abre **Concurso de Villancicos** para consultar el horario y los criterios de evaluación. La organización registra los grupos desde **Administración → Villancicos**.
 
 ### 2.5 Buzón 2027 — captura de deseos con autor
 
@@ -357,16 +345,18 @@ identificador interno. Al fallar una consulta, el estado de búsqueda se limpia
 y se puede volver a escribir. Supabase toma el nombre del registro seleccionado
 y valida el rol al guardar.
 
-### 2.6 Ruta de Códigos QR (`qr.html`)
+### 2.6 Ruta Tecnológica QR (`qr.html`)
 
-Barra superior: **Portal**, **Ruta QR**, **Cronograma**. Botón **Volver al portal**.
+Los asistentes abren cada mensaje, trivia o meme al escanear su código impreso. Desde esa actividad pueden volver al Portal.
+
+Con una cuenta de **Administración**, abre **Sesión activa → Ruta Tecnológica QR** para consultar el catálogo e imprimir. Esta vista requiere la migración `0048`.
 
 | Sección | Qué contiene | QR / acción |
 | --- | --- | --- |
 | **Mensajes navideños** | 7 mensajes en entrada, hall, pasillos, laboratorios y contenedores | Cada tarjeta tiene su QR y la pista *Escanea con tu teléfono para abrir el mensaje* |
 | **Trivias relámpago** | 5 trivias en gradas, cafetería, laboratorios, pasillo de Sistemas y baños | QR con botones **A**, **B**, **C** y respuesta correcta/incorrecta |
 | **Memes de la Ruta QR** | 5 memes: Cheems, Drake, dos botones rojos, Spider-Man y gato | QR que abre la imagen |
-| **QR Dorados** | Explica que hay tres ocultos en la facultad | Aquí **no** está el QR: se imprime desde Administración |
+| **QR Dorados** | Los tres códigos oficiales | **Imprimir QR Dorados** genera una hoja A4 por código |
 | **Zona Instagrameable · Buzón 2027** | QR imprimible del buzón | Etiqueta **Código QR del Buzón 2027**, botón **Abrir el buzón** y enlace a `portal.html?modo=buzon` |
 | **Impresión de la ruta** | Mensajes, trivias, memes y Buzón 2027, una hoja A4 por código | Botón **Imprimir códigos QR** |
 
@@ -392,8 +382,8 @@ Cada estudiante completa su acreditación en [la portada del Portal](apps/web/po
 
 1. Desde [el Muro del Portal](apps/web/portal.html#muro), escribe tu cédula o tu nombre en **Cédula o nombre del asistente acreditado** y elige tu registro entre las coincidencias; el campo se llena solo y no admite texto escrito a mano. Si te acreditaste en esta misma pestaña, tu registro queda seleccionado automáticamente. Luego envía un texto de hasta 140 caracteres. Solo aparecen personas ya acreditadas en Recepción (máximo 8 coincidencias).
 2. En **Recepción → Inicio → Mensajes pendientes de revisión**, aprueba o descarta cada texto. **Verificar y aprobar** asocia el mensaje a una acreditación después de comprobar la identidad y asigna un único boleto base.
-3. Para corregir un mensaje de un estudiante, búscalo por cédula o nombre. Envía la corrección a revisión. Al aprobar la versión nueva con identidad verificada, el Portal la muestra en lugar de la anterior.
-4. El Portal muestra el texto aprobado. Recepción puede seguir publicando mensajes sin boleto después del sellado.
+3. Para corregir un mensaje de un estudiante, búscalo por cédula o nombre. Envía la corrección a revisión. Al aprobar la versión nueva con identidad verificada, se guarda como el mensaje vigente.
+4. Pulsa **Descargar mensajes en Excel** para obtener todos los mensajes guardados y su estado de revisión. Recepción puede seguir aprobando mensajes sin boleto después del sellado.
 
 ### 3.3 Donar
 
@@ -410,7 +400,7 @@ Cada juguete suma **5 puntos** y cada funda **2 puntos** a la Copa Solidaria. Lo
 3. Marca **Captura del QR Dorado, credencial estudiantil y juego limpio verificados**.
 4. Pulsa **Validar y asignar 3 boletos**.
 
-En **Estado de los QR Dorados** ves **QR 1 · Sin canjear** o **QR 1 · Canjeado** (y así hasta el 3). Si el QR se reinició desde Administración, el comprobante indica: *Este canje se reinició. Sus boletos de QR fueron retirados.*
+En **Estado de los QR Dorados** ves **QR 1 · Sin canjear** o **QR 1 · Canjeado** (y así hasta el 3). Si el QR se reinició desde Ruta Tecnológica QR, el comprobante indica: *Este canje se reinició. Sus boletos de QR fueron retirados.*
 
 ### 3.5 Comprobantes
 
@@ -422,6 +412,8 @@ En **Resumen**:
 
 - En **Copa Solidaria Inter-Carreras**, pulsa **Ver registros** a la derecha de una carrera. **Registrados** lista a los asistentes acreditados que pertenecen a esa carrera. **Aportes por curso** muestra una fila por ciclo y paralelo, con el total de juguetes, fundas de caramelos y víveres.
 - **Descargar aportes CSV** genera `ciya2026-aportes.csv` con la carrera y los totales de juguetes, fundas de caramelos y víveres.
+- En **Comparativo de donaciones por carrera**, **Descargar reporte en Excel** guarda los totales del gráfico en `ciya2026-donaciones-por-carrera.xlsx`.
+- En **Curso con mayor aporte de la facultad**, **Descargar reporte en Excel** guarda el curso con el mayor total y los empates en `ciya2026-curso-mayor-aporte.xlsx`.
 
 El cierre y la reapertura se gestionan en [Escenario → Gran Ruleta](#45-gran-ruleta-digital).
 
@@ -517,15 +509,16 @@ Pulsa **Acceso de organización** al pie del Portal y usa una cuenta con rol **a
 
 ### 5.4 Villancicos
 
-1. En **Orden de presentación**, revisa los grupos ordenados por turno. **Ver ficha** muestra el representante, la carrera, el ciclo, la modalidad, la obra musical y la nómina de integrantes.
-2. Pulsa **Descargar inscritos en Excel** para obtener `ciya2026-villancicos-inscritos.xlsx`. La hoja **Inscritos** incluye una fila por grupo con el turno, el nombre, el representante, la carrera, el ciclo, la modalidad, la obra musical, el número de integrantes y sus nombres.
-3. **Calificaciones de villancicos registradas** muestra Grupo, Creatividad, Musical, Escena, Aplauso y Total (sobre 100). Las notas se guardan en **Escenario → Villancicos**.
+1. Abre **Inscribir un grupo** y completa el nombre artístico, los integrantes (uno por línea), el representante, la carrera, el ciclo, la obra musical y la modalidad. Pulsa **Inscribir grupo** para agregarlo al orden de presentación.
+2. En **Orden de presentación**, revisa los grupos ordenados por turno. **Ver ficha** muestra el representante, la carrera, el ciclo, la modalidad, la obra musical y la nómina de integrantes.
+3. Pulsa **Descargar inscritos en Excel** para obtener `ciya2026-villancicos-inscritos.xlsx`. La hoja **Inscritos** incluye una fila por grupo con el turno, el nombre, el representante, la carrera, el ciclo, la modalidad, la obra musical, el número de integrantes y sus nombres.
+4. **Calificaciones de villancicos registradas** muestra Grupo, Creatividad, Musical, Escena, Aplauso y Total (sobre 100). Las notas se guardan en **Escenario → Villancicos**.
 
-Aplica la migración `0028` al publicar para que el orden y la nómina se consulten desde los paneles autorizados. El portal público recibe el total de grupos.
+La migración `0028` habilita la consulta privada del orden y de la nómina. La migración `0050` reserva las inscripciones al rol de Administración. El portal público recibe el total de grupos.
 
 ### 5.5 Impresión privada de los QR Dorados
 
-1. En **Impresión privada de los QR Dorados** verás **QR Dorado 1**, **2** y **3**. Cada QR codifica `qr.html#dorado=<secreto>` y sale de la base de datos; **mantén privado este listado**.
+1. En **Sesión activa → Ruta Tecnológica QR → QR Dorados** verás **QR Dorado 1**, **2** y **3**. Cada QR codifica `qr.html#dorado=<secreto>` y sale de la base de datos; **mantén privado este listado**.
 2. Pulsa **Imprimir QR Dorados**. La impresión se abre con un QR por hoja A4.
 3. Coloca los QR impresos en los puntos ocultos de la facultad. El estudiante verá su clave de canje en el teléfono al escanear.
 
@@ -544,13 +537,14 @@ Aplica la migración `0028` al publicar para que el orden y la nómina se consul
 
 | Hora | Acción |
 | --- | --- |
-| 08:00 – 17:45 | Donaciones y canjes en Recepción |
-| 15:30 – 16:45 | Evaluación de puertas en Administración |
-| Mientras Recepción esté abierta | Acreditación desde el Portal con carrera y ciclo |
-| 17:45 – 18:25 | Villancicos: cronómetro y aplausómetro en Escenario |
-| 18:20 | Proyectar el QR de la linterna |
-| 18:25 – 18:55 | Acto central y Encendido 5 en 1 |
-| 18:55 – 19:25 | Gran Ruleta (45 s de comparecencia por premio) |
+| 07:00 – 17:45 | Acreditación, donaciones y canjes en Recepción |
+| 15:00 | Cierre de montaje de Puertas Decoradas |
+| 15:30 – 16:45 | Evaluación de Puertas Decoradas |
+| 18:00 – 18:30 | Acto inaugural |
+| 18:30 – 19:10 | Villancicos: cronómetro y aplausómetro en Escenario |
+| 19:10 – 19:30 | Mensaje institucional, Mar de Linternas y Encendido |
+| 19:30 – 20:00 | Premiación y Gran Ruleta (45 s de comparecencia por premio) |
+| 20:00 – 20:30 | Estación de Recarga Térmica y Cierre |
 
 Al terminar la acreditación, abre **Escenario → Gran Ruleta → Boletos de Recepción** y pulsa **Marcar cierre de recepción**. Revisa los contadores, escribe el premio y pulsa **Girar ruleta**. Guarda el JSON de **Respaldo local** en la laptop de escenario.
 
@@ -660,7 +654,7 @@ CIYA-navidad-2026/
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización
    ├─ portal.html                  # asistentes
-   ├─ qr.html                      # ruta QR y QR Dorados
+   ├─ qr.html                      # catálogo privado y actividades por escaneo
    ├─ cronograma.html
    ├─ recepcion.html
    ├─ canje.html

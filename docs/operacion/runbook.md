@@ -4,7 +4,8 @@
 
 1. Aplicar las migraciones pendientes con `bash scripts/migrate.sh --apply`.
    La `0017` habilita el reinicio individual de QR Dorados. Verificar con una
-   cuenta de Administración que aparezca **Reiniciar un QR Dorado**.
+   cuenta de Administración que aparezca **Reiniciar un QR Dorado** en
+   **Sesión activa → Ruta Tecnológica QR → QR Dorados**.
 2. Crear cuentas y asignar `recepcion`, `escenario` o `admin` en `ciya.roles`.
 3. Configurar `supabaseUrl` y `supabaseAnonKey` en `apps/web/shared/js/config.js`.
 4. Correos: copiar `.env.mail.example` a `.env.mail`, completar
@@ -16,15 +17,16 @@
    proveedor`. Si falla la autenticación de Gmail, revisar que
    `CIYA_SENDER_EMAIL` sea idéntico a `SMTP_USER` y que la contraseña de
    aplicación tenga 16 caracteres.
-5. Generar los QR impresos con las URL privadas de Administración.
+5. Imprimir los códigos de la ruta y los QR Dorados desde **Ruta Tecnológica QR**.
 
 ## Día del evento
 
 Los horarios son los previstos para la atención y las presentaciones en el
 hall. El sistema permite registrar y sellar en cualquier fecha.
 
-- 08:00–17:45: donaciones y canjes.
-- 17:00–17:45: acreditación con carrera y ciclo (Nivelación a 8vo).
+- 07:00–17:45: acreditación con carrera y ciclo (Nivelación a 8vo), donaciones y canjes.
+- 15:00: cierre de montaje de Puertas Decoradas.
+- 15:30–16:45: evaluación de Puertas Decoradas.
 - Si hay un canje incorrecto, una cuenta administradora puede abrir
   **Reiniciar un QR Dorado**, elegir el QR afectado y confirmar la cantidad de
   boletos a retirar. Luego se vuelve a escanear el QR impreso y se realiza el
@@ -35,11 +37,13 @@ hall. El sistema permite registrar y sellar en cualquier fecha.
   registrar más datos, usar **Abrir recepción** en esa misma pestaña.
 - Escenario sin red: `python3 tools/local-stage.py` y abrir
   `http://127.0.0.1:8080/escenario.html?modo=local`.
-- 17:45–18:25: villancicos.
-- 18:20: proyectar el QR de la linterna.
-- 18:25–18:55: acto central y encendido. Desde **Escenario → Encendido 5 en 1**,
+- 18:00–18:30: acto inaugural.
+- 18:30–19:10: villancicos.
+- Antes del acto central, proyectar el QR de la linterna.
+- 19:10–19:30: acto central y encendido. Desde **Escenario → Encendido 5 en 1**,
   pulsa **Iniciar cuenta regresiva** o usa la barra espaciadora.
-- 18:55–19:25: ruleta con 45 segundos de comparecencia.
+- 19:30–20:00: premiación y ruleta con 45 segundos de comparecencia.
+- 20:00–20:30: estación de recarga térmica y cierre.
 
 El archivo de respaldo contiene nombres y números de boleto. Guardarlo en la
 laptop de escenario.

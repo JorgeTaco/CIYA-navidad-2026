@@ -73,8 +73,10 @@ datos lo entrega.
   cuando hay una cuenta de organización autenticada.
   Las cuentas de organización conservan la sesión y los roles en `localStorage`
   para compartirlos entre pestañas. Las claves de reintento se guardan por pestaña.
-- `CIYA_PORTAL.mount()` crea además `#inscripciones-root` y `#buzon-root`, donde
-  `CIYA_INSCRIPCIONES.init()` y `CIYA_BUZON.init()` colocan sus formularios.
+- `CIYA_PORTAL.mount()` crea `#buzon-root` para `CIYA_BUZON.init()`.
+- `CIYA_ADMIN.mount()` crea `#inscripciones-root`. El panel monta el formulario
+  con `CIYA_INSCRIPCIONES.init()` tras verificar el rol de Administración.
+  La migración `0050` aplica ese permiso a `ciya_write('group')`.
 - `CIYA_RECEPCION.mount()`, `CIYA_ADMIN.mount()` y `CIYA_DESIOS.mount()` renderizan
   sus paneles antes de pedir cuenta y suscribirse al store. El panel de deseos
   usa `ciya_read('deseos')` para la curaduría. La sección de consulta en Administración usa `ciya_read('admin')`. Ambas vistas agrupan los mensajes por carrera y generan Excel con `xlsx.js`.
@@ -95,9 +97,9 @@ estilos es `shared/css/responsive.css`. `tools/check-structure.py` comprueba
 estos requisitos y las dependencias de los puntos de montaje.
 
 - `portal.html`: `lantern-matrix.js` antes de `portal.js` para dibujar el letrero.
-  `portal.js` se carga antes que `inscripciones.js` y `buzon.js`, para que
-  `CIYA_PORTAL.mount()` cree `#inscripciones-root` y `#buzon-root` antes de que
-  los formularios busquen esos contenedores.
+  `portal.js` se carga antes de `buzon.js` para crear `#buzon-root`.
+- `admin.html` carga `inscripciones.js` antes de `admin.js` para que
+  Administración pueda inicializar el formulario después de confirmar el acceso.
 - `deseos.html` y `admin.html` cargan `xlsx.js` antes de `deseos.js` y usan `deseos.css` para la lista por carrera.
 - `escenario.html`: `encendido.js` antes que `escenario.js`, para que exista
   `CIYA_IGNITE` cuando `CIYA_STAGE.mount()` llame a `CIYA_IGNITE.mount()` y luego

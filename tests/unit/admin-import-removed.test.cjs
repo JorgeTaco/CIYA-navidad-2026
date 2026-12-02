@@ -16,7 +16,7 @@ test('Administración ya no muestra el importador de la primera versión', () =>
   assert.doesNotMatch(admin, /function setupImport/);
   assert.doesNotMatch(admin, /setupImport\(\)/);
   assert.doesNotMatch(admin, /setupWishReview\(\)/);
-  assert.match(admin, /gold-print-grid/);
+  assert.doesNotMatch(admin, /gold-print-grid/);
 });
 
 test('Store ya no expone la llamada al importador v1', () => {

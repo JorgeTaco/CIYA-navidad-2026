@@ -7,7 +7,7 @@
       shortLabel: 'Portal',
       href: 'portal.html',
       actor: 'Estudiantes y Docentes (Asistentes)',
-      description: 'Mar de Linternas, inscripción de villancicos, Buzón 2027 y Ruta QR.'
+      description: 'Mar de Linternas, concurso de villancicos y Buzón 2027.'
     },
     recepcion: {
       id: 'recepcion',
@@ -42,7 +42,15 @@
       href: 'admin.html',
       symbol: 'admin_panel_settings',
       actor: 'Docentes Organizadores y Asociación (Jurado)',
-      description: 'Evaluación de puertas decoradas, villancicos, puntajes y QR Dorados.'
+      description: 'Evaluación de puertas decoradas, inscripciones de villancicos y puntajes.'
+    },
+    rutaqr: {
+      id: 'rutaqr',
+      label: 'Ruta Tecnológica QR',
+      href: 'qr.html',
+      symbol: 'qr_code_scanner',
+      requiredRole: 'admin',
+      description: 'Consulta las ubicaciones e imprime los códigos de la ruta y los QR Dorados.'
     },
     deseos: {
       id: 'deseos',
@@ -55,7 +63,7 @@
       description: 'Aprobación, descarte y exportación de los mensajes del Buzón “Compilando Deseos 2027”.'
     }
   };
-  const staffPanels = ['recepcion', 'canje', 'escenario', 'admin', 'deseos'];
+  const staffPanels = ['recepcion', 'canje', 'escenario', 'admin', 'rutaqr', 'deseos'];
   const sessionMenuHref = 'index.html#acceso-panels';
   const sessionReturnLabel = 'Volver a Sesión activa';
   let lastNavActive = '';
@@ -537,7 +545,6 @@
 
   const navItems = {
     portal: ['portal.html', 'Portal', 'holiday_village'],
-    qr: ['qr.html', 'Ruta QR', 'qr_code_scanner'],
     cronograma: ['cronograma.html', 'Cronograma', 'schedule'],
     sesion: [sessionMenuHref, 'Sesión activa', 'dashboard']
   };
@@ -568,8 +575,8 @@
 
   function buildNavLinks(roles, active, isLocal) {
     const staff = staffPanelsFor(roles);
-    const publicLinks = ['portal', 'qr', 'cronograma'];
-    const isPublic = active === 'acceso' || publicLinks.includes(active);
+    const publicLinks = ['portal', 'cronograma'];
+    const isPublic = active === 'acceso' || active === 'qr' || publicLinks.includes(active);
     let items;
     if (isLocal) items = ['escenario'];
     else if (staff.length > 1 && staffPanels.includes(active)) {
@@ -691,7 +698,7 @@
       return { row, counts, total: counts.reduce(function (sum, count) { return sum + count; }, 0) };
     });
     const scale = Math.max(1, ...report.map(function (entry) { return entry.total; }));
-    target.innerHTML = report.map(function ({ row, counts }) {
+    target.innerHTML = report.map(function ({ row, counts, total }) {
       const action = renderAction ? '<div class="ranking-actions">' + renderAction(row) + '</div>' : '';
       const segments = categories.map(function ({ key }, index) {
         return '<span class="donation-color-' + key + '" style="width:' + (counts[index] / scale * 100) + '%"></span>';
@@ -702,7 +709,7 @@
       }).join('');
       return '<div class="ranking-row"><div class="ranking-head"><strong>' + escapeHtml(row.nombre) +
         '</strong>' + action + '</div><div class="donation-bar" aria-hidden="true">' + segments +
-        '</div><small class="donation-legend">' + legend + '</small></div>';
+        '</div><small class="donation-legend">' + legend + '<span><strong>Total: ' + total + '</strong></span></small></div>';
     }).join('');
   }
 

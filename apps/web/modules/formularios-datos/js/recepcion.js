@@ -2,7 +2,9 @@
   const UI = window.CIYA_UI;
   const Store = window.CIYA_STORE;
   const Data = window.CIYA_DATA;
+  const XLSX = window.CIYA_XLSX;
   const esc = UI.escapeHtml;
+  const topCourseColumns = ['Carrera', 'Ciclo', 'Paralelo', 'Juguetes', 'Fundas de caramelos', 'Víveres', 'Total'];
   const byId = function (id) { return document.getElementById(id); };
   const value = function (id) { return byId(id).value.trim(); };
   const checked = function (id) { return byId(id).checked; };
@@ -159,7 +161,11 @@
         <div class="section-head"><h2 id="wall-heading" tabindex="-1">Muro de la Empatía</h2></div>
         ${workspaceTemplate(wallTemplate(), 'wall-heading')}
         <section class="section card" aria-labelledby="wall-review-heading">
-          <h3 id="wall-review-heading">Mensajes pendientes de revisión</h3>
+          <div class="section-head">
+            <h3 id="wall-review-heading">Mensajes pendientes de revisión</h3>
+            <button class="btn small" id="export-wall" type="button">Descargar mensajes en Excel</button>
+          </div>
+          <p class="hint" id="wall-export-status" role="status" hidden></p>
           <p class="hint" id="wall-review-status" role="status"></p>
           <div id="wall-review-list"></div>
         </section>
@@ -170,11 +176,17 @@
         ${UI.careerRecordsTemplate()}
       </section>
       <section class="section card" aria-labelledby="donation-report-title">
-        <h2 id="donation-report-title">Comparativo de donaciones por carrera</h2>
+        <div class="section-head">
+          <h2 id="donation-report-title">Comparativo de donaciones por carrera</h2>
+          <button class="btn small" id="export-donation-report" type="button" disabled>Descargar reporte en Excel</button>
+        </div>
         <div id="donation-report"></div>
       </section>
       <section class="section card" aria-labelledby="top-donation-course-title">
-        <h2 id="top-donation-course-title">Curso con mayor aporte de la facultad</h2>
+        <div class="section-head">
+          <h2 id="top-donation-course-title">Curso con mayor aporte de la facultad</h2>
+          <button class="btn small" id="export-top-donation-course" type="button" disabled>Descargar reporte en Excel</button>
+        </div>
         <div id="top-donation-course"></div>
       </section>`;
   }
@@ -244,11 +256,20 @@
       if (state.ranking.length) UI.renderRanking('ranking-recepcion', Store.ranking(), UI.careerRecordsAction);
       else element.textContent = 'Marcador aún no disponible.';
     });
+    byId('export-donation-report').disabled = state.ranking.length === 0;
     UI.renderWhenChanged('donation-report', state.ranking, function (element) {
       renderDonationReport(element, state.ranking);
     });
+    byId('export-top-donation-course').disabled = !state.topDonationCourses?.length;
     UI.renderWhenChanged('top-donation-course', state.topDonationCourses ?? null, function (element) {
       renderTopDonationCourses(element, state.topDonationCourses);
+    });
+  }
+
+  function topCourseRows(courses) {
+    return courses.map(function (course) {
+      return [Store.carrera(course.carrera).nombre, Store.cicloNombre(course.ciclo), course.paralelo,
+        course.juguetes, course.caramelos, course.viveres, course.total];
     });
   }
 
@@ -257,12 +278,9 @@
       element.textContent = courses ? 'Aún no hay donaciones por curso.' : 'El reporte aún no está disponible.';
       return;
     }
-    const rows = courses.map(function (course) {
-      return [Store.carrera(course.carrera).nombre, Store.cicloNombre(course.ciclo), course.paralelo,
-        course.juguetes, course.caramelos, course.viveres, course.total].map(esc);
-    });
+    const rows = topCourseRows(courses).map(function (row) { return row.map(esc); });
     element.innerHTML = (courses.length > 1 ? '<p>Empate en la cantidad total donada.</p>' : '') +
-      UI.table(['Carrera', 'Ciclo', 'Paralelo', 'Juguetes', 'Fundas de caramelos', 'Víveres', 'Total'], rows, true);
+      UI.table(topCourseColumns, rows, true);
   }
 
   function renderDonationReport(element, rows) {
@@ -449,7 +467,7 @@
         if (canRefresh) showSavedMessage();
       }
       if (canRefresh || draft === submission.message) {
-        showStatus(result.status === 'approved' ? 'Mensaje aprobado y publicado.' : 'Mensaje descartado.');
+        showStatus(result.status === 'approved' ? 'Mensaje aprobado.' : 'Mensaje descartado.');
       }
       updateControls();
     };
@@ -500,7 +518,7 @@
         const result = await Store.action('wall_review', { id: entry.id, decision: action === 'reject' ? 'reject' : 'approve', verified }, true);
         if (result.receipt) showReceipt(result.receipt);
         feedback.textContent = result.status === 'rejected' ? 'Mensaje descartado.' :
-          result.receipt ? 'Mensaje publicado. Se asignó el boleto base.' : 'Mensaje publicado.';
+          result.receipt ? 'Mensaje aprobado. Se asignó el boleto base.' : 'Mensaje aprobado.';
         updateEditor(entry, result, verified);
       } catch (error) {
         feedback.classList.add('pin-error');
@@ -599,14 +617,63 @@
     }
   }
 
+  function setupWallExport() {
+    const button = byId('export-wall');
+    const status = byId('wall-export-status');
+    const labels = { approved: 'Aprobado', pending: 'Pendiente', rejected: 'Descartado', superseded: 'Reemplazado', saved: 'Guardado' };
+    button.addEventListener('click', async function () {
+      button.disabled = true;
+      status.hidden = false;
+      status.classList.remove('pin-error');
+      status.textContent = 'Preparando el Excel…';
+      try {
+        const messages = await Store.receptionWallExport();
+        if (!messages.length) {
+          status.textContent = 'Aún no hay mensajes guardados.';
+          return;
+        }
+        const rows = [['Nombre', 'Carrera', 'Ciclo', 'Mensaje', 'Estado', 'Fecha de envío']];
+        for (const entry of messages) {
+          rows.push([entry.nombre, entry.carrera, Store.cicloNombre(entry.ciclo), entry.message,
+            labels[entry.status], entry.submitted_at ? UI.dateTime(entry.submitted_at) : '']);
+        }
+        const file = XLSX.workbook(rows, [29, 28, 16, 62, 18, 22], 'Muro de la Empatía');
+        UI.download('ciya2026-mensajes-del-muro.xlsx', file, XLSX.mime);
+        status.textContent = 'Archivo preparado con ' + messages.length + ' mensajes.';
+      } catch (error) {
+        status.classList.add('pin-error');
+        status.textContent = 'No se pudo descargar el Excel. ' + error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
+  function donationExportRows(ranking) {
+    const rows = UI.donationReportRows(ranking).map(function (row) {
+      return [row.nombre, row.juguetes, row.caramelos, row.viveres];
+    });
+    return [['Carrera', 'Juguetes', 'Fundas de caramelos', 'Víveres'], ...rows];
+  }
+
   function setupOverview() {
+    setupWallExport();
     setupCareerRecords();
     byId('export-ranking').onclick = function () {
-      const rows = UI.donationReportRows(Store.ranking()).map(function (row) {
-        return [row.nombre, row.juguetes, row.caramelos, row.viveres];
-      });
-      rows.unshift(['Carrera', 'Juguetes', 'Fundas de caramelos', 'Víveres']);
-      UI.download('ciya2026-aportes.csv', UI.csv(rows), 'text/csv;charset=utf-8');
+      UI.download('ciya2026-aportes.csv', UI.csv(donationExportRows(Store.ranking())), 'text/csv;charset=utf-8');
+    };
+    byId('export-donation-report').onclick = function () {
+      const ranking = Store.get().ranking;
+      if (!ranking.length) return;
+      const file = XLSX.workbook(donationExportRows(ranking), [30, 14, 22, 14], 'Donaciones por carrera');
+      UI.download('ciya2026-donaciones-por-carrera.xlsx', file, XLSX.mime);
+    };
+    byId('export-top-donation-course').onclick = function () {
+      const courses = Store.get().topDonationCourses;
+      if (!courses?.length) return;
+      const rows = [topCourseColumns, ...topCourseRows(courses)];
+      const file = XLSX.workbook(rows, [30, 17, 12, 14, 22, 14, 12], 'Curso con mayor aporte');
+      UI.download('ciya2026-curso-mayor-aporte.xlsx', file, XLSX.mime);
     };
   }
 

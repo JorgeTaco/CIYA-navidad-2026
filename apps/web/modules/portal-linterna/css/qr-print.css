@@ -1,17 +1,16 @@
 @page qr-sheet { size: A4 portrait; margin: 0; }
 
-#ruta-index > :not(.qr-print-group, .qr-sheet),
-#ruta-index .qr-print-group > h2,
-#ruta-index .qr-sheet > :not(.qr-code-box),
-#ruta-index .qr-code-box > :not(.qr-svg),
-.print-gold #admin-root > :not(#panel),
-.print-gold #panel > :not(#admin-gold),
-.print-gold #admin-gold > :not(#gold-links),
+body:not(.print-gold) #ruta-index > :not(.qr-print-group, .qr-sheet),
+body:not(.print-gold) #ruta-index .qr-print-group > h2,
+body:not(.print-gold) #ruta-index .qr-sheet > :not(.qr-code-box),
+body:not(.print-gold) #ruta-index .qr-code-box > :not(.qr-svg),
+.print-gold #ruta-index > :not(#dorados),
+.print-gold #dorados > :not(#gold-links),
 .print-gold #gold-links .qr-sheet > :not(.qr-svg) {
   display: none !important;
 }
 
-#ruta-index, .print-gold #admin-root, .print-gold #admin-gold {
+#ruta-index, .print-gold #dorados {
   width: auto;
   max-width: none;
   margin: 0;
@@ -19,14 +18,14 @@
   border: 0;
 }
 
-#ruta-index, .print-gold #admin-root { page: qr-sheet; }
+#ruta-index { page: qr-sheet; }
 
 #ruta-index .qr-print-group, #ruta-index .qr-print-group > .grid, .print-gold #gold-links {
   display: block;
   margin: 0;
 }
 
-#ruta-index .qr-sheet, .print-gold #gold-links .qr-sheet {
+#ruta-index .qr-sheet {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -44,7 +43,7 @@
 }
 
 .qr-sheet .qr-code-box { padding: 0; border: 0; }
-#ruta-index .qr-sheet .qr-svg, .print-gold #gold-links .qr-svg {
+#ruta-index .qr-sheet .qr-svg {
   width: 158mm;
   height: 158mm;
   margin: 0;

@@ -370,11 +370,24 @@
     receptionWall: function (cedula) {
       return rpc('ciya_reception_wall', { document_number: cedula }, true);
     },
+    receptionWallExport: function () {
+      return rpc('ciya_reception_wall_export', {}, true);
+    },
     receptionCareerRecords: function (id) {
       return rpc('ciya_reception_career_records', { career_id: id }, true);
     },
     publicCareerRecords: function (id) {
       return rpc('ciya_public_career_records', { career_id: id }, false);
+    },
+    qrRoute: function () {
+      return rpc('ciya_qr_route', {}, true);
+    },
+    async qrGoldPrintData() {
+      const data = await rpc('ciya_read', { panel: 'admin' }, true);
+      return { goldLinks: data.goldLinks || [], sealed: data.sealed === true };
+    },
+    qrActivity: function (id) {
+      return rpc('ciya_qr_activity', { activity_id: id }, false);
     },
     gold: function (secret) {
       return rpc('ciya_gold', { secret, scan_token: goldScanToken(secret) }, false);

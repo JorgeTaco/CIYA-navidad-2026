@@ -10,10 +10,11 @@ SHARED = ("shared/js/config.js", "shared/js/data.js", "shared/js/store.js", "sha
 ENTRY_POINTS = {
     "index.html": ("modules/formularios-datos/js/acceso.js",),
     "admin.html": (
-        "modules/portal-linterna/js/qr-code.js", "modules/formularios-datos/js/xlsx.js",
-        "modules/formularios-datos/js/deseos.js", "modules/formularios-datos/js/admin.js",
+        "modules/formularios-datos/js/xlsx.js",
+        "modules/formularios-datos/js/deseos.js", "modules/formularios-datos/js/inscripciones.js",
+        "modules/formularios-datos/js/admin.js",
     ),
-    "recepcion.html": ("modules/formularios-datos/js/recepcion.js",),
+    "recepcion.html": ("modules/formularios-datos/js/xlsx.js", "modules/formularios-datos/js/recepcion.js"),
     "canje.html": ("modules/formularios-datos/js/recepcion.js",),
     "deseos.html": ("modules/formularios-datos/js/xlsx.js", "modules/formularios-datos/js/deseos.js"),
     "escenario.html": (
@@ -22,9 +23,12 @@ ENTRY_POINTS = {
     ),
     "portal.html": (
         "modules/portal-linterna/js/lantern-matrix.js", "modules/portal-linterna/js/portal.js",
-        "modules/formularios-datos/js/inscripciones.js", "modules/formularios-datos/js/buzon.js",
+        "modules/formularios-datos/js/buzon.js",
     ),
-    "qr.html": ("shared/js/sound.js", "modules/portal-linterna/js/qr-code.js", "modules/portal-linterna/js/qr.js"),
+    "qr.html": (
+        "shared/js/sound.js", "modules/portal-linterna/js/qr-code.js",
+        "modules/portal-linterna/js/qr-gold-admin.js", "modules/portal-linterna/js/qr.js",
+    ),
     "cronograma.html": ("modules/cronograma/js/cronograma.js",),
 }
 

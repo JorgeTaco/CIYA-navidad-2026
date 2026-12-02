@@ -15,21 +15,23 @@
       return '<option>' + esc(c) + '</option>';
     }).join('');
     return `
-      <form class="card" id="form-villancicos">
-        <div class="field"><label for="vil-grupo">Nombre artístico del grupo</label><input id="vil-grupo" maxlength="120" required></div>
-        <div class="field"><label for="vil-integrantes">Nómina de integrantes (uno por línea)</label><textarea id="vil-integrantes" required placeholder="Nombre 1&#10;Nombre 2"></textarea></div>
-        <div class="field"><label for="vil-representante">Representante del grupo</label><input id="vil-representante" maxlength="120" required></div>
-        <div class="field"><label for="vil-carrera">Carrera representada</label><select id="vil-carrera" required>${carreras}</select></div>
-        <div class="field"><label for="vil-ciclo">Ciclo</label><select id="vil-ciclo" required>${ciclos}</select></div>
-        <div class="field"><label for="vil-cancion">Obra musical seleccionada</label><input id="vil-cancion" maxlength="160" required></div>
-        <div class="field"><label for="vil-categoria">Modalidad</label><select id="vil-categoria" required>${categorias}</select></div>
-        <button class="btn primary wide" type="submit"${Store.configured() ? '' : ' disabled'}>Inscribir grupo</button>
-        ${Store.configured() ? '' : '<p class="hint">La inscripción estará disponible cuando se configure la conexión.</p>'}
-      </form>`;
+      <details class="card villancico-registration">
+        <summary>Inscribir un grupo</summary>
+        <form id="form-villancicos">
+          <div class="field"><label for="vil-grupo">Nombre artístico del grupo</label><input id="vil-grupo" maxlength="120" required></div>
+          <div class="field"><label for="vil-integrantes">Nómina de integrantes (uno por línea)</label><textarea id="vil-integrantes" required placeholder="Nombre 1&#10;Nombre 2"></textarea></div>
+          <div class="field"><label for="vil-representante">Representante del grupo</label><input id="vil-representante" maxlength="120" required></div>
+          <div class="field"><label for="vil-carrera">Carrera representada</label><select id="vil-carrera" required>${carreras}</select></div>
+          <div class="field"><label for="vil-ciclo">Ciclo</label><select id="vil-ciclo" required>${ciclos}</select></div>
+          <div class="field"><label for="vil-cancion">Obra musical seleccionada</label><input id="vil-cancion" maxlength="160" required></div>
+          <div class="field"><label for="vil-categoria">Modalidad</label><select id="vil-categoria" required>${categorias}</select></div>
+          <button class="btn primary wide" type="submit"${Store.configured() ? '' : ' disabled'}>Inscribir grupo</button>
+          ${Store.configured() ? '' : '<p class="hint">La inscripción estará disponible cuando se configure la conexión.</p>'}
+        </form>
+      </details>`;
   }
 
   function init() {
-    if (new URLSearchParams(location.search).get('modo') === 'linterna') return;
     const root = document.getElementById('inscripciones-root');
     if (!root) return;
     root.innerHTML = template();
@@ -45,7 +47,7 @@
         nombre: value('vil-grupo'), representante: value('vil-representante'),
         integrantes: integrantes,
         carrera: value('vil-carrera'), ciclo: value('vil-ciclo'), cancion: value('vil-cancion'), categoria: value('vil-categoria')
-      }, false, function () {
+      }, true, function () {
         group.reset();
         UI.toast('Grupo inscrito en el orden de presentación.');
       });
@@ -53,5 +55,4 @@
   }
 
   window.CIYA_INSCRIPCIONES = { init };
-  init();
 })();

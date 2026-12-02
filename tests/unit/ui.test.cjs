@@ -181,14 +181,14 @@ test('initNav oculta pestañas de otros roles en asistente, recepción y modo lo
   const guest = loadShared();
   guest.ui.initNav('acceso');
   assert.deepEqual(Array.from(guest.roleLinksEl.innerHTML.matchAll(/data-nav="([^"]+)"/g), match => match[1]),
-    ['portal', 'qr', 'cronograma']);
+    ['portal', 'cronograma']);
   assert.doesNotMatch(guest.roleLinksEl.innerHTML, /index\.html/);
   assert.equal(guest.logoutBtn.hidden, true);
 
   guest.store.enterAsistente();
   guest.ui.initNav('portal');
   assert.match(guest.roleLinksEl.innerHTML, /portal\.html/);
-  assert.match(guest.roleLinksEl.innerHTML, /qr\.html/);
+  assert.doesNotMatch(guest.roleLinksEl.innerHTML, /qr\.html/);
   assert.doesNotMatch(guest.roleLinksEl.innerHTML, /recepcion\.html|escenario\.html|admin\.html/);
   assert.equal(guest.logoutBtn.hidden, true);
 
@@ -253,7 +253,23 @@ test('el panel separado de Canje valida el acceso con el rol de Recepción', asy
   assert.equal(await authorized.ui.requireAccount('canje', 'Canje de QR Dorados'), true);
   assert.match(authorized.network[0][0], /ciya_access$/);
   assert.deepEqual(JSON.parse(authorized.network[0][1].body), { panel: 'recepcion' });
-  assert.deepEqual(Array.from(authorized.ui.staffPanelsFor(['escenario', 'admin'])), ['escenario', 'admin']);
+  assert.deepEqual(Array.from(authorized.ui.staffPanelsFor(['escenario', 'admin'])), ['escenario', 'admin', 'rutaqr']);
+});
+
+test('Ruta Tecnológica QR se ofrece solo a Administración y verifica ese rol', async () => {
+  const anonymous = loadShared();
+  anonymous.ui.initNav('portal');
+  assert.doesNotMatch(anonymous.roleLinksEl.innerHTML, /qr\.html|Ruta Tecnológica QR/);
+
+  const authorized = loadShared({
+    storedSession: { access_token: 'token', expires_at: 4102444800 },
+    respond(url) {
+      return Response.json(url.endsWith('/ciya_my_roles') ? { roles: ['admin'] } : true);
+    }
+  });
+  assert.equal(await authorized.ui.requireAccount('rutaqr', 'Ruta Tecnológica QR'), true);
+  assert.deepEqual(JSON.parse(authorized.network[0][1].body), { panel: 'admin' });
+  assert.deepEqual(Array.from(authorized.ui.staffPanelsFor(['admin'])), ['admin', 'rutaqr']);
 });
 
 test('el panel de Deseos 2027 valida el acceso con su propio rol', async () => {
@@ -281,7 +297,7 @@ test('una sesión con varios roles vuelve al selector desde cualquier panel auto
     storedRoles: { email: 'organizacion@example.test', roles: ['recepcion', 'escenario', 'admin'], mode: 'staff' }
   });
 
-  for (const panel of ['recepcion', 'canje', 'escenario', 'admin']) {
+  for (const panel of ['recepcion', 'canje', 'escenario', 'admin', 'rutaqr']) {
     ui.initNav(panel);
     assert.match(roleLinksEl.innerHTML, /href="index\.html#acceso-panels"/);
     assert.match(roleLinksEl.innerHTML, /Volver a Sesión activa/);
@@ -302,7 +318,7 @@ test('las vistas públicas dirigen al selector a la cuenta con varios módulos',
   for (const page of ['portal', 'qr', 'cronograma']) {
     ui.initNav(page);
     assert.deepEqual(Array.from(roleLinksEl.innerHTML.matchAll(/data-nav="([^"]+)"/g), match => match[1]),
-      ['portal', 'qr', 'cronograma', 'sesion']);
+      ['portal', 'cronograma', 'sesion']);
     assert.equal(organizationAccess.hidden, true);
     assert.equal(logoutBtn.hidden, false);
   }
@@ -315,7 +331,7 @@ test('el acceso para invitados y asistentes queda en el pie de las vistas públi
     for (const page of ['portal', 'qr', 'cronograma']) {
       ui.initNav(page);
       assert.deepEqual(Array.from(roleLinksEl.innerHTML.matchAll(/data-nav="([^"]+)"/g), match => match[1]),
-        ['portal', 'qr', 'cronograma']);
+        ['portal', 'cronograma']);
       assert.equal(organizationAccess.hidden, false);
       assert.equal(logoutBtn.hidden, true);
     }
@@ -327,7 +343,7 @@ test('la navegación pública funciona sin sesión ni configuración de Supabase
   for (const page of ['portal', 'qr', 'cronograma']) {
     ui.initNav(page);
     assert.match(roleLinksEl.innerHTML, /portal\.html/);
-    assert.match(roleLinksEl.innerHTML, /qr\.html/);
+    assert.doesNotMatch(roleLinksEl.innerHTML, /qr\.html/);
     assert.match(roleLinksEl.innerHTML, /cronograma\.html/);
     assert.doesNotMatch(roleLinksEl.innerHTML, /recepcion\.html|escenario\.html|admin\.html/);
     assert.equal(organizationAccess.hidden, true);

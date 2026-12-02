@@ -36,7 +36,6 @@
 .portal-checkin fieldset > .btn { margin-top: .65rem; }
 #portal-wall-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 #muro > .section-head:not(:first-child) { margin-top: 1.25rem; }
-#wall-published blockquote { margin: 0; }
 .checkin-feedback { margin-top: .8rem; }
 #checkin-document[aria-invalid="true"] { border-color: var(--red); }
 #checkin-document[aria-invalid="true"] + .hint { color: var(--red); }
@@ -115,16 +114,21 @@
 .metric-grupos { border-bottom-color: var(--green); }
 .metric-grupos .feature-icon { background: var(--green-soft); color: var(--green); }
 
-.event-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.portal-activities-head { gap: .6rem 1rem; margin-bottom: .75rem; }
+.portal-schedule-link { min-height: 44px; gap: .45rem; white-space: nowrap; }
+.portal-schedule-link .material-symbols-outlined { font-size: 1.2rem; }
+
+.event-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
 .event-action {
   --rail: var(--primary-soft);
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "icon arrow" "copy copy";
+  align-content: start;
   align-items: center;
   min-width: 0;
-  min-height: 4.85rem;
-  gap: .6rem;
-  padding: .65rem .75rem;
+  gap: .65rem;
+  padding: .85rem 1rem;
   border: 1px solid var(--line);
   border-inline-start: 4px solid var(--rail);
   border-radius: var(--radius);
@@ -134,13 +138,15 @@
   text-decoration: none;
 }
 
-.event-action:hover { background: var(--bg-soft); }
-.event-action .feature-icon { width: 2.6rem; height: 2.6rem; }
-.event-action > .material-symbols-outlined { font-size: 1.02rem; color: var(--tint); }
-.event-action h3 { margin: 0 0 .15rem; font-size: .89rem; }
-.event-action p { margin: 0; color: var(--muted); font-size: .74rem; line-height: 1.42; }
-.lantern-link, .music-link { --rail: var(--red); }
-.lantern-link .feature-icon, .music-link .feature-icon { background: var(--red-soft); color: var(--danger-ink); }
+.event-action:hover { border-color: var(--rail); background: var(--bg-soft); }
+.event-action .feature-icon { grid-area: icon; width: 2.6rem; height: 2.6rem; }
+.event-action-copy { grid-area: copy; min-width: 0; }
+.event-action-arrow { grid-area: arrow; display: flex; color: var(--rail); }
+.event-action-arrow .material-symbols-outlined { font-size: 1.02rem; }
+.event-action h3 { margin: 0 0 .2rem; font-size: .95rem; }
+.event-action p { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.42; }
+.lantern-link { --rail: var(--red); }
+.lantern-link .feature-icon { background: var(--red-soft); color: var(--danger-ink); }
 .wishes-link { --rail: var(--green); }
 .wishes-link .feature-icon { background: var(--green-soft); color: var(--green); }
 .portal-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-top: 1rem; }
@@ -195,7 +201,7 @@
   .villancicos-lights span { animation: none; }
 }
 
-.villancicos-layout, .villancicos-criteria { max-width: 46rem; margin-inline: auto; }
+.villancicos-criteria { max-width: 46rem; margin-inline: auto; }
 .villancicos-criteria { margin-top: 1rem; }
 .villancicos-criteria summary { color: var(--primary); font-weight: 800; cursor: pointer; }
 .villancicos-criteria ul { display: grid; gap: .55rem; margin: .75rem 0 0; padding-inline-start: 1.2rem; }
@@ -207,4 +213,12 @@
   .portal-intro::before { width: 4.6rem; }
   .event-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .event-actions { grid-template-columns: minmax(0, 1fr); }
+  .event-action {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "icon copy arrow";
+    padding: .75rem;
+  }
+}
+@media (max-width: 420px) {
+  .portal-schedule-link { width: 100%; }
 }

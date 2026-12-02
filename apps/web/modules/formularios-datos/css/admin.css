@@ -1,14 +1,6 @@
-.gold-print-grid { margin-block: 1rem; }
-.gold-print-card { min-width: 0; text-align: center; }
-.gold-print-card .qr-svg { display: block; width: min(10rem, 100%); height: auto; margin-inline: auto; }
-
-.gold-reset-dialog {
-  width: min(26rem, calc(100% - 2rem));
-  background: var(--surface-gradient);
-  color: var(--text);
-}
-.gold-reset-dialog h2 { margin: 0 0 .5rem; }
-.gold-reset-dialog::backdrop { background: #061b2ac4; }
+#inscripciones-root { margin-bottom: 1rem; }
+.villancico-registration summary { color: var(--primary); font-weight: 800; cursor: pointer; }
+.villancico-registration form { margin-top: .85rem; }
 
 .villancico-scores { margin-top: 1rem; }
 .villancico-list { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }

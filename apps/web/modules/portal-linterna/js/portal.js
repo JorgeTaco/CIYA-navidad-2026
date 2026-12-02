@@ -4,6 +4,7 @@
   const Data = window.CIYA_DATA;
   const esc = UI.escapeHtml;
   const villancicos = Data.cronograma.find(function (actividad) { return actividad.id === 'villancicos'; });
+  const lanternSchedule = Data.cronograma.find(function (actividad) { return actividad.id === 'linterna'; });
   const linterna = { carrera: 'sistemas', frase: 'Feliz Navidad CIYA', brillo: 'med' };
   const brightnessLevels = ['min', 'med', 'max'];
   const lanternStyles = {
@@ -21,9 +22,8 @@
   ];
   const activities = [
     ['lantern-link', 'portal.html?modo=linterna#linterna', 'wb_twilight', 'Mar de Linternas', 'Ilumina el evento con el color de tu carrera.'],
-    ['route-link', 'qr.html', 'qr_code_scanner', 'Ruta Tecnológica QR', 'Explora los códigos del campus.'],
     ['wishes-link', 'portal.html?modo=buzon', 'mark_email_unread', 'Buzón Digital 2027', 'Comparte un deseo para el próximo año.'],
-    ['music-link', 'portal.html?modo=villancicos', 'music_note', 'Inscribirse a villancicos', 'Registra a tu grupo para participar en el concurso.']
+    ['music-link', 'portal.html?modo=villancicos', 'music_note', 'Concurso de Villancicos', 'Consulta el horario y los criterios del concurso.']
   ];
   const backArrowSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
   let lanternMatrix;
@@ -33,7 +33,7 @@
       <section class="section" id="muro" aria-labelledby="portal-wall-title">
         <div class="section-head"><h2 id="portal-wall-title">Muro de la Empatía</h2></div>
         <form class="card" id="portal-wall-form">
-          <p>Si ya te acreditaste, comparte tu mensaje. Aparecerá en el Muro cuando Recepción lo apruebe.</p>
+          <p>Si ya te acreditaste, puedes enviar tu mensaje para que lo revise el equipo de Recepción.</p>
           <p class="hint" id="portal-wall-availability" role="status" hidden></p>
           <fieldset id="portal-wall-fields">
             <div class="field">
@@ -52,8 +52,6 @@
           </fieldset>
           <p class="hint" id="portal-wall-status" role="status"></p>
         </form>
-        <div class="section-head"><h3>Mensajes publicados</h3></div>
-        <div class="grid auto" id="wall-published"></div>
       </section>`;
   }
 
@@ -160,18 +158,21 @@
       <section class="section lantern-section" id="linterna">
         <header class="lantern-heading">
           <span class="feature-icon">${UI.icon('lightbulb')}</span>
-          <div><${heading}>Mar de Linternas</${heading}><p>Acto central · 18:25 – 18:55</p></div>
+          <div><${heading}>Mar de Linternas</${heading}><p>Acto central · ${esc(lanternSchedule.hora)}</p></div>
         </header>
         <div class="lantern-layout">
           <div class="lantern-display">
             <div class="lantern-stage" id="lantern-stage" data-brightness="med">
               <div class="lantern-screen-header">
-                <span class="lantern-screen-label">Marquesina LED</span>
-                <button class="btn small lantern-exit" id="lantern-exit" hidden>Salir de pantalla completa</button>
+                <span class="lantern-screen-label">CIYA Navidad 2026</span>
+                <button class="btn small lantern-exit" id="lantern-exit" type="button" hidden>Salir de pantalla completa</button>
               </div>
-              <div class="lantern-board">
-                <canvas id="lantern-canvas" aria-hidden="true" hidden></canvas>
-                <p class="lantern-message" id="lantern-message">Feliz Navidad CIYA</p>
+              <div class="lantern-frame">
+                <div class="lantern-garland" aria-hidden="true">${'<span></span>'.repeat(13)}</div>
+                <div class="lantern-board">
+                  <canvas id="lantern-canvas" aria-hidden="true" hidden></canvas>
+                  <p class="lantern-message" id="lantern-message">Feliz Navidad CIYA</p>
+                </div>
               </div>
               <div class="lantern-bar">
                 <span class="lantern-meta" id="lantern-carrera">Sistemas y Software</span>
@@ -189,7 +190,13 @@
               </div>
             </div>
             <div class="lantern-controls">
-              <button class="btn primary" type="button" id="lantern-fullscreen">Pantalla completa</button>
+              <button class="btn primary" type="button" id="lantern-fullscreen">
+                <svg class="lantern-fullscreen-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>
+                </svg>
+                Pantalla completa
+              </button>
             </div>
             <p class="hint" id="lantern-offline-note" role="status">Si pierdes conexión, mantén abierta esta pestaña y evita recargarla.</p>
           </div>
@@ -392,22 +399,22 @@
       </section>
 
       <section class="section" aria-labelledby="event-activities-title">
-        <h2 id="event-activities-title">Actividades centrales</h2>
+        <div class="section-head portal-section-head portal-activities-head">
+          <h2 id="event-activities-title">Actividades centrales</h2>
+          <a class="btn primary portal-schedule-link" href="cronograma.html">
+            ${UI.icon('schedule')} Ver cronograma
+          </a>
+        </div>
         <div class="event-actions">
           ${activities.map(function ([className, href, symbol, title, description]) {
             return `<a class="event-action ${className}" href="${href}">
               <span class="feature-icon">${UI.icon(symbol)}</span>
-              <div><h3>${title}</h3><p>${description}</p></div>
-              ${UI.icon('arrow_forward_ios')}
+              <div class="event-action-copy"><h3>${title}</h3><p>${description}</p></div>
+              <span class="event-action-arrow">${UI.icon('arrow_forward_ios')}</span>
             </a>`;
           }).join('')}
         </div>
       </section>
-
-      <nav class="portal-shortcuts" aria-label="Accesos rápidos">
-        <a class="btn primary" href="cronograma.html">${UI.icon('schedule')} Cronograma</a>
-        <a class="btn accent" href="qr.html">${UI.icon('qr_code_scanner')} Explorar Ruta QR</a>
-      </nav>
 
       <section class="section card" id="registro">
         <h2>Registro para el Gran Sorteo</h2>
@@ -451,7 +458,6 @@
           <p><time datetime="${esc(Data.evento.fechaISO)}">${esc(Data.evento.fecha)}</time> · ${esc(villancicos.hora)}</p>
           <p>Hall Principal · Hasta 3 minutos por grupo</p>
         </header>
-        <div class="villancicos-layout" id="inscripciones-root"></div>
         <details class="card villancicos-criteria">
           <summary>Criterios de evaluación</summary>
           <ul>${Data.criteriosVillancicos.map(function (criterion) {
@@ -620,12 +626,6 @@
   }
 
   function render(state) {
-    const messages = state.wallApproved || [];
-    UI.renderWhenChanged('wall-published', messages, function (element) {
-      element.innerHTML = messages.map(function (message) {
-        return '<blockquote class="card wall-message-text">' + esc(message) + '</blockquote>';
-      }).join('') || '<p class="empty">Aún no hay mensajes aprobados.</p>';
-    });
     const status = document.getElementById('metrics-status');
     const online = Store.isRemote();
     if (status) {

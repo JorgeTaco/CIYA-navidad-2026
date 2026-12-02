@@ -1,12 +1,13 @@
 (function () {
   const UI = window.CIYA_UI;
   const Store = window.CIYA_STORE;
-  const Data = window.CIYA_DATA;
   const Sound = window.CIYA_SOUND;
   const QRCode = window.CIYA_QR_CODE;
+  const GoldAdmin = window.CIYA_QR_GOLD_ADMIN;
   const esc = UI.escapeHtml;
   const id = new URLSearchParams(location.search).get('id');
   let activeGold;
+  const backToPortal = '<a class="btn ghost" href="portal.html">Volver al portal</a>';
 
   function link(item) { return 'qr.html?id=' + encodeURIComponent(item.id); }
   function activityQr(href, label, hint) {
@@ -24,7 +25,7 @@
 
   function shell() {
     return `
-      <main class="container" id="ruta-index"></main>
+      <main class="container" id="ruta-index" hidden></main>
       <main class="container narrow" id="ruta-detalle" hidden></main>
       <nav class="container narrow route-shortcuts" aria-label="Actividades del evento">
         <a class="btn primary" href="portal.html?modo=linterna#linterna">Abrir Modo Linterna</a>
@@ -32,20 +33,20 @@
       </nav>`;
   }
 
-  function renderIndex() {
+  function renderIndex(catalog) {
     const target = document.getElementById('ruta-index');
     const detail = document.getElementById('ruta-detalle');
     target.hidden = false;
     detail.hidden = true;
-    document.title = 'CIYA Navidad 2026 | Ruta de Códigos QR';
+    document.title = 'Ruta Tecnológica QR | CIYA Navidad 2026';
     target.innerHTML = `
       <nav class="route-back" aria-label="Navegación de actividad">
         <a class="btn ghost" href="portal.html"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg> Volver al portal</a>
       </nav>
       <div class="event-hero route-hero">
         <span class="feature-icon">${UI.icon('qr_code_scanner')}</span>
-        <h1>Ruta de Códigos QR</h1>
-        <p>Explora los pasillos, las gradas y los laboratorios de CIYA. Hay tres QR Dorados ocultos en la facultad.</p>
+        <h1>Ruta Tecnológica QR</h1>
+        <p>Consulta las ubicaciones y prepara los códigos para colocar en la facultad.</p>
         <nav class="section-links" aria-label="Contenido de la ruta">
           <a href="#mensajes">Mensajes</a>
           <a href="#trivias">Trivias</a>
@@ -66,10 +67,7 @@
         <h2>Memes de la Ruta QR</h2>
         <div class="grid auto" id="lista-memes"></div>
       </section>
-      <section class="section card" id="dorados">
-        <h2>QR Dorados</h2>
-        <p>Escanea uno de los tres QR Dorados impresos en la facultad para ver tu código de canje. El primer estudiante que valide cada hallazgo en Recepción Solidaria gana tres boletos extra.</p>
-      </section>
+      ${GoldAdmin.template()}
       <section class="section card qr-sheet" id="zona-instagrameable">
         <h2>Zona Instagrameable · Buzón 2027</h2>
         <p>Imprime este código QR y colócalo junto al Rincón Instagrameable para enviar frases a «Compilando Deseos 2027».</p>
@@ -82,38 +80,70 @@
         <div class="row"><button class="btn" type="button" data-print-route>Imprimir códigos QR</button></div>
       </section>`;
 
-    document.getElementById('lista-mensajes').innerHTML = Data.mensajesQR.map(function (m) {
+    document.getElementById('lista-mensajes').innerHTML = catalog.mensajesQR.map(function (m) {
       return renderQrCard(m, m.ubicacion, m.titulo, 'Código QR para ' + m.titulo, 'Escanea con tu teléfono para abrir el mensaje');
     }).join('');
-    document.getElementById('lista-trivias').innerHTML = Data.trivias.map(function (t) {
+    document.getElementById('lista-trivias').innerHTML = catalog.trivias.map(function (t) {
       return renderQrCard(t, t.ubicacion, 'Trivia relámpago', 'Código QR para trivia en ' + t.ubicacion, 'Escanea con tu teléfono para responder la trivia');
     }).join('');
-    document.getElementById('lista-memes').innerHTML = Data.memes.map(function (m) {
+    document.getElementById('lista-memes').innerHTML = catalog.memes.map(function (m) {
       return renderQrCard(m, m.ubicacion || 'Meme', m.plantilla, 'Código QR para meme ' + m.plantilla, 'Escanea con tu teléfono para ver el meme');
     }).join('');
     target.querySelector('[data-print-route]').onclick = function () { window.print(); };
+    GoldAdmin.setup();
+    if (location.hash === '#dorados') document.getElementById('dorados').scrollIntoView();
   }
 
-  function renderDetail() {
-    const mensaje = Data.mensajesQR.find(function (m) { return m.id === id; });
-    const trivia = Data.trivias.find(function (t) { return t.id === id; });
-    const meme = Data.memes.find(function (m) { return m.id === id; });
+  async function renderCatalog() {
+    if (!await UI.requireAccount('rutaqr', 'Ruta Tecnológica QR') || activeGold !== null) return;
+    const target = document.getElementById('ruta-index');
+    document.getElementById('ruta-detalle').hidden = true;
+    target.hidden = false;
+    target.innerHTML = '<p class="card" role="status">Cargando los códigos QR…</p>';
+    try {
+      const catalog = await Store.qrRoute();
+      if (activeGold === null) renderIndex(catalog);
+    } catch (error) {
+      if (activeGold === null) {
+        target.innerHTML = '<p class="card" role="alert">No se pudo cargar la ruta. ' + esc(error.message) + '</p>';
+      }
+    }
+  }
+
+  async function renderDetail() {
     document.getElementById('ruta-index').hidden = true;
     const target = document.getElementById('ruta-detalle');
     target.hidden = false;
 
     if (/^dorado-[1-3]$/.test(id)) {
       target.innerHTML = '<article class="event-hero qr-story gold-view"><h1>QR Dorados</h1>' +
-        '<p>Escanea el QR Dorado impreso en la facultad para obtener el código de canje.</p>' +
-        '<a class="btn ghost" href="qr.html#dorados">Ver la Ruta QR</a></article>';
-    } else if (mensaje) {
-      target.innerHTML = '<article class="event-hero qr-story"><span class="kicker">' + esc(mensaje.ubicacion) + '</span>' +
-        '<h1>' + esc(mensaje.titulo) + '</h1><p class="qr-message">' + esc(mensaje.texto) + '</p>' +
-        '<a class="btn ghost" href="qr.html">Ver toda la ruta</a></article>';
-    } else if (trivia) {
-      target.innerHTML = '<article class="event-hero qr-story"><span class="kicker">' + esc(trivia.ubicacion) + ' · Trivia relámpago</span><h1>' + esc(trivia.pregunta) + '</h1>' +
-        '<div id="opciones"></div><div id="resultado-trivia" role="status"></div><a class="btn ghost" href="qr.html">Ver toda la ruta</a></article>';
-      document.getElementById('opciones').innerHTML = trivia.opciones.map(function (opcion, index) {
+        '<p>Escanea el QR Dorado impreso en la facultad para obtener el código de canje.</p>' + backToPortal + '</article>';
+      document.title = 'QR Dorados | CIYA Navidad 2026';
+      return;
+    }
+
+    target.innerHTML = '<p class="card" role="status">Cargando la actividad…</p>';
+    let activity;
+    try {
+      activity = await Store.qrActivity(id);
+    } catch {
+      if (activeGold === null) {
+        target.innerHTML = '<article class="event-hero qr-story"><h1>Actividad no disponible</h1>' +
+          '<p>Revisa tu conexión e intenta abrir el código de nuevo.</p>' + backToPortal + '</article>';
+      }
+      return;
+    }
+    if (activeGold !== null) return;
+
+    if (activity?.kind === 'mensaje') {
+      target.innerHTML = '<article class="event-hero qr-story"><span class="kicker">' + esc(activity.ubicacion) + '</span>' +
+        '<h1>' + esc(activity.titulo) + '</h1><p class="qr-message">' + esc(activity.texto) + '</p>' +
+        backToPortal + '</article>';
+    } else if (activity?.kind === 'trivia') {
+      target.innerHTML = '<article class="event-hero qr-story"><span class="kicker">' + esc(activity.ubicacion) +
+        ' · Trivia relámpago</span><h1>' + esc(activity.pregunta) + '</h1>' +
+        '<div id="opciones"></div><div id="resultado-trivia" role="status"></div>' + backToPortal + '</article>';
+      document.getElementById('opciones').innerHTML = activity.opciones.map(function (opcion, index) {
         return '<button class="btn trivia-option" aria-pressed="false" data-index="' + index + '"><span>' + String.fromCharCode(65 + index) + '</span>' + esc(opcion) + '</button>';
       }).join('');
       document.querySelectorAll('.trivia-option').forEach(function (button) {
@@ -123,25 +153,23 @@
             option.classList.remove('correct', 'wrong');
             option.setAttribute('aria-pressed', option === button);
           });
-          const correcta = index === trivia.correcta;
+          const correcta = index === activity.correcta;
           button.classList.add(correcta ? 'correct' : 'wrong');
-          document.getElementById('resultado-trivia').innerHTML = '<p><strong>' + (correcta ? 'Respuesta correcta. ' : 'Respuesta incorrecta. ') + '</strong>' + esc(correcta ? trivia.remate : 'La respuesta es ' + trivia.opciones[trivia.correcta] + '. ' + trivia.remate) + '</p>';
+          document.getElementById('resultado-trivia').innerHTML = '<p><strong>' + (correcta ? 'Respuesta correcta. ' : 'Respuesta incorrecta. ') + '</strong>' + esc(correcta ? activity.remate : 'La respuesta es ' + activity.opciones[activity.correcta] + '. ' + activity.remate) + '</p>';
           Sound.enable();
           if (correcta) Sound.success(); else Sound.beep();
         });
       });
-    } else if (meme) {
-      const imageHtml = meme.imagen
-        ? '<figure class="qr-meme-media"><img src="' + esc(meme.imagen) + '" alt="' + esc(meme.plantilla) + '"></figure>'
+    } else if (activity?.kind === 'meme') {
+      const imageHtml = activity.imagen
+        ? '<figure class="qr-meme-media"><img src="' + esc(activity.imagen) + '" alt="' + esc(activity.plantilla) + '"></figure>'
         : '';
-      target.innerHTML = '<article class="event-hero qr-story">' +
-        imageHtml +
-        '<a class="btn ghost" href="qr.html">Ver toda la ruta</a></article>';
+      target.innerHTML = '<article class="event-hero qr-story">' + imageHtml + backToPortal + '</article>';
     } else {
-      target.innerHTML = '<article class="event-hero qr-story"><h1>Código no encontrado</h1><a class="btn primary" href="qr.html">Volver a la ruta</a></article>';
+      target.innerHTML = '<article class="event-hero qr-story"><h1>Código no encontrado</h1>' + backToPortal + '</article>';
     }
     const heading = target.querySelector('h1');
-    document.title = (heading ? heading.textContent : (meme ? meme.plantilla : 'Ruta QR')) + ' | CIYA Navidad 2026';
+    document.title = (heading ? heading.textContent : (activity?.plantilla || 'Código QR')) + ' | CIYA Navidad 2026';
   }
 
   function renderGold(secret) {
@@ -161,7 +189,7 @@
           <p><strong>¿Qué debes hacer?</strong> Toma una captura de pantalla ahora mismo y preséntate en la Mesa de Recepción Solidaria mientras el registro siga abierto. El canje es válido únicamente para el primer estudiante que lo complete.</p>
         </div>
         <button class="btn" id="gold-refresh" type="button" hidden>Revisar disponibilidad</button>
-        <a class="btn ghost" href="qr.html#dorados">Ver la Ruta QR</a>
+        ${backToPortal}
       </article>`;
     document.title = 'QR Dorado | CIYA Navidad 2026';
 
@@ -221,9 +249,10 @@
     const secret = new URLSearchParams(location.hash.slice(1)).get('dorado');
     if (secret === activeGold) return;
     activeGold = secret;
+    UI.initNav(secret || id ? 'qr' : 'rutaqr');
     if (secret) renderGold(secret);
     else if (id) renderDetail();
-    else renderIndex();
+    else renderCatalog();
   }
 
   function mount() {
@@ -231,7 +260,6 @@
   }
 
   mount();
-  UI.initNav('qr');
   window.addEventListener('hashchange', renderRoute);
   renderRoute();
 })();
