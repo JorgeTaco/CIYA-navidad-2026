@@ -725,7 +725,7 @@
     const views = Array.from(controls.querySelectorAll('[data-career-view]'));
     const panels = Array.from(dialog.querySelectorAll('[data-career-panel]'));
     const attendeeHeaders = includeDetails ? ['Estudiante', 'Cédula', 'Ciclo', 'Acreditación'] : ['Estudiante'];
-    const donorHeaders = includeDetails ? ['Donante', 'Cédula', 'Juguetes', 'Fundas', 'Puntos'] : ['Donante', 'Juguetes', 'Fundas', 'Puntos'];
+    const donorHeaders = includeDetails ? ['Donante', 'Cédula', 'Juguetes', 'Fundas', 'Víveres', 'Puntos'] : ['Donante', 'Juguetes', 'Fundas', 'Víveres', 'Puntos'];
     let active;
 
     function showView(type) {
@@ -754,7 +754,7 @@
           '<p class="hint">Aportes registrados a favor de esta carrera.</p>' +
           table(donorHeaders, donors.map(function (person) {
             const details = includeDetails ? [person.cedula] : [];
-            return [person.nombre || 'Sin nombre registrado', ...details, person.juguetes, person.caramelos, person.puntos].map(escapeHtml);
+            return [person.nombre || 'Sin nombre registrado', ...details, person.juguetes, person.caramelos, person.viveres ?? 0, person.puntos].map(escapeHtml);
           }), true) : '<p class="empty">Aún no hay donantes para esta carrera.</p>';
         for (const button of views) {
           const isAttendees = button.dataset.careerView === 'attendees';

@@ -52,9 +52,9 @@
       <form class="card" id="form-donation" aria-labelledby="reception-title">
         ${UI.personLookupTemplate('don', { missing: '<button class="btn ghost" id="don-missing" type="button" hidden>Persona sin acreditar</button>' })}
         <fieldset class="reception-fields" id="don-fields" disabled hidden>
-          <p class="hint">Juguete funcional y completo o funda industrial sellada de al menos 200 g. Cada aporte debe llevar un mensaje de empatía.</p>
+          <p class="hint">Se reciben juguetes funcionales y completos, fundas de caramelos industriales selladas de al menos 200 g y víveres. Cada aporte debe llevar un mensaje de empatía.</p>
           <div class="form-row">
-            <div class="grow field"><label for="don-tipo">Tipo</label><select id="don-tipo"><option value="juguete">Juguete funcional</option><option value="caramelos">Funda de caramelos</option></select></div>
+            <div class="grow field"><label for="don-tipo">Tipo</label><select id="don-tipo"><option value="juguete">Juguete funcional</option><option value="caramelos">Funda de caramelos</option><option value="viveres">Víveres</option></select></div>
             <div class="grow field"><label for="don-cantidad">Cantidad</label><input id="don-cantidad" type="number" inputmode="numeric" min="1" max="1000" value="1" required></div>
           </div>
           <div class="field"><label for="don-carrera">Carrera beneficiada</label><select id="don-carrera" required><option value="">Selecciona una carrera</option>${selectOptions(Data.carreras)}</select></div>
