@@ -10,11 +10,12 @@ const portal = read('apps/web/modules/portal-linterna/js/portal.js');
 const store = read('apps/web/shared/js/store.js');
 const migration = read('supabase/migrations/0041_muro_buscar_acreditados.sql');
 
-test('el Muro busca asistentes acreditados en lugar de pedir la cédula a mano', () => {
+test('el Muro busca asistentes acreditados sin elegir un registro por adelantado', () => {
   assert.match(portal, /personLookupTemplate\('portal-wall-person'/);
   assert.match(portal, /searchPeople: Store\.searchWallPeople/);
   assert.match(portal, /Cédula o nombre del asistente acreditado/);
-  assert.match(portal, /lookup\.selectByDocument\(documentNumber\)/);
+  assert.doesNotMatch(portal, /prefill:|\.selectByDocument\(/);
+  assert.match(portal, /await Store\.action\('wall_submit',[^\n]+\n\s+lookup\.clearSelection\(\);/);
   assert.doesNotMatch(portal, /portal-wall-document/);
   assert.doesNotMatch(portal, /Usar mi cédula acreditada/);
   assert.match(store, /searchWallPeople: function \(term\)[\s\S]*?ciya_wall_people/);

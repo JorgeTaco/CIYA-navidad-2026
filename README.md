@@ -388,7 +388,7 @@ Cada estudiante completa su acreditación en [la portada del Portal](apps/web/po
 
 ### 3.2 Revisar mensajes del Muro
 
-1. Desde [el Muro del Portal](apps/web/portal.html#muro), escribe tu cédula o tu nombre en **Cédula o nombre del asistente acreditado** y elige tu registro entre las coincidencias; el campo se llena solo y no admite texto escrito a mano. Si te acreditaste en esta misma pestaña, tu registro queda seleccionado automáticamente. Luego envía un texto de hasta 140 caracteres. Solo aparecen personas ya acreditadas en Recepción (máximo 8 coincidencias).
+1. Desde [el Muro del Portal](apps/web/portal.html#muro), escribe tu cédula o tu nombre en **Cédula o nombre del asistente acreditado** y elige tu registro entre las coincidencias. Luego envía un texto de hasta 140 caracteres. El campo vuelve a quedar vacío después del envío. Solo aparecen personas ya acreditadas en Recepción (máximo 8 coincidencias).
 2. En **Recepción → Inicio → Mensajes pendientes de revisión**, aprueba o descarta cada texto. **Verificar y aprobar** asocia el mensaje a una acreditación después de comprobar la identidad y asigna un único boleto base.
 3. Para corregir un mensaje de un estudiante, búscalo por cédula o nombre. Envía la corrección a revisión. Al aprobar la versión nueva con identidad verificada, se guarda como el mensaje vigente.
 4. Pulsa **Descargar mensajes en Excel** para obtener todos los mensajes guardados y su estado de revisión. Recepción puede seguir aprobando mensajes sin boleto después del sellado.

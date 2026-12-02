@@ -63,12 +63,7 @@
     const availability = document.getElementById('portal-wall-availability');
     const feedback = document.getElementById('portal-wall-status');
     const updateCount = UI.bindCounter(message, document.getElementById('portal-wall-count'), 140);
-    const documentKey = 'ciya2026:wall:accredited-document';
-    let accreditedDocument = '';
-    try {
-      const remembered = sessionStorage.getItem(documentKey);
-      if (/^[0-9]{10}$/.test(remembered || '')) accreditedDocument = remembered;
-    } catch {}
+    try { sessionStorage.removeItem('ciya2026:wall:accredited-document'); } catch {}
     let selectedDocument = '';
     let submitting = false;
 
@@ -81,7 +76,6 @@
       renderIdentity: function (person) {
         return '<strong>' + esc(person.nombre || 'Asistente registrado') + '</strong><small>' + esc(person.cedula) + '</small>';
       },
-      prefill: accreditedDocument,
       resetFormOnChange: false,
       searchError: 'No se pudieron buscar asistentes acreditados. Revisa la conexión y vuelve a intentar.',
       onSelect: function (person, focus) {
@@ -94,13 +88,6 @@
         syncSubmit();
       }
     });
-
-    function rememberDocument(documentNumber) {
-      if (!/^[0-9]{10}$/.test(documentNumber || '')) return;
-      accreditedDocument = documentNumber;
-      try { sessionStorage.setItem(documentKey, documentNumber); } catch {}
-      lookup.selectByDocument(documentNumber);
-    }
 
     function renderAvailability(state) {
       const reason = !Store.configured() ? 'El envío requiere conexión con Supabase.' :
@@ -134,7 +121,7 @@
       feedback.textContent = 'Enviando mensaje…';
       try {
         await Store.action('wall_submit', { message: text, cedula: selectedDocument }, false);
-        rememberDocument(selectedDocument);
+        lookup.clearSelection();
         message.value = '';
         updateCount();
         feedback.textContent = 'Mensaje enviado. Quedó pendiente de revisión.';
@@ -147,7 +134,6 @@
       }
     });
     syncSubmit();
-    return rememberDocument;
   }
 
   function lanternTemplate(heading) {
@@ -281,7 +267,7 @@
       </section>`;
   }
 
-  function setupCheckin(rememberWallDocument) {
+  function setupCheckin() {
     const byId = function (id) { return document.getElementById(id); };
     const form = byId('form-checkin');
     const fields = byId('checkin-fields');
@@ -347,7 +333,6 @@
       feedback.textContent = 'Registrando tu acreditación…';
       try {
         await Store.action('public_checkin', payload, false);
-        rememberWallDocument(payload.cedula);
         form.reset();
         feedback.textContent = 'Tu acreditación quedó registrada. Revisa tu correo para ver el comprobante. Envía tu mensaje desde el Muro de la Empatía y confírmalo en Recepción para obtener el boleto base.';
       } catch (error) {
@@ -622,7 +607,8 @@
       return '<p><strong>' + esc(c.nombre) + '</strong><br><small>' + esc(c.detalle) + '</small></p>';
     }).join('');
     UI.bindCareerRecords(document.getElementById('ranking-portal'), { load: Store.publicCareerRecords });
-    setupCheckin(setupPublicWall());
+    setupPublicWall();
+    setupCheckin();
   }
 
   function render(state) {
