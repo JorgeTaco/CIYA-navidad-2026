@@ -76,12 +76,6 @@
         ${activityQr('portal.html?modo=buzon', 'Código QR del Buzón 2027', 'Escanea con tu teléfono para abrir el buzón')}
         <a class="btn" href="portal.html?modo=buzon">Abrir el buzón</a>
       </section>
-      <section class="section card qr-sheet" id="qr-linterna">
-        <h2>Mar de Linternas</h2>
-        <p>Escanea el QR y elige tu carrera y un mensaje para el encendido.</p>
-        ${activityQr('portal.html?modo=linterna#linterna', 'Código QR del Mar de Linternas')}
-        <a class="btn" href="portal.html?modo=linterna#linterna">Abrir Modo Linterna</a>
-      </section>
       <section class="section card">
         <h2>Impresión de la ruta</h2>
         <p class="muted">Cada código QR ocupa una hoja A4.</p>

@@ -11,12 +11,15 @@ const ui = read('apps/web/shared/js/ui.js');
 const page = read('apps/web/deseos.html');
 const migration = read('supabase/migrations/0040_rol_deseos_buzon.sql');
 
-test('Administración ya no contiene la curaduría del Buzón', () => {
+test('Administración usa la consulta compartida del Buzón', () => {
+  assert.match(admin, /Wishes\.sectionTemplate\(\)/);
+  assert.match(admin, /Wishes\.setup\(\)/);
   assert.doesNotMatch(admin, /setupWishReview\(\)/);
   assert.doesNotMatch(admin, /exportDeseos/);
   assert.doesNotMatch(admin, /lista-deseos/);
   assert.doesNotMatch(admin, /data-wish-filter/);
   assert.doesNotMatch(admin, /discard-wish-dialog/);
+  assert.match(deseos, /if \(!canModerate\) return;[\s\S]*?setupDiscardDialog\(\)/);
 });
 
 test('El panel de Deseos tiene su propio módulo y se abre con su rol', () => {

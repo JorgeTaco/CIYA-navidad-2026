@@ -12,7 +12,6 @@
   const stageTabs = [
     { id: 'villancicos', label: 'Villancicos' },
     { id: 'ranking', label: 'Ranking' },
-    { id: 'deseos', label: 'Deseos 2027' },
     { id: 'encendido', label: 'Encendido 5 en 1' },
     { id: 'ruleta', label: 'Gran Ruleta' },
     { id: 'respaldo', label: 'Respaldo local' }
@@ -35,7 +34,6 @@
   const aplauso = {
     value: 0, db: null, phase: 0, request: null, stream: null, context: null, analyser: null, spectrum: null, frame: null
   };
-  const rotacion = { timer: null, index: 0 };
   const draws = { recepcion: null, manual: null };
   const prizeDrafts = { recepcion: '', manual: '' };
   const drawPreferenceKey = 'ciya2026:ruleta:fuente';
@@ -107,13 +105,6 @@
               <p class="hint">Puntuación: juguete 5 pts, funda de caramelos 2 pts. Desempate: juguetes operativos y donantes únicos.</p>
             </section>
 
-            <section class="card tab-panel" id="panel-deseos" data-panel="deseos" role="tabpanel" aria-labelledby="tab-deseos" hidden>
-              <h2>Frases aprobadas</h2>
-              <p class="muted">Al iniciar la rotación, se muestra una frase nueva cada 8 segundos.</p>
-              <div class="row"><button class="btn small" id="deseos-play">Iniciar rotación</button><button class="btn small ghost" id="deseos-stop">Detener</button></div>
-              <div id="deseos-lista" style="margin-top:1rem"></div>
-            </section>
-
             <section class="card tab-panel" id="panel-encendido" data-panel="encendido" role="tabpanel" aria-labelledby="tab-encendido" hidden>
               <div id="encendido-root"></div>
             </section>
@@ -180,11 +171,6 @@
   function mount() {
     document.getElementById('escenario-root').innerHTML = template();
     Ignite.mount();
-  }
-
-  function wishes() {
-    const official = localMode ? draws.recepcion : null;
-    return official ? (official.snapshot.wishes || []) : Store.get().deseos.filter(function (wish) { return wish.aprobado; });
   }
 
   function ranking() {
@@ -351,29 +337,6 @@
     renderApplauseMeter(screen, group?.id);
   }
 
-  function renderProjectedWish(screen) {
-    const approved = wishes();
-    const wish = approved[rotacion.index % Math.max(1, approved.length)];
-    const quote = wish ? '“' + (wish.frase ?? '') + '”' : 'Esperando frases aprobadas';
-    const author = wish ? [wish.nombre, wish.rol, wish.carrera].join(' · ') : 'La curaduría aprobará las frases enviadas';
-    const previous = screen.querySelector('.stage-wish');
-    if (previous?.firstElementChild.textContent === quote && previous.lastElementChild.textContent === author) return;
-
-    const block = document.createElement('div');
-    block.className = 'stage-wish';
-    block.toggleAttribute('data-wish', Boolean(wish));
-    if (wish && previous?.hasAttribute('data-wish')) block.classList.add('stage-wish-enter');
-    block.innerHTML = '<p class="stage-quote"></p><p class="stage-wish-author"></p>';
-    block.firstElementChild.textContent = quote;
-    block.lastElementChild.textContent = author;
-    if (previous) {
-      previous.replaceWith(block);
-    } else {
-      screen.innerHTML = projectHeading('Compilando', 'Deseos 2027', 'mark_email_unread') + bow;
-      screen.append(block);
-    }
-  }
-
   function renderStage() {
     const projection = document.getElementById('stage-screen');
     if (!projection) return;
@@ -393,8 +356,6 @@
             '<div class="bar"><span style="width:' + Math.round((r.puntos / max) * 100) + '%;--bar-color:' + Store.carrera(r.id).color +
             '"></span></div><small>' + r.juguetes + ' juguetes · ' + r.caramelos + ' fundas · ' + r.total + ' artículos</small></div>';
         }).join('') + (rows.length ? '' : '<p class="muted">Marcador aún no disponible.</p>') + '</div>';
-    } else if (activeTab === 'deseos') {
-      renderProjectedWish(screen);
     } else if (activeTab === 'encendido') {
       const estado = Ignite.status();
       const cerrado = !estado.running && estado.step >= 0;
@@ -559,23 +520,6 @@
       stopMic();
       UI.toast('No se pudo activar el micrófono: ' + error.message, 'bad');
     }
-  }
-
-  function startRotation() {
-    const aprobados = wishes();
-    if (!aprobados.length) return UI.toast('No hay frases aprobadas todavía', 'bad');
-    if (rotacion.timer) clearInterval(rotacion.timer);
-    rotacion.index = 0;
-    renderStage();
-    rotacion.timer = setInterval(function () {
-      rotacion.index += 1;
-      renderStage();
-    }, 8000);
-  }
-
-  function stopRotation() {
-    clearInterval(rotacion.timer);
-    rotacion.timer = null;
   }
 
   function updateDraw() {
@@ -986,9 +930,6 @@
     }));
 
     UI.renderRanking('ranking-detalle', ranking());
-    document.getElementById('deseos-lista').innerHTML = wishes().map(function (wish) {
-      return '<blockquote>“' + esc(wish.frase) + '” — ' + esc(wish.nombre) + '</blockquote>';
-    }).join('') || '<p class="empty">Sin frases aprobadas.</p>';
     renderRuleta();
     Ignite.renderSequence();
     renderStage();
@@ -1081,8 +1022,6 @@
         function () { UI.toast('Puntaje guardado.'); });
     });
 
-    document.getElementById('deseos-play').addEventListener('click', startRotation);
-    document.getElementById('deseos-stop').addEventListener('click', stopRotation);
     Ignite.setup();
     document.addEventListener('fullscreenchange', function () {
       if (activeTab === 'ruleta') renderStage();

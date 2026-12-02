@@ -49,7 +49,7 @@
       label: 'Deseos 2027',
       shortLabel: 'Deseos',
       href: 'deseos.html',
-      symbol: 'auto_stories',
+      symbol: 'mark_email_unread',
       actor: 'Curaduría del Buzón (persona designada)',
       requiredRole: 'deseos',
       description: 'Aprobación, descarte y exportación de los mensajes del Buzón “Compilando Deseos 2027”.'

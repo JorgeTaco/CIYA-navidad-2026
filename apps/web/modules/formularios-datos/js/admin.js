@@ -4,6 +4,7 @@
   const Data = window.CIYA_DATA;
   const QRCode = window.CIYA_QR_CODE;
   const XLSX = window.CIYA_XLSX;
+  const Wishes = window.CIYA_DESIOS;
   const esc = UI.escapeHtml;
   const goldTestResetUi = window.CIYA_CONFIG.goldTestResetUi === true;
 
@@ -11,6 +12,7 @@
     return `
       <div class="section-head">
         <div><span class="kicker">Docentes organizadores y Asociación Estudiantil</span><h1>Curaduría y Evaluación</h1></div>
+        <a class="btn small ghost" id="admin-mensajes" href="#buzon-registrados" hidden>Mensajes del Buzón</a>
       </div>
       <div id="locked" hidden><p class="empty">Esta vista privada requiere una cuenta de administración.</p></div>
       <div id="panel" hidden>
@@ -50,6 +52,7 @@
             <div class="villancico-dialog-body" id="villancico-dialog-body"></div>
           </dialog>
         </section>
+        ${Wishes.sectionTemplate()}
         <section class="section card" id="admin-gold">
           <h2 id="admin-gold-title" tabindex="-1">Impresión privada de los QR Dorados</h2>
           <p>Imprime los tres QR oficiales, uno por hoja A4, para colocarlos en la facultad. El primer escaneo reserva el código de canje. Mantén privado este listado.</p>
@@ -288,6 +291,7 @@
     if (goldTestResetUi) setupGoldTestReset();
 
     document.getElementById('export-inscritos').addEventListener('click', exportVillancicos);
+    Wishes.setup();
     Store.subscribe(render);
   }
 
@@ -420,6 +424,7 @@
       return;
     }
     document.getElementById('panel').hidden = false;
+    document.getElementById('admin-mensajes').hidden = false;
     await Store.init('admin');
     setup();
   }

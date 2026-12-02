@@ -11,11 +11,11 @@ ENTRY_POINTS = {
     "index.html": ("modules/formularios-datos/js/acceso.js",),
     "admin.html": (
         "modules/portal-linterna/js/qr-code.js", "modules/formularios-datos/js/xlsx.js",
-        "modules/formularios-datos/js/admin.js",
+        "modules/formularios-datos/js/deseos.js", "modules/formularios-datos/js/admin.js",
     ),
     "recepcion.html": ("modules/formularios-datos/js/recepcion.js",),
     "canje.html": ("modules/formularios-datos/js/recepcion.js",),
-    "deseos.html": ("modules/formularios-datos/js/deseos.js",),
+    "deseos.html": ("modules/formularios-datos/js/xlsx.js", "modules/formularios-datos/js/deseos.js"),
     "escenario.html": (
         "shared/js/sound.js", "modules/pantalla-gigante/js/draw.js", "modules/pantalla-gigante/js/ruleta.js",
         "modules/pantalla-gigante/js/encendido.js", "modules/pantalla-gigante/js/escenario.js",

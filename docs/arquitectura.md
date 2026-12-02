@@ -31,7 +31,7 @@ o nombre; `ciya_wall_submit` sigue validando la cédula en el servidor.
 | Pública | Marcador de las cinco carreras, totales de participación, estado del cierre y deseos aprobados. |
 | Recepción | Hasta 30 registros recientes de acreditación y donación por lista, estado de los QR Dorados y de los últimos 100 comprobantes. |
 | Escenario | Grupos, evaluaciones, deseos aprobados y respaldo sellado con los boletos elegibles. |
-| Administración | Grupos, evaluaciones y enlaces privados de los QR Dorados. Ya no recibe deseos pendientes. |
+| Administración | Grupos, evaluaciones, enlaces privados de los QR Dorados y mensajes del Buzón para consulta y descarga. |
 | Deseos 2027 | Todos los deseos del Buzón para aprobar, descartar y exportar. |
 
 ## Cola de comprobantes
@@ -77,7 +77,7 @@ datos lo entrega.
   `CIYA_INSCRIPCIONES.init()` y `CIYA_BUZON.init()` colocan sus formularios.
 - `CIYA_RECEPCION.mount()`, `CIYA_ADMIN.mount()` y `CIYA_DESIOS.mount()` renderizan
   sus paneles antes de pedir cuenta y suscribirse al store. El panel de deseos
-  usa `ciya_read('deseos')`, mientras Administración sigue leyendo `ciya_read('admin')`.
+  usa `ciya_read('deseos')` para la curaduría. La sección de consulta en Administración usa `ciya_read('admin')`. Ambas vistas agrupan los mensajes por carrera y generan Excel con `xlsx.js`.
 - `CIYA_IGNITE.mount()` dibuja los controles de cuenta en `#encendido-root`,
   que `CIYA_STAGE.mount()` crea dentro del panel “Encendido 5 en 1”.
   `CIYA_IGNITE.setup()` configura el botón y la barra espaciadora.
@@ -98,8 +98,7 @@ estos requisitos y las dependencias de los puntos de montaje.
   `portal.js` se carga antes que `inscripciones.js` y `buzon.js`, para que
   `CIYA_PORTAL.mount()` cree `#inscripciones-root` y `#buzon-root` antes de que
   los formularios busquen esos contenedores.
-- `deseos.html`: `deseos.css` y `deseos.js` propios; comparte solo `config.js`,
-  `data.js`, `store.js` y `ui.js` con el resto de los paneles.
+- `deseos.html` y `admin.html` cargan `xlsx.js` antes de `deseos.js` y usan `deseos.css` para la lista por carrera.
 - `escenario.html`: `encendido.js` antes que `escenario.js`, para que exista
   `CIYA_IGNITE` cuando `CIYA_STAGE.mount()` llame a `CIYA_IGNITE.mount()` y luego
   a `CIYA_IGNITE.setup()`.

@@ -1,36 +1,44 @@
 (function () {
   const UI = window.CIYA_UI;
   const Store = window.CIYA_STORE;
+  const Data = window.CIYA_DATA;
+  const XLSX = window.CIYA_XLSX;
   const esc = UI.escapeHtml;
-  let wishFilter = 'pending';
+  const canModerate = Boolean(document.getElementById('deseos-root'));
+  const careerNames = new Map(Data.carreras.flatMap(function (career) {
+    return [[career.id, career.nombre], [searchText(career.nombre), career.nombre]];
+  }));
+  let wishFilter = canModerate ? 'pending' : 'all';
   let wishQuery = '';
 
-  function template() {
+  function sectionTemplate() {
     return `
-      <div class="section-head">
-        <div><span class="kicker">Curaduría del Buzón</span><h1>Compilando Deseos 2027</h1></div>
-      </div>
-      <div id="locked" hidden><p class="empty">Esta vista privada requiere una cuenta de curaduría del Buzón.</p></div>
-      <div id="panel" hidden>
-        <section class="section">
-          <div class="section-head"><div><h2 id="deseos-wishes-title" tabindex="-1">Buzón “Compilando Deseos 2027”</h2><p class="muted">Revisa, aprueba o descarta las frases. Las aprobadas podrán proyectarse en la chocolatada y exportarse para redes de CIYA en enero.</p></div>
-            <div class="row"><button class="btn small" id="export-aprobados">Exportar aprobados CSV</button><button class="btn small ghost" id="export-todos">Exportar todos CSV</button></div>
+      <section class="section" id="buzon-registrados" aria-labelledby="deseos-wishes-title">
+        <div class="section-head">
+          <div>
+            <h2 id="deseos-wishes-title" tabindex="-1">${canModerate ? 'Buzón “Compilando Deseos 2027”' : 'Mensajes del Buzón 2027'}</h2>
+            ${canModerate ? '<p class="muted">Las frases aprobadas se publican en el Buzón del Portal.</p>' : ''}
           </div>
-          <div class="card">
-            <div class="wish-filters">
-              <div class="chips" role="group" aria-label="Filtrar deseos por estado">
-                <button class="chip active" type="button" data-wish-filter="pending" aria-pressed="true">Pendientes (0)</button>
-                <button class="chip" type="button" data-wish-filter="approved" aria-pressed="false">Aprobados</button>
-                <button class="chip" type="button" data-wish-filter="all" aria-pressed="false">Todos</button>
-              </div>
-              <div class="wish-search">
-                <label for="wish-search">Buscar por nombre o frase</label>
-                <input id="wish-search" type="search">
-              </div>
+          <div class="row">
+            <button class="btn primary small" type="button" id="export-todos" disabled>Descargar todos en Excel</button>
+            <button class="btn small ghost" type="button" id="export-aprobados" disabled>Descargar aprobados en Excel</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="wish-filters">
+            <div class="chips" role="group" aria-label="Filtrar deseos por estado">
+              <button class="chip${wishFilter === 'pending' ? ' active' : ''}" type="button" data-wish-filter="pending" aria-pressed="${wishFilter === 'pending'}">Pendientes (0)</button>
+              <button class="chip" type="button" data-wish-filter="approved" aria-pressed="false">Aprobados</button>
+              <button class="chip${wishFilter === 'all' ? ' active' : ''}" type="button" data-wish-filter="all" aria-pressed="${wishFilter === 'all'}">Todos</button>
             </div>
-            <div id="lista-deseos"></div>
+            <div class="wish-search">
+              <label for="wish-search">Buscar por nombre o frase</label>
+              <input id="wish-search" type="search">
+            </div>
           </div>
-          <dialog class="card discard-wish-dialog" id="discard-wish-dialog" aria-labelledby="discard-wish-title" aria-describedby="discard-wish-question">
+          <div id="lista-deseos"></div>
+        </div>
+        ${canModerate ? `<dialog class="card discard-wish-dialog" id="discard-wish-dialog" aria-labelledby="discard-wish-title" aria-describedby="discard-wish-question">
             <h2 id="discard-wish-title">Descartar mensaje</h2>
             <p id="discard-wish-question">¿Estás seguro de que deseas descartar este mensaje?</p>
             <p class="pin-error" id="discard-wish-error" role="alert" hidden></p>
@@ -38,21 +46,40 @@
               <button class="btn ghost" id="discard-wish-cancel" type="button" autofocus>Cancelar</button>
               <button class="btn danger" id="discard-wish-confirm" type="button">Descartar mensaje</button>
             </div>
-          </dialog>
-        </section>
-      </div>`;
+        </dialog>` : ''}
+      </section>`;
   }
 
   function mount() {
-    document.getElementById('deseos-root').innerHTML = template();
+    document.getElementById('deseos-root').innerHTML = `
+      <div class="section-head">
+        <div><span class="kicker">Curaduría del Buzón</span><h1>Compilando Deseos 2027</h1></div>
+      </div>
+      <div id="locked" hidden><p class="empty">Esta vista privada requiere una cuenta de curaduría del Buzón.</p></div>
+      <div id="panel" hidden>${sectionTemplate()}</div>`;
+  }
+
+  function groupWishes(wishes) {
+    const groups = new Map(Data.carreras.map(function (career) { return [career.nombre, []]; }));
+    for (const wish of wishes.slice().reverse()) {
+      const rawArea = String(wish.carrera ?? '').trim();
+      const area = careerNames.get(searchText(rawArea)) || rawArea || 'Sin carrera o área';
+      if (!groups.has(area)) groups.set(area, []);
+      groups.get(area).push(wish);
+    }
+    return Array.from(groups).filter(function ([, group]) { return group.length > 0; });
   }
 
   function exportDeseos(onlyApproved) {
-    const rows = [['Nombre', 'Rol', 'Carrera/Área', 'Frase', 'Estado', 'Fecha']];
-    Store.get().deseos.filter(function (d) { return !onlyApproved || d.aprobado; }).forEach(function (d) {
-      rows.push([d.nombre, d.rol, d.carrera, d.frase, d.aprobado ? 'Aprobado' : 'Pendiente', UI.dateTime(d.creado)]);
-    });
-    UI.download(onlyApproved ? 'ciya2026-deseos-aprobados.csv' : 'ciya2026-deseos-todos.csv', UI.csv(rows), 'text/csv;charset=utf-8');
+    const wishes = Store.get().deseos.filter(function (wish) { return !onlyApproved || wish.aprobado; });
+    const rows = [['Carrera / Área', 'Nombre', 'Rol', 'Frase', 'Estado', 'Fecha']];
+    for (const [area, group] of groupWishes(wishes)) {
+      for (const wish of group) {
+        rows.push([area, wish.nombre, wish.rol, wish.frase, wish.aprobado ? 'Aprobado' : 'Pendiente', UI.dateTime(wish.creado)]);
+      }
+    }
+    const filename = onlyApproved ? 'ciya2026-deseos-aprobados.xlsx' : 'ciya2026-deseos-todos.xlsx';
+    UI.download(filename, XLSX.workbook(rows, [29, 32, 16, 64, 16, 22], 'Deseos 2027'), XLSX.mime);
   }
 
   function findWishAction(list, wishId, action) {
@@ -134,6 +161,7 @@
       wishQuery = searchText(event.target.value);
       renderWishReview(Store.get().deseos);
     });
+    if (!canModerate) return;
     setupDiscardDialog();
     document.getElementById('lista-deseos').addEventListener('click', function (event) {
       const button = event.target.closest('[data-moderate="approve"]');
@@ -175,12 +203,24 @@
     const focused = list.contains(document.activeElement) ? document.activeElement : null;
     const top = focused?.getBoundingClientRect().top;
     const scroll = list.scrollTop;
-    list.innerHTML = wishes.length ? wishes.slice().reverse().map(function (d) {
-      return '<div class="timeline-step" style="align-items:flex-start"><div class="grow"><strong>' + esc(d.nombre) + '</strong> <span class="badge">' + esc(d.rol) + '</span> ' +
-        '<span class="badge">' + esc(d.carrera) + '</span> <span class="badge ' + (d.aprobado ? 'ok' : 'warn') + '">' + (d.aprobado ? 'Aprobado' : 'Pendiente') + '</span>' +
-        '<p style="margin:0.4rem 0 0">“' + esc(d.frase) + '”</p><small>' + esc(UI.dateTime(d.creado)) + '</small></div>' +
-        '<div class="row">' + (d.aprobado ? '' : '<button class="btn small" type="button" data-moderate="approve" data-id="' + esc(d.id) + '">Aprobar</button>') +
-        '<button class="btn small danger" type="button" data-moderate="discard" data-id="' + esc(d.id) + '">Descartar</button></div></div>';
+    list.innerHTML = wishes.length ? groupWishes(wishes).map(function ([area, group]) {
+      return `<section class="wish-group"><div class="row">
+        <h3>${esc(area)}</h3><span class="muted">${group.length} ${group.length === 1 ? 'mensaje' : 'mensajes'}</span>
+      </div>${group.map(function (wish) {
+        return `<article class="timeline-step wish-entry">
+          <div class="grow">
+            <strong>${esc(wish.nombre)}</strong>
+            <span class="badge">${esc(wish.rol)}</span>
+            <span class="badge ${wish.aprobado ? 'ok' : 'warn'}">${wish.aprobado ? 'Aprobado' : 'Pendiente'}</span>
+            <p class="wish-message">“${esc(wish.frase)}”</p>
+            <small>${esc(UI.dateTime(wish.creado))}</small>
+          </div>
+          ${canModerate ? `<div class="row">
+            ${wish.aprobado ? '' : '<button class="btn small" type="button" data-moderate="approve" data-id="' + esc(wish.id) + '">Aprobar</button>'}
+            <button class="btn small danger" type="button" data-moderate="discard" data-id="${esc(wish.id)}">Descartar</button>
+          </div>` : ''}
+        </article>`;
+      }).join('')}</section>`;
     }).join('') : '<p class="empty">' + esc(emptyMessage) + '</p>';
 
     list.scrollTop = scroll;
@@ -194,7 +234,10 @@
   }
 
   function render(state) {
-    renderWishReview(state.deseos || []);
+    const wishes = state.deseos || [];
+    document.getElementById('export-todos').disabled = wishes.length === 0;
+    document.getElementById('export-aprobados').disabled = !wishes.some(function (wish) { return wish.aprobado; });
+    renderWishReview(wishes);
   }
 
   async function init() {
@@ -214,6 +257,6 @@
     setup();
   }
 
-  window.CIYA_DESIOS = { mount, init };
-  init();
+  window.CIYA_DESIOS = { mount, init, sectionTemplate, setup };
+  if (canModerate) init();
 })();

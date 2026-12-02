@@ -28,7 +28,7 @@
           <p class="hint character-counter" id="des-frase-counter"></p>
         </div>
         <button class="btn primary wide" type="submit" disabled>Enviar al buzón</button>
-        <p class="hint">Las frases quedan pendientes de aprobación y podrán proyectarse durante la chocolatada final.</p>
+        <p class="hint">Las frases quedan pendientes de revisión. Las aprobadas se publican en este Buzón.</p>
       </form>`;
   }
 

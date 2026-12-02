@@ -1,5 +1,11 @@
 .wish-filters { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
 .wish-search { flex: 1 1 13rem; max-width: 23rem; }
+.wish-group + .wish-group { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.wish-group > .row { margin-bottom: .4rem; }
+.wish-group h3 { margin: 0; }
+.wish-group > .row .muted { font-size: .8rem; }
+.timeline-step.wish-entry { align-items: flex-start; }
+.wish-message { margin: .35rem 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 
 .discard-wish-dialog {
   width: min(26rem, calc(100% - 2rem));

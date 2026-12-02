@@ -86,7 +86,8 @@ test('qr.js renderiza código QR en cada tarjeta de mensajes navideños y muestr
 
   const index = elements.get('ruta-index').innerHTML;
   assert.match(index, /QR Dorados impresos en la facultad/);
-  assert.match(index, /aria-label="Código QR del Mar de Linternas"/);
+  assert.doesNotMatch(index, /qr-linterna|Código QR del Mar de Linternas/);
+  assert.match(elements.get('qr-root').innerHTML, /href="portal\.html\?modo=linterna#linterna">Abrir Modo Linterna/);
   assert.match(index, /aria-label="Código QR del Buzón 2027"/);
   assert.doesNotMatch(index, /CIYA-ORO-0[1-3]|lista-dorados|reset-dorados/);
   assert.doesNotMatch(index.match(/<section[^>]+id="dorados">[\s\S]*?<\/section>/)[0], /<svg|de prueba/i);
