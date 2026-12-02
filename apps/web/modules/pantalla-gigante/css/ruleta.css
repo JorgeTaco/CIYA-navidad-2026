@@ -22,14 +22,6 @@
 .wheel-participants .badge { font-size: .9rem; white-space: nowrap; }
 .wheel-participants .btn { font-size: .9rem; }
 #ruleta-recepcion { margin-bottom: .65rem; }
-.stage-reception-closure {
-  margin-block: .65rem;
-  padding: .75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg-soft);
-}
-.stage-reception-closure h3 { margin: 0; font-size: 1rem; }
 .stage-reception-closure .btn { min-height: 44px; }
 
 .stage-wide-panel { margin-top: 1rem; }

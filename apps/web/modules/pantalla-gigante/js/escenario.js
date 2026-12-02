@@ -13,7 +13,7 @@
     { id: 'villancicos', label: 'Villancicos', panels: 'panel-villancicos panel-villancicos-calificaciones' },
     { id: 'ranking', label: 'Copa Solidaria' },
     { id: 'encendido', label: 'Encendido 5 en 1' },
-    { id: 'ruleta', label: 'Gran Ruleta' },
+    { id: 'ruleta', label: 'Gran Ruleta', panels: 'panel-ruleta' + (localMode ? '' : ' panel-ruleta-cierre') + ' panel-ruleta-tabla' },
     { id: 'respaldo', label: 'Respaldo local' }
   ];
   const holly = '<svg class="stage-holly" viewBox="0 0 60 60" aria-hidden="true">' +
@@ -91,7 +91,14 @@
             <section class="card tab-panel" id="panel-villancicos" data-panel="villancicos" role="tabpanel" aria-labelledby="tab-villancicos">
               <h2>Gestor de Villancicos</h2>
               <div class="field"><label for="vil-grupo-activo">Grupo en escenario</label><select id="vil-grupo-activo"></select></div>
-              <div class="row"><button class="btn primary" id="cronometro-start">Iniciar 3:00</button><button class="btn" id="cronometro-pause">Pausar</button><button class="btn ghost" id="cronometro-reset">Reiniciar</button></div>
+              <section class="stage-timer-controls" aria-labelledby="stage-timer-title">
+                <h3 id="stage-timer-title">Cronómetro</h3>
+                <div class="stage-timer-actions">
+                  <button type="button" class="btn primary" id="cronometro-start">Iniciar 3:00</button>
+                  <button type="button" class="btn" id="cronometro-pause">Pausar</button>
+                  <button type="button" class="btn ghost" id="cronometro-reset">Reiniciar</button>
+                </div>
+              </section>
               <h3 style="margin-top:1.2rem">Aplausómetro</h3>
               <p class="muted" id="mic-estado">Activa el micrófono para medir el aplauso o usa el control manual.</p>
               <div class="row"><button class="btn small" id="mic-start">Activar micrófono</button><button class="btn small ghost" id="mic-stop">Detener</button></div>
@@ -127,13 +134,7 @@
               </div>
               <div id="ruleta-recepcion">
                 <p class="hint" id="ruleta-recepcion-ayuda" role="status"></p>
-                ${localMode ? '<button type="button" class="btn ghost small" id="ruleta-abrir-respaldo">Ir a cargar respaldo</button>' : `
-                  <section class="stage-reception-closure" id="ruleta-cierre" aria-labelledby="ruleta-cierre-title">
-                    <h3 id="ruleta-cierre-title">Cierre de recepción</h3>
-                    <p class="hint" id="estado-cierre" role="status"></p>
-                    <button class="btn danger small" id="btn-cerrar" type="button" disabled>Marcar cierre de recepción</button>
-                    <button class="btn primary small" id="btn-abrir" type="button" hidden disabled>Abrir recepción</button>
-                  </section>`}
+                ${localMode ? '<button type="button" class="btn ghost small" id="ruleta-abrir-respaldo">Ir a cargar respaldo</button>' : ''}
               </div>
               <div id="ruleta-manual" hidden>
                 <form id="ruleta-participante">
@@ -169,7 +170,7 @@
           <section class="card" aria-labelledby="stage-jury-title">
             <h2 id="stage-jury-title">Calificación del jurado</h2>
             <form id="form-score">
-              <div class="grid cols-2 stage-score-fields" id="score-fields"></div>
+              <fieldset class="grid cols-2 stage-score-fields" id="score-fields" aria-labelledby="stage-jury-title"></fieldset>
               <div class="row between">
                 <strong>Total: <output id="score-total" aria-label="Puntaje total">0</output> / 100</strong>
                 <button class="btn primary" type="submit">Guardar calificación</button>
@@ -181,6 +182,15 @@
             <div id="scores-list"></div>
           </section>
         </div>
+        ${localMode ? '' : `
+          <div class="tab-panel" id="panel-ruleta-cierre" data-panel="ruleta" role="tabpanel" aria-labelledby="tab-ruleta" hidden>
+            <section class="card stage-wide-panel stage-reception-closure" id="ruleta-cierre" aria-labelledby="ruleta-cierre-title">
+              <h2 id="ruleta-cierre-title">Cierre de recepción</h2>
+              <p class="muted" id="estado-cierre" role="status"></p>
+              <button class="btn danger" id="btn-cerrar" type="button" disabled>Marcar cierre de recepción</button>
+              <button class="btn primary" id="btn-abrir" type="button" hidden disabled>Abrir recepción</button>
+            </section>
+          </div>`}
         <section class="card tab-panel stage-wide-panel" id="panel-ruleta-tabla" data-panel="ruleta" role="tabpanel" aria-labelledby="tab-ruleta" hidden>
           <div class="row between">
             <h2>Participantes y premios</h2>
@@ -427,12 +437,27 @@
   function renderScoreFields() {
     const container = document.getElementById('score-fields');
     container.innerHTML = Data.criteriosVillancicos.map(function (c) {
-      return '<div class="field"><label for="score-' + c.id + '">' + esc(c.nombre) + ' (0–' + c.peso + ')</label>' +
-        '<input id="score-' + c.id + '" type="number" inputmode="numeric" min="0" max="' + c.peso + '" value="0" data-peso="' + c.peso + '" required></div>';
+      const id = 'score-' + c.id;
+      return `<div class="field">
+        <label for="${id}">${esc(c.nombre)} (0–${c.peso})</label>
+        <input id="${id}" type="number" inputmode="numeric" min="0" max="${c.peso}" step="1" aria-describedby="${id}-error" required>
+        <p class="pin-error" id="${id}-error" role="alert" hidden></p>
+      </div>`;
     }).join('');
     container.querySelectorAll('input').forEach(function (input) {
+      const error = document.getElementById(input.id + '-error');
       UI.bindIntegerInput(input);
-      input.addEventListener('input', updateScoreTotal);
+      function validateScore(event) {
+        if (event.isComposing) return;
+        const outOfRange = input.validity.rangeOverflow;
+        if (outOfRange) input.value = '';
+        error.hidden = !outOfRange;
+        error.textContent = outOfRange ? 'Ingresa un puntaje entre 0 y ' + input.max + '.' : '';
+        input.setAttribute('aria-invalid', String(outOfRange));
+        updateScoreTotal();
+      }
+      input.addEventListener('input', validateScore);
+      input.addEventListener('compositionend', validateScore);
     });
   }
 
@@ -723,7 +748,7 @@
     const close = document.getElementById('btn-cerrar');
     const reopen = document.getElementById('btn-abrir');
     const busy = changingReception || officialRequest;
-    document.getElementById('ruleta-cierre').hidden = backupLoaded;
+    document.getElementById('ruleta-cierre').hidden = backupLoaded || drawSource === 'manual';
     close.hidden = sealed;
     close.disabled = sealed || !online || busy || backupLoaded;
     reopen.hidden = !sealed;
@@ -962,7 +987,7 @@
     const select = document.getElementById('vil-grupo-activo');
     const previous = select.value;
     select.innerHTML = state.groups.length ? state.groups.slice().sort(function (a, b) { return a.orden - b.orden; }).map(function (g) {
-      return '<option value="' + esc(g.id) + '">' + g.orden + '. ' + esc(g.nombre) + '</option>';
+      return '<option value="' + esc(g.id) + '">' + esc(g.nombre) + '</option>';
     }).join('') : '<option value="">Sin grupos inscritos</option>';
     if (previous && state.groups.some(function (g) { return g.id === previous; })) select.value = previous;
 
@@ -1058,16 +1083,27 @@
     });
     document.getElementById('vil-grupo-activo').addEventListener('change', renderStage);
 
-    document.getElementById('form-score').addEventListener('submit', function (event) {
+    const scoreForm = document.getElementById('form-score');
+    const scoreFields = document.getElementById('score-fields');
+    scoreForm.addEventListener('submit', async function (event) {
       event.preventDefault();
+      if (scoreFields.disabled || !scoreForm.reportValidity()) return;
       const group = activeGroup();
       if (!group || localMode) return UI.toast('Selecciona un grupo en la consola conectada.', 'warn');
       const criterios = {};
       Data.criteriosVillancicos.forEach(function (criterion) {
-        criterios[criterion.id] = Number(document.getElementById('score-' + criterion.id).value);
+        criterios[criterion.id] = document.getElementById('score-' + criterion.id).valueAsNumber;
       });
-      UI.submit(event, 'score', { subject: group.id, criterios }, true,
-        function () { UI.toast('Puntaje guardado.'); });
+      scoreFields.disabled = true;
+      try {
+        await UI.submit(event, 'score', { subject: group.id, criterios }, true, function () {
+          scoreForm.reset();
+          updateScoreTotal();
+          UI.toast('Puntaje guardado.');
+        });
+      } finally {
+        scoreFields.disabled = false;
+      }
     });
 
     Ignite.setup();

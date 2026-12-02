@@ -460,7 +460,7 @@ En **Copa Solidaria**, usa **Reporte en pantalla** para proyectar los aportes po
 
 **Origen de los participantes** (`Boletos de Recepción` o `Lista manual`).
 
-**Con Boletos de Recepción**, usa **Cierre de recepción** en la consola conectada con el rol **Escenario** y la migración `0042`.
+**Con Boletos de Recepción**, usa **Cierre de recepción** debajo de la proyección, antes de **Participantes y premios**. Este control requiere la consola conectada, el rol **Escenario** y la migración `0042`.
 
 1. Pulsa **Marcar cierre de recepción** y confirma con **Sellar recepción**. La ruleta carga los boletos oficiales y el archivo queda disponible en **Respaldo local**.
 2. Para habilitar los registros de nuevo, pulsa **Abrir recepción** y confirma. Al cerrar otra vez, se cargan los boletos actualizados y se genera un nuevo respaldo.
