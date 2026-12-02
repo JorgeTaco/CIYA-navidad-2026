@@ -35,3 +35,20 @@
 @media (max-width: 480px) {
   .receipt-actions .btn { width: 100%; }
 }
+
+.donation-report-career + .donation-report-career {
+  margin-top: 1rem;
+  padding-top: .85rem;
+  border-top: 1px solid var(--line);
+}
+.donation-report-career h3 { margin: 0 0 .45rem; font-size: 1rem; }
+.donation-report-row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 10rem) minmax(1rem, 1fr) 5ch;
+  align-items: center;
+  gap: .55rem;
+  margin-block: .36rem;
+  font-size: .84rem;
+}
+.donation-report-row .donation-bar { margin: 0; }
+.donation-report-row strong { text-align: end; font-variant-numeric: tabular-nums; }

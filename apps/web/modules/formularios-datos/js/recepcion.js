@@ -132,6 +132,10 @@
         <div class="section-head"><div><span class="kicker">En vivo</span><h2>Copa Solidaria Inter-Carreras</h2></div><button class="btn small" id="export-ranking">Descargar aportes CSV</button></div>
         <div class="card" id="ranking-recepcion"></div>
         ${UI.careerRecordsTemplate()}
+      </section>
+      <section class="section card" aria-labelledby="donation-report-title">
+        <h2 id="donation-report-title">Comparativo de donaciones por carrera</h2>
+        <div id="donation-report"></div>
       </section>`;
   }
 
@@ -200,6 +204,35 @@
       if (state.ranking.length) UI.renderRanking('ranking-recepcion', Store.ranking(), UI.careerRecordsAction);
       else element.textContent = 'Marcador aún no disponible.';
     });
+    UI.renderWhenChanged('donation-report', state.ranking, function (element) {
+      renderDonationReport(element, state.ranking);
+    });
+  }
+
+  function renderDonationReport(element, rows) {
+    if (!rows.length) {
+      element.innerHTML = '<p class="empty">Aún no hay totales disponibles.</p>';
+      return;
+    }
+
+    const categories = [
+      ['juguetes', 'Juguetes'],
+      ['caramelos', 'Fundas de caramelos'],
+      ['viveres', 'Víveres']
+    ];
+    const report = UI.donationReportRows(rows).map(function (row) {
+      return { nombre: row.nombre, counts: categories.map(([key]) => Math.max(0, Number(row[key]) || 0)) };
+    });
+    const scale = Math.max(1, ...report.flatMap(({ counts }) => counts));
+    element.innerHTML = report.map(function ({ nombre, counts }) {
+      return '<section class="donation-report-career"><h3>' + esc(nombre) + '</h3>' +
+        categories.map(function ([key, label], index) {
+          const count = counts[index];
+          return '<div class="donation-report-row"><span>' + label + '</span>' +
+            '<div class="donation-bar" aria-hidden="true"><span class="donation-color-' + key +
+            '" style="width:' + (count / scale * 100) + '%"></span></div><strong>' + count + '</strong></div>';
+        }).join('') + '</section>';
+    }).join('');
   }
 
   function renderOperation(state) {
