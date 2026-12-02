@@ -48,20 +48,56 @@
   }
 
   function donationTemplate() {
+    const categories = [
+      ['juguetes', 'Juguetes funcionales'],
+      ['caramelos', 'Fundas de caramelos'],
+      ['viveres', 'Víveres']
+    ];
     return `
-      <form class="card" id="form-donation" aria-labelledby="reception-title">
-        <div class="form-row">
-          <div class="grow field"><label for="don-carrera">Carrera</label><select id="don-carrera" required><option value="">Selecciona una carrera</option>${selectOptions(Data.carreras)}</select></div>
-          <div class="grow field"><label for="don-ciclo">Ciclo</label><select id="don-ciclo" required><option value="">Selecciona un ciclo</option>${selectOptions(Data.ciclos)}</select></div>
-          <div class="grow field"><label for="don-paralelo">Paralelo</label><input id="don-paralelo" required maxlength="12" pattern="[A-Za-z0-9]+" autocapitalize="characters" placeholder="A"></div>
+      <form class="card donation-form" id="form-donation" aria-labelledby="reception-title">
+        <fieldset class="donation-form-section">
+          <legend>Datos del curso</legend>
+          <div class="donation-course-fields">
+            <div class="field">
+              <label for="don-carrera">Carrera</label>
+              <select id="don-carrera" required>
+                <option value="">Selecciona una carrera</option>${selectOptions(Data.carreras)}
+              </select>
+            </div>
+            <div class="field">
+              <label for="don-ciclo">Ciclo</label>
+              <select id="don-ciclo" required>
+                <option value="">Selecciona un ciclo</option>${selectOptions(Data.ciclos)}
+              </select>
+            </div>
+            <div class="field">
+              <label for="don-paralelo">Paralelo</label>
+              <select id="don-paralelo" required>
+                <option value="">Selecciona un paralelo</option>
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C">C</option>
+                <option value="D">D</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset class="donation-form-section" aria-describedby="don-quantity-hint">
+          <legend>Cantidades entregadas</legend>
+          <p class="hint" id="don-quantity-hint">Deja en cero las categorías que el curso no entrega.</p>
+          <div class="donation-quantity-fields">
+            ${categories.map(function ([key, label]) {
+              return `<div class="field donation-quantity">
+                <label for="don-${key}"><i class="donation-color-${key}" aria-hidden="true"></i>${label}</label>
+                <input id="don-${key}" type="number" inputmode="numeric" min="0" max="1000" value="0" required>
+              </div>`;
+            }).join('')}
+          </div>
+        </fieldset>
+        <div class="donation-form-footer">
+          <p id="don-result" role="status"></p>
+          <button class="btn primary" type="submit">Registrar donación</button>
         </div>
-        <div class="form-row">
-          <div class="grow field"><label for="don-caramelos">Fundas de caramelos</label><input id="don-caramelos" type="number" inputmode="numeric" min="0" max="1000" value="0" required></div>
-          <div class="grow field"><label for="don-juguetes">Juguetes funcionales</label><input id="don-juguetes" type="number" inputmode="numeric" min="0" max="1000" value="0" required></div>
-          <div class="grow field"><label for="don-viveres">Víveres</label><input id="don-viveres" type="number" inputmode="numeric" min="0" max="1000" value="0" required></div>
-        </div>
-        <button class="btn primary wide" type="submit">Registrar donación del curso</button>
-        <p id="don-result" role="status"></p>
       </form>`;
   }
 
@@ -486,17 +522,19 @@
       const data = {
         carrera: value('don-carrera'),
         ciclo: value('don-ciclo'),
-        paralelo: value('don-paralelo').toUpperCase(),
+        paralelo: value('don-paralelo'),
         caramelos: Number(value('don-caramelos')),
         juguetes: Number(value('don-juguetes')),
         viveres: Number(value('don-viveres'))
       };
       if (data.caramelos + data.juguetes + data.viveres === 0) {
         event.preventDefault();
+        status.classList.add('pin-error');
         status.textContent = 'Ingresa al menos una cantidad mayor que cero.';
-        byId('don-caramelos').focus();
+        byId('don-juguetes').focus();
         return;
       }
+      status.classList.remove('pin-error');
       status.textContent = '';
       UI.submit(event, 'donate', data, true, function () {
         form.reset();

@@ -397,9 +397,9 @@ Cada estudiante completa su acreditación en [la portada del Portal](apps/web/po
 
 ### 3.3 Donar
 
-1. En **Recepción → Donar**, selecciona la carrera y el ciclo e ingresa el paralelo del curso.
+1. En **Recepción → Donar**, selecciona la carrera, el ciclo y el paralelo del curso (A, B, C o D).
 2. Ingresa por separado las cantidades de fundas de caramelos, juguetes funcionales y víveres. Deja en cero las categorías que el curso no entrega.
-3. Pulsa **Registrar donación del curso**.
+3. Pulsa **Registrar donación**.
 
 Cada juguete suma **5 puntos** y cada funda **2 puntos** a la Copa Solidaria. Los víveres se contabilizan en el detalle de aportes y las donaciones por curso quedan registradas sin boletos individuales. El formulario requiere las migraciones `0043` y `0044`.
 
