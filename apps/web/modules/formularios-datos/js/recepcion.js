@@ -136,6 +136,10 @@
       <section class="section card" aria-labelledby="donation-report-title">
         <h2 id="donation-report-title">Comparativo de donaciones por carrera</h2>
         <div id="donation-report"></div>
+      </section>
+      <section class="section card" aria-labelledby="top-donation-course-title">
+        <h2 id="top-donation-course-title">Curso con mayor aporte de la facultad</h2>
+        <div id="top-donation-course"></div>
       </section>`;
   }
 
@@ -207,6 +211,22 @@
     UI.renderWhenChanged('donation-report', state.ranking, function (element) {
       renderDonationReport(element, state.ranking);
     });
+    UI.renderWhenChanged('top-donation-course', state.topDonationCourses ?? null, function (element) {
+      renderTopDonationCourses(element, state.topDonationCourses);
+    });
+  }
+
+  function renderTopDonationCourses(element, courses) {
+    if (!courses?.length) {
+      element.textContent = courses ? 'Aún no hay donaciones por curso.' : 'El reporte aún no está disponible.';
+      return;
+    }
+    const rows = courses.map(function (course) {
+      return [Store.carrera(course.carrera).nombre, Store.cicloNombre(course.ciclo), course.paralelo,
+        course.juguetes, course.caramelos, course.viveres, course.total].map(esc);
+    });
+    element.innerHTML = (courses.length > 1 ? '<p>Empate en la cantidad total donada.</p>' : '') +
+      UI.table(['Carrera', 'Ciclo', 'Paralelo', 'Juguetes', 'Fundas de caramelos', 'Víveres', 'Total'], rows, true);
   }
 
   function renderDonationReport(element, rows) {
@@ -223,16 +243,30 @@
     const report = UI.donationReportRows(rows).map(function (row) {
       return { nombre: row.nombre, counts: categories.map(([key]) => Math.max(0, Number(row[key]) || 0)) };
     });
-    const scale = Math.max(1, ...report.flatMap(({ counts }) => counts));
-    element.innerHTML = report.map(function ({ nombre, counts }) {
-      return '<section class="donation-report-career"><h3>' + esc(nombre) + '</h3>' +
-        categories.map(function ([key, label], index) {
-          const count = counts[index];
-          return '<div class="donation-report-row"><span>' + label + '</span>' +
-            '<div class="donation-bar" aria-hidden="true"><span class="donation-color-' + key +
-            '" style="width:' + (count / scale * 100) + '%"></span></div><strong>' + count + '</strong></div>';
-        }).join('') + '</section>';
+    const largest = Math.max(1, ...report.flatMap(({ counts }) => counts));
+    const magnitude = 10 ** Math.floor(Math.log10(Math.max(1, largest / 4)));
+    const step = Math.ceil(largest / (4 * magnitude)) * magnitude;
+    const axis = [4, 3, 2, 1, 0].map(function (tick) {
+      return '<span>' + (tick * step) + '</span>';
     }).join('');
+    const groups = report.map(function ({ nombre, counts }) {
+      const columns = categories.map(function ([key, label], index) {
+        const count = counts[index];
+        return '<div class="donation-chart-column" style="--column-height:' + (count / (4 * step) * 100) +
+          '%" aria-label="' + label + ': ' + count + '" role="img">' +
+          '<span aria-hidden="true">' + count + '</span><i aria-hidden="true" class="donation-color-' + key + '"></i></div>';
+      }).join('');
+      return '<section class="donation-chart-group" aria-label="' + esc(nombre) + '">' +
+        '<div class="donation-chart-columns">' + columns + '</div>' +
+        '<h3>' + esc(nombre) + '</h3></section>';
+    }).join('');
+    const legend = categories.map(function ([key, label]) {
+      return '<span><i class="donation-color-' + key + '" aria-hidden="true"></i>' + label + '</span>';
+    }).join('');
+    element.innerHTML = '<div class="donation-chart-scroll" tabindex="0" role="region" aria-label="Gráfico de donaciones">' +
+      '<div class="donation-chart"><div class="donation-chart-axis" aria-hidden="true">' + axis +
+      '</div><div class="donation-chart-plot" style="--career-count:' + report.length + '">' + groups +
+      '</div></div></div><div class="donation-legend donation-chart-legend">' + legend + '</div>';
   }
 
   function renderOperation(state) {
