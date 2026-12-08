@@ -133,8 +133,10 @@ export class SmtpSession {
   }
 
   async open() {
-    this.conn = await withTimeout(this.connect({ host: this.host, port: this.port }), this.timeoutMs);
+    let connection;
     try {
+      connection = this.connect({ host: this.host, port: this.port });
+      this.conn = await withTimeout(connection, this.timeoutMs);
       this.reader = this.conn.readable.getReader();
       this.writer = this.conn.writable.getWriter();
       const greeting = await this.readReply();
@@ -146,6 +148,10 @@ export class SmtpSession {
       return this;
     } catch (error) {
       this.dead = true;
+      if (!this.conn && connection) {
+        // La espera puede vencer aunque el sistema siga abriendo el socket.
+        connection.then((conn) => conn.close()).catch(() => {});
+      }
       await this.close();
       throw error;
     }

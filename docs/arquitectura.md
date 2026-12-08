@@ -1,108 +1,137 @@
 # Arquitectura
 
-El sitio es estático y se publica desde `apps/web/`. El backend es el proyecto
-Supabase en `supabase/`. No hay servidor propio ni build.
+CIYA es una aplicación web estática. El código del sitio vive en `apps/web/` y
+se publica en GitHub Pages sin compilación ni servidor propio. Supabase
+proporciona autenticación, persistencia en PostgreSQL, funciones RPC y el
+trabajador de correo. La publicación del sitio, las migraciones y el despliegue
+del trabajador tienen ciclos independientes. El [manual de operación](operacion/runbook.md)
+detalla los comandos y la verificación de cada uno.
 
-## Contrato con Supabase
+## Entradas y permisos
 
-`shared/js/store.js` es el único módulo que llama a Supabase. Los demás usan:
-
-- `CIYA_STORE.init(panel)` con `public`, `qr`, `recepcion`, `escenario`, `admin` o `deseos`.
-- `CIYA_STORE.action(accion, payload, privada)` para `wish`, `group`, `checkin`,
-  `donate`, `redeem`, `seal`, `score`, `door` y `moderate`.
-- `CIYA_STORE.gold(secret)`, `CIYA_STORE.ranking()`, `CIYA_STORE.subscribe()` y
-  `CIYA_STORE.searchWallPeople(term)` (búsqueda pública para el Muro).
-- Administración usa las inscripciones completas de `ciya_read('admin')` para
-  el orden, las fichas y el reporte `.xlsx` de villancicos. El reporte se genera
-  en el navegador con `xlsx.js`.
-
-Las RPC están definidas en `supabase/migrations/0002_rpc_read_write.sql`,
-`0005_role_discovery.sql`, `0006_ciclo.sql`, `0028_orden_villancicos_administracion.sql`
-`0040_rol_deseos_buzon.sql` y `0041_muro_buscar_acreditados.sql`. El acceso se
-controla con `ciya.roles`, `ciya_access(panel)` y `ciya_my_roles()`. La migración
-`0006` agrega el ciclo (Nivelación a 8vo) a acreditaciones y grupos inscritos.
-La `0040` añade el valor `deseos` a `ciya.roles.panel` y reserva la acción
-`moderate` para ese rol; Administración ya no aprueba deseos. La `0041` expone
-`ciya_wall_people(term)` a `anon` para buscar asistentes acreditados por cédula
-o nombre; `ciya_wall_submit` sigue validando la cédula en el servidor.
-
-| Vista | Datos que entrega `ciya_read` |
+| Entrada | Acceso y alcance |
 | --- | --- |
-| Pública | Marcador de las cinco carreras, totales de participación, estado del cierre y deseos aprobados. |
-| Recepción | Hasta 30 registros recientes de acreditación y donación por lista, estado de los QR Dorados y de los últimos 100 comprobantes. |
-| Escenario | Grupos, evaluaciones, deseos aprobados y respaldo sellado con los boletos elegibles. |
-| Administración | Grupos, evaluaciones, enlaces privados de los QR Dorados y mensajes del Buzón para consulta y descarga. |
-| Deseos 2027 | Todos los deseos del Buzón para aprobar, descartar y exportar. |
+| `index.html` y `portal.html` | El Portal es la entrada pública. Incluye acreditación, Muro de la Empatía, Mar de Linternas y Buzón 2027. |
+| `index.html?modo=acceso` | Inicio de sesión del equipo de organización. Una cuenta con un solo panel entra directamente. Si tiene varios, pasa por **Sesión activa**. |
+| `cronograma.html` | Horario público a partir de `CIYA_DATA.cronograma`. Los enlaces históricos a `bases.html` redirigen a esta página en el artefacto publicado. |
+| `recepcion.html` | Rol `recepcion`. Resumen, consulta por carrera, revisión y exportación del Muro de la Empatía. |
+| `recepcion.html?modo=donar` | Rol `donaciones` o `recepcion`. Registro por carrera, ciclo y paralelo de juguetes, caramelos o víveres. |
+| `canje.html` | Rol `canje` o `recepcion`. Búsqueda de personas acreditadas, canje y consulta del estado de los QR Dorados. |
+| `escenario.html` | Rol `escenario`. Ranking, reportes de donaciones, evaluación de villancicos, proyección, Encendido 5 en 1, cierre y reapertura de Recepción, Gran Ruleta y respaldo. |
+| `admin.html` | Rol `admin`. Evaluación de puertas, inscripciones y orden de villancicos, fichas y exportación de grupos, consulta y exportación del Buzón 2027. |
+| `qr.html` | Rol `admin` para el catálogo de la **Ruta Tecnológica QR**, su impresión y la gestión de los QR Dorados. Los enlaces de actividad y de QR Dorado resuelven su vista pública mediante el identificador del enlace. |
+| `deseos.html` | Rol `deseos`. Aprobación, descarte y exportación del Buzón 2027. |
 
-## Cola de comprobantes
+Cada cuenta de Supabase Auth tiene sus asignaciones en `ciya.roles`.
+La navegación consulta `ciya_my_roles()` y `ciya_access(panel)`. El servidor
+valida el permiso al leer o escribir. `recepcion` incluye las dos mesas de
+Donaciones y Canje, de modo que una sola asignación ofrece tres paneles.
+`admin` ofrece Administración y la Ruta Tecnológica QR. El catálogo de la Ruta
+se muestra como panel en la interfaz y usa la asignación `admin`.
 
-El correo no se envía desde el navegador: solo se encola y una tarea de base de
-datos lo entrega.
+El navegador conserva la sesión y los roles del equipo en `localStorage` para
+compartirlos entre pestañas. **Cerrar sesión** retira esas claves y solicita el
+cierre de la sesión a Supabase Auth. Las claves de reintento se conservan por
+pestaña en `sessionStorage`.
 
-- `ciya_write('checkin')` llama a `ciya.receipt()`, que inserta en
-  `ciya.receipts` con estado `pending` si la persona aún carece de comprobante.
-  Las acciones `donate`, `redeem` y
-  `wall` llaman a `ciya.comprobante()`, que devuelve el mismo JSON para la
-  pantalla **sin** encolar correo (migración `0020`).
-- El trabajo `ciya-receipts` de `pg_cron` (cada minuto) llama con `pg_net` a la
-  Edge Function del mismo nombre, incluyendo `x-ciya-worker-secret`, tomado de
-  `ciya.secrets` (migración `0021`, sin acceso para `anon`, `authenticated` ni
-  `service_role`).
-- `ciya_receipts_take()` alquila hasta 25 filas con `FOR UPDATE SKIP LOCKED` y
-  `ciya_receipts_finish(id, outcome)` recibe `accepted`, `failed`, `retry` o `uncertain`.
-- La función (`supabase/functions/ciya-receipts/`) envía con el cliente SMTP
-  propio `smtp.js` sobre TLS (una sesión por tanda, con `RSET` tras cada
-  rechazo) y, si el resultado es `retry`, reintenta con la API de Brevo.
-  Si se pierde la respuesta final después de enviar el contenido, registra
-  `uncertain` y deja de reintentar para evitar otro envío. `smtp.js` recibe la
-  fábrica de conexiones para que sus pruebas unitarias corran en Node sin red.
-- Recepción muestra los estados en vivo. La cola también pasa a `uncertain`
-  las filas que llevan 10 minutos en proceso y agotan su plazo de reintento.
+## Lecturas, escrituras y datos de los flujos
 
-## Contratos entre módulos
+El código de integración del navegador vive en `shared/js/store.js`.
+`CIYA_STORE.init(panel)` carga el ámbito con `ciya_read` y activa el sondeo cada
+tres segundos mientras la pestaña esté visible. `CIYA_STORE.subscribe()` entrega
+cambios a las vistas. `CIYA_UI.renderWhenChanged()` ayuda a conservar las
+secciones cuya información siga igual. Los ámbitos de lectura incluyen
+`public`, `recepcion`, `donaciones`, `canje`, `escenario`, `admin` y `deseos`.
+El catálogo QR consulta una RPC privada por separado.
 
-- Cada HTML funcional en `apps/web/` es un shell delgado con un punto de montaje:
-  `#acceso-root` (`index.html`), `#portal-root` (`portal.html`), `#qr-root`,
-  `#recepcion-root`, `#admin-root`, `#deseos-root`, `#escenario-root` y
-  `#schedule-list` (`cronograma.html`). Cada módulo renderiza su vista dinámica. El cronograma
-  toma los horarios de `CIYA_DATA.cronograma` y los agrupa por fase.
-- `index.html` abre el Portal. Con `?modo=acceso` autentica las cuentas de
-  organización mediante `CIYA_STORE.loginAccount()` y muestra los paneles
-  asignados al rol. Conserva los enlaces `#acceso-login` y `#acceso-panels`.
-  `CIYA_UI.initNav()` adapta el menú al rol y solo muestra **Cerrar sesión**
-  cuando hay una cuenta de organización autenticada.
-  Las cuentas de organización conservan la sesión y los roles en `localStorage`
-  para compartirlos entre pestañas. Las claves de reintento se guardan por pestaña.
-- `CIYA_PORTAL.mount()` crea `#buzon-root` para `CIYA_BUZON.init()`.
-- `CIYA_ADMIN.mount()` crea `#inscripciones-root`. El panel monta el formulario
-  con `CIYA_INSCRIPCIONES.init()` tras verificar el rol de Administración.
-  La migración `0050` aplica ese permiso a `ciya_write('group')`.
-- `CIYA_RECEPCION.mount()`, `CIYA_ADMIN.mount()` y `CIYA_DESIOS.mount()` renderizan
-  sus paneles antes de pedir cuenta y suscribirse al store. El panel de deseos
-  usa `ciya_read('deseos')` para la curaduría. La sección de consulta en Administración usa `ciya_read('admin')`. Ambas vistas agrupan los mensajes por carrera y generan Excel con `xlsx.js`.
-- `CIYA_IGNITE.mount()` dibuja los controles de cuenta en `#encendido-root`,
-  que `CIYA_STAGE.mount()` crea dentro del panel “Encendido 5 en 1”.
-  `CIYA_IGNITE.setup()` configura el botón y la barra espaciadora.
-  `CIYA_STAGE_RENDER` actualiza la proyección al avanzar la cuenta y la
-  secuencia.
-- `CIYA_DRAW` valida y gestiona el sorteo con el respaldo sellado versión 2.
+`CIYA_STORE.action(acción, payload, privada)` centraliza los envíos. Las
+operaciones de acreditación pública, cierre, canje y envío o revisión del Muro
+usan sus RPC específicas. Otras operaciones, como inscripción, donación,
+evaluación y moderación del Buzón, pasan por `ciya_write`. Las solicitudes
+reintentables conservan su identificador en el navegador. La reapertura y el
+sorteo oficial tienen métodos propios en el store.
 
-## Orden de carga
+- **Acreditación y Muro.** `ciya_public_checkin` registra la acreditación. El
+  formulario público del Muro exige seleccionar a una persona acreditada.
+  `ciya_wall_people` ofrece coincidencias de cédula o nombre con acceso público.
+  `ciya_wall_submit` valida la acreditación en el servidor y guarda el mensaje
+  para revisión. Recepción recibe los pendientes y decide mediante
+  `ciya_wall_review`. El Portal publica el texto aprobado sin mostrar la
+  identidad junto al mensaje. El boleto base se asigna al confirmar el mensaje
+  durante la atención, con las reglas de elegibilidad de Recepción.
+- **Donaciones.** El registro de la mesa se agrega por carrera, ciclo y paralelo.
+  Recepción y Escenario reciben el curso o los cursos con mayor aporte en
+  unidades. Si hay un cierre, se usa el corte del sellado para ese cálculo.
+- **QR Dorados.** La consulta del QR para el participante y el canje de la mesa
+  usan RPC distintas. El catálogo privado y la impresión resuelven los enlaces
+  de cada QR. El reinicio individual requiere Administración, Recepción
+  abierta y las banderas de interfaz y servidor habilitadas.
+- **Escenario.** El cierre conserva un respaldo con la fecha de corte, el
+  ranking y los boletos elegibles. La ruleta oficial conectada mantiene su
+  historial en Supabase. `CIYA_DRAW` valida el respaldo de versión 2 para el
+  sorteo local. Cargar un JSON en Escenario cambia la ruleta de esa pestaña a
+  la copia local.
+- **Administración y Buzón.** Administración recibe la inscripción completa
+  para las fichas, el orden y el Excel de villancicos. La vista de Deseos 2027
+  consulta `ciya_read('deseos')` para la curaduría. La consulta administrativa
+  usa `ciya_read('admin')`. Los Excel se generan en el navegador con `xlsx.js`.
 
-Sin build, el orden de `<link>` y `<script>` en cada HTML define la cascada y la
-disponibilidad de los objetos globales. Los scripts clásicos cargan
-`config.js`, `data.js`, `store.js` y `ui.js` en ese orden, antes de los módulos.
-La portada de acceso usa `config.js`, `store.js` y `ui.js`. La última hoja de
-estilos es `shared/css/responsive.css`. `tools/check-structure.py` comprueba
-estos requisitos y las dependencias de los puntos de montaje.
+El contrato SQL se reconstruye aplicando `supabase/migrations/` en orden. Las
+definiciones posteriores sustituyen funciones de archivos previos. Para ubicar
+los cambios finales de cada flujo, empieza por `0041` para búsqueda del Muro,
+`0042` para cierre desde Escenario, `0044` para donaciones por curso, `0048`
+para el catálogo QR, `0050` para inscripciones privadas, `0051` para roles de
+mesa y `0052` para reportes de donaciones. La última definición de
+`public.ciya_read(panel)` del conjunto base está en `0052`.
 
-- `portal.html`: `lantern-matrix.js` antes de `portal.js` para dibujar el letrero.
-  `portal.js` se carga antes de `buzon.js` para crear `#buzon-root`.
-- `admin.html` carga `inscripciones.js` antes de `admin.js` para que
-  Administración pueda inicializar el formulario después de confirmar el acceso.
-- `deseos.html` y `admin.html` cargan `xlsx.js` antes de `deseos.js` y usan `deseos.css` para la lista por carrera.
-- `escenario.html`: `encendido.js` antes que `escenario.js`, para que exista
-  `CIYA_IGNITE` cuando `CIYA_STAGE.mount()` llame a `CIYA_IGNITE.mount()` y luego
-  a `CIYA_IGNITE.setup()`.
+## Correo de acreditación
 
-La migración gradual a módulos ES queda para después del evento.
+`ciya_public_checkin` deja un comprobante en `ciya.receipts` a través de
+`ciya.receipt()`. La regla de un correo de acreditación por persona se
+consolidó en `0036`. Las operaciones posteriores de Muro, donación o canje
+devuelven su comprobante a pantalla cuando corresponde.
+
+El trabajo `ciya-receipts` de `pg_cron` llama cada minuto mediante `pg_net` a
+la Edge Function `supabase/functions/ciya-receipts/`. El secreto del trabajador
+se guarda en `ciya.secrets` y se configura también en la función.
+Desde `0053`, `ciya_receipts_take_one` reserva un comprobante durante dos
+minutos y genera un identificador por intento. `ciya_receipts_finish_attempt`
+registra el resultado mientras la reserva siga vigente y el identificador
+coincida. Las RPC anteriores conservan sus firmas para actualizar la base y
+la función en dos pasos. El trabajador usa SMTP sobre TLS si está configurado
+y puede recurrir a la API de Brevo según el resultado del envío.
+
+Un registro `accepted` indica que el proveedor aceptó el mensaje. El estado
+`uncertain` señala que el trabajador no pudo confirmar el resultado y evita
+un reenvío automático en ese caso. El procedimiento de diagnóstico figura en
+el [manual de operación](operacion/runbook.md#correo-de-acreditación). El
+orden de actualización y reversión se detalla en el
+[informe de mantenimiento](operacion/mantenimiento.md).
+
+## Montaje y dependencias
+
+Los HTML son entradas con puntos de montaje. `index.html` usa
+`#acceso-root`, `portal.html` usa `#portal-root`, y
+`cronograma.html` agrupa las actividades por fase en `#schedule-list`.
+Las vistas privadas montan sus propios paneles y validan el acceso antes de
+consultar los datos privados. Donaciones y Canje comparten el módulo de
+Recepción con ámbitos distintos.
+
+Los scripts clásicos compartidos conservan el orden `config.js`,
+`data.js`, `store.js` y `ui.js` en las entradas que usan los cuatro.
+La entrada de acceso usa `config.js`, `store.js` y `ui.js`. La última hoja
+de estilo es `shared/css/responsive.css`. El chequeo
+`tools/check-structure.py` valida el orden y las referencias locales.
+
+- El Portal carga `lantern-matrix.js` antes de `portal.js`. El módulo del
+  Portal crea `#buzon-root` antes de inicializar el Buzón.
+- Administración carga `inscripciones.js` antes de `admin.js` y monta
+  `#inscripciones-root` tras verificar el acceso. Administración y Deseos
+  cargan `xlsx.js` antes de los módulos que preparan las exportaciones.
+- Escenario carga `encendido.js` antes de `escenario.js`. El módulo de
+  Escenario crea `#encendido-root` y conecta los controles de cuenta regresiva
+  con la proyección.
+- La vista exclusiva de linterna evita iniciar el sondeo de Supabase. Usa
+  recursos locales de la aplicación y sigue operando en la pestaña una vez
+  cargada. La apertura o recarga del sitio público depende de que el navegador
+  pueda recuperar los archivos.

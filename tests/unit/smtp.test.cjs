@@ -209,3 +209,18 @@ test('un saludo inesperado libera la conexión', async () => {
   assert.equal(conn.closed, true);
   assert.equal(s.conn, null);
 });
+
+test('una conexión que termina de abrir tras el plazo SMTP se cierra', async () => {
+  const mod = await smtp();
+  const conn = fakeServer([]);
+  let resolveConnection;
+  const pending = new Promise((resolve) => { resolveConnection = resolve; });
+  const s = session(mod, conn, { connect: () => pending, timeoutMs: 5 });
+
+  await assert.rejects(() => s.open(), /Tiempo de espera SMTP agotado/);
+  resolveConnection(conn);
+  await pending;
+
+  assert.equal(conn.closed, true);
+  assert.equal(s.conn, null);
+});

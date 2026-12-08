@@ -11,7 +11,7 @@ Este documento dice **qué hacer, en qué pantalla y de dónde sale cada dato**.
 2. [Uso para asistentes](#2-uso-para-asistentes)
 3. [Recepción Solidaria](#3-recepción-solidaria)
 4. [Escenario / Pantalla gigante](#4-escenario--pantalla-gigante)
-5. [Administración](#5-administración)
+5. [Administración y curaduría del Buzón](#5-administración-y-curaduría-del-buzón)
 6. [Día del evento y ensayo](#6-día-del-evento-y-ensayo)
 7. [Verificación y solución de problemas](#7-verificación-y-solución-de-problemas)
 8. [Dónde está cada cosa](#8-dónde-está-cada-cosa)
@@ -24,8 +24,9 @@ Haz estos siete pasos **en orden**, una sola vez, antes de usar la plataforma.
 
 ### Paso 1 · Comprobar que el proyecto esté sano
 
+Ejecuta estos comandos desde la raíz del repositorio con Node.js y Python 3 instalados.
+
 ```bash
-cd /home/eser/Documentos/GitHub/CIYA-navidad-2026
 git pull --ff-only
 bash scripts/check.sh
 ```
@@ -37,8 +38,7 @@ bash scripts/check.sh
 ### Paso 2 · Abrir el sitio en el navegador
 
 ```bash
-cd /home/eser/Documentos/GitHub/CIYA-navidad-2026/apps/web
-python3 -m http.server 8000
+python3 -m http.server 8000 --bind 127.0.0.1 --directory apps/web
 ```
 
 Abre estas URL y comprueba que cargan:
@@ -50,7 +50,8 @@ Abre estas URL y comprueba que cargan:
 | `http://127.0.0.1:8000/qr.html` | Catálogo de Ruta Tecnológica QR (pide cuenta de Administración) |
 | `http://127.0.0.1:8000/cronograma.html` | Programa del evento |
 | `http://127.0.0.1:8000/recepcion.html` | Recepción Solidaria (pide cuenta) |
-| `http://127.0.0.1:8000/canje.html` | Mesa de canje de QR Dorados (pide cuenta de Recepción) |
+| `http://127.0.0.1:8000/recepcion.html?modo=donar` | Mesa de donaciones (requiere permiso de Donaciones o Recepción) |
+| `http://127.0.0.1:8000/canje.html` | Mesa de canje de QR Dorados (requiere permiso de Canje o Recepción) |
 | `http://127.0.0.1:8000/deseos.html` | Curaduría del Buzón 2027 (pide cuenta con rol **Deseos 2027**) |
 | `http://127.0.0.1:8000/escenario.html` | Pantalla gigante (pide cuenta) |
 | `http://127.0.0.1:8000/admin.html` | Administración (pide cuenta) |
@@ -74,7 +75,6 @@ curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/index.html
 **3.2 Iniciar sesión con la CLI.**
 
 ```bash
-cd /home/eser/Documentos/GitHub/CIYA-navidad-2026
 supabase login
 ```
 
@@ -88,14 +88,12 @@ bash scripts/migrate.sh --status   # comparar local vs remoto
 bash scripts/migrate.sh --apply    # aplicar las que falten, en orden
 ```
 
-**3.4 Verificar que quedaron 42/42.** En Supabase → SQL Editor:
+**3.4 Verificar el historial.** `bash scripts/migrate.sh --status` muestra las versiones locales y remotas. Todas las migraciones del despliegue deben coincidir en ambas columnas. También puedes consultar el historial en Supabase → SQL Editor.
 
 ```sql
 select version from supabase_migrations.schema_migrations order by version;
 select count(*) as aplicadas from supabase_migrations.schema_migrations;
 ```
-
-✅ Esperado: versiones `0001` a `0042` y `aplicadas = 42`.
 
 > Si ejecutaste una migración a mano desde SQL Editor y el script la sigue viendo pendiente, concíliala **una sola vez** con `supabase migration repair 0015 --status applied --remote=jrrvsouvnuorzucyeuzf` (cambia `0015` por la versión verificada).
 
@@ -145,12 +143,22 @@ select count(*) as aplicadas from supabase_migrations.schema_migrations;
 | `0040_rol_deseos_buzon.sql` | Rol propio para la curaduría del Buzón y panel separado de Deseos 2027 |
 | `0041_muro_buscar_acreditados.sql` | Búsqueda pública de asistentes acreditados para el Muro de la Empatía |
 | `0042_cierre_desde_escenario.sql` | Permite al rol Escenario cerrar y reabrir la recepción desde la Gran Ruleta |
+| `0043_donaciones_viveres.sql` | Registro de víveres, con cero puntos para la Copa |
+| `0044_donaciones_por_curso.sql` | Registro por carrera, ciclo y paralelo sin asignar boletos individuales |
+| `0045_reporte_totales_donaciones.sql` | Totales de aportes por carrera para reportes |
+| `0046_curso_mayor_aporte.sql` | Reporte de cursos con mayor aporte |
+| `0047_exportar_mensajes_muro.sql` | Datos de exportación del Muro para Recepción |
+| `0048_ruta_qr_administracion.sql` | Catálogo de QR de actividades para Administración |
+| `0049_horario_trivia_encendido.sql` | Actualiza el horario del acto central que anuncia la trivia |
+| `0050_inscripciones_villancicos_admin.sql` | Inscripción de grupos en Administración y total en el Portal |
+| `0051_roles_donaciones_y_canje.sql` | Roles separados para las mesas de Donaciones y Canje |
+| `0052_reportes_donaciones_escenario.sql` | Reportes de donaciones para Escenario y respaldo en el cierre |
+| `0053_intentos_de_comprobantes.sql` | Reserva individual de comprobantes y cierre asociado al intento de envío |
 
 **3.6 Desplegar la función de correo.**
 
 ```bash
-supabase link --project-ref jrrvsouvnuorzucyeuzf
-supabase functions deploy ciya-receipts
+npx --yes supabase@3.4.0 functions deploy ciya-receipts --remote=jrrvsouvnuorzucyeuzf --use-api --yes --agent=no
 ```
 
 ### Paso 4 · Crear cuentas y asignar roles
@@ -209,7 +217,7 @@ order by u.email, r.panel;
 
 ### Paso 5 · Configurar el correo de comprobantes
 
-El correo **se envía solo al acreditar**. Confirma el registro, indica la fecha y hora de Ecuador y muestra los boletos registrados en ese momento. Si aún no hay boletos, indica cómo obtener el boleto base en Recepción Solidaria. Donar, canjear y el Muro muestran el comprobante en pantalla.
+El correo **se envía solo al acreditar**. Confirma el registro, indica la fecha y hora de Ecuador y muestra los boletos registrados en ese momento. Si aún no hay boletos, indica cómo obtener el boleto base en Recepción Solidaria. Donar, canjear y enviar un mensaje al Muro muestran una confirmación en pantalla.
 
 **5.1 Preparar Gmail (enviador principal).**
 
@@ -226,7 +234,6 @@ El correo **se envía solo al acreditar**. Confirma el registro, indica la fecha
 **5.3 Llenar el archivo local.**
 
 ```bash
-cd /home/eser/Documentos/GitHub/CIYA-navidad-2026
 cp .env.mail.example .env.mail
 ```
 
@@ -246,13 +253,13 @@ BREVO_API_KEY=la-api-key-de-brevo
 **5.4 Aplicar y verificar.**
 
 ```bash
-bash scripts/setup-mail-worker.sh --apply   # sube secretos y programa el cron cada minuto
-bash scripts/setup-mail-worker.sh           # muestra trabajos, secretos y estado de la cola
+bash scripts/setup-mail-worker.sh --apply   # sincroniza secretos y cron cada minuto
+bash scripts/setup-mail-worker.sh           # consulta cron, nombres de secretos y cola
 ```
 
-✅ En la salida debe aparecer el trabajo `ciya-receipts` con `* * * * *` y `active = true`, el secreto `ciya_worker_secret` de 64 caracteres y los secretos `SMTP_*`, `CIYA_SENDER_EMAIL` y `BREVO_API_KEY`.
+El script sincroniza la clave del trabajador y las credenciales de correo definidas en el entorno o en `.env.mail`. El despliegue de la función se realiza en el paso 3.6. Busca el trabajo `ciya-receipts` con `* * * * *` y activo, la longitud `64` para `ciya_worker_secret` y los nombres de los secretos de los proveedores configurados.
 
-Comprobación de la función (sin secretos debe responder `403`; `503` significa que faltan secretos; `404` que no está desplegada):
+Una petición sin la clave del trabajador devuelve `403` cuando la ruta está disponible y el acceso queda bloqueado. Para comprobar el envío, revisa la cola y el cron tras acreditar a una persona en el entorno de ensayo.
 
 ```bash
 curl -sS -o /dev/null -w '%{http_code}\n' -X POST \
@@ -260,19 +267,18 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X POST \
   -H 'content-type: application/json' -d '{}'
 ```
 
-**5.5 Prueba real.** Completa el formulario en `portal.html#acreditacion` con un correo real. Verifica la confirmación en la portada y que al buzón llegue el asunto **Comprobante · Gran Ruleta Digital CIYA 2026**.
+**5.5 Prueba de extremo a extremo en ensayo.** Completa el formulario en `portal.html#acreditacion` con un correo bajo tu control. Verifica la confirmación en la portada y que al buzón llegue el asunto **Acreditación confirmada · CIYA Navidad 2026**.
 
 ### Paso 6 · Publicar el sitio
 
 1. En GitHub: **Settings → Pages → Build and deployment → Source → GitHub Actions**.
 2. Haz `push` a `main` o ejecuta manualmente el workflow **Deploy Pages** (`.github/workflows/deploy-pages.yml`). El workflow corre `bash scripts/check.sh` y publica `apps/web/` como raíz.
 3. Verifica: <https://jorgetaco.github.io/CIYA-navidad-2026/> y <https://jorgetaco.github.io/CIYA-navidad-2026/portal.html>.
-4. Para publicar en otro servidor: `bash scripts/deploy-static.sh /ruta/al/destino`.
+4. Para preparar los archivos de otro servidor, usa `bash scripts/deploy-static.sh /ruta/a/una/carpeta/vacia`.
 
 ### Paso 7 · Consola local para contingencia (sin internet)
 
 ```bash
-cd /home/eser/Documentos/GitHub/CIYA-navidad-2026
 python3 tools/local-stage.py
 ```
 
@@ -572,9 +578,11 @@ Al terminar la acreditación, abre **Escenario → Gran Ruleta → Boletos de Re
 ### 7.1 Comprobación general
 
 ```bash
-cd /home/eser/Documentos/GitHub/CIYA-navidad-2026
 bash scripts/check.sh
+bash scripts/check-db.sh
 ```
+
+La comprobación SQL necesita las herramientas locales de PostgreSQL y crea una base temporal para ejecutar todas las migraciones y pruebas de integración. El diagnóstico por flujo está en el [manual de operación](docs/operacion/runbook.md). La revisión de estabilidad está en el [informe de mantenimiento](docs/operacion/mantenimiento.md).
 
 ### 7.2 Consultas de solo lectura en Supabase → SQL Editor
 
@@ -598,9 +606,9 @@ from ciya.tickets t join ciya.attendees a on a.id = t.attendee
 order by t.id desc limit 30;
 
 -- Donaciones y puntos
-select d.tipo, d.carrera, d.cantidad, a.nombre,
-       d.cantidad * case d.tipo when 'juguete' then 5 else 2 end as puntos
-from ciya.donations d join ciya.attendees a on a.id = d.attendee
+select d.tipo, d.carrera, d.ciclo, d.paralelo, d.cantidad, a.nombre,
+       d.cantidad * case d.tipo when 'juguete' then 5 when 'caramelos' then 2 else 0 end as puntos
+from ciya.donations d left join ciya.attendees a on a.id = d.attendee
 order by d.creado desc limit 30;
 
 -- Deseos del buzón
@@ -612,12 +620,12 @@ from ciya.deseos order by creado desc limit 30;
 select status, count(*) from ciya.receipts group by status order by status;
 
 -- Cierre y sorteo oficial
-select singleton, snapshot is not null as sellado, sealedAt,
+select singleton, snapshot is not null as sellado, snapshot->>'sealedAt' as sellado_en,
        official_draw->>'revision' as revision
 from ciya.event;
 ```
 
-> Solo hay datos sembrados por las migraciones: cinco carreras, tres QR Dorados y el evento. Asistentes, boletos, grupos, deseos y donaciones se crean desde los formularios.
+> Las migraciones preparan el evento, las cinco carreras, los QR Dorados y el catálogo de actividades. Asistentes, boletos, grupos, deseos y donaciones se crean a través de la aplicación.
 
 ### 7.3 Síntomas y acción
 
@@ -645,10 +653,12 @@ CIYA-navidad-2026/
 ├─ docs/
 │  ├─ arquitectura.md
 │  ├─ decisiones/
-│  ├─ operacion/runbook.md         # guion de operación del 4 de diciembre
+│  ├─ operacion/runbook.md         # procedimientos de operación y recuperación
+│  ├─ operacion/mantenimiento.md   # revisión de estabilidad y publicación
 │  └─ fuentes/                     # SRS, bases oficiales y ruta QR
 ├─ scripts/
 │  ├─ check.sh                     # comprobación completa
+│  ├─ check-db.sh                  # integración en PostgreSQL temporal
 │  ├─ migrate.sh                   # migraciones de Supabase
 │  ├─ setup-mail-worker.sh         # correo y cron
 │  ├─ deploy-static.sh
@@ -657,7 +667,7 @@ CIYA-navidad-2026/
 │  ├─ check-structure.py
 │  └─ local-stage.py               # consola local sin red (puerto 8080)
 ├─ supabase/
-│  ├─ migrations/                  # 0001 … 0042 (históricas; no borrar)
+│  ├─ migrations/                  # historial de cambios SQL
 │  └─ functions/ciya-receipts/     # envío de comprobantes
 └─ apps/web/                       # publicar esta carpeta tal cual
    ├─ index.html                   # enlace al Portal y acceso de organización

@@ -75,9 +75,15 @@ def local_stage_files(path: Path) -> set[str]:
 
 
 def main():
+    if not ROOT.is_dir():
+        raise SystemExit(f"Falta el directorio del sitio: {ROOT}")
     errors = []
     stage_assets = None
-    for page in sorted(ROOT.glob("*.html")):
+    pages = sorted(ROOT.glob("*.html"))
+    missing_pages = sorted(set(ENTRY_POINTS) - {page.name for page in pages})
+    if missing_pages:
+        errors.append(f"Faltan páginas requeridas: {', '.join(missing_pages)}")
+    for page in pages:
         inspector = Inspector()
         inspector.feed(page.read_text(encoding="utf8"))
         repeated = {item for item in inspector.ids if inspector.ids.count(item) > 1}

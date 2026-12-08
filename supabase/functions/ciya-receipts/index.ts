@@ -7,6 +7,7 @@ type Receipt = {
   nombre: string;
   tickets: string[];
   created_at: string;
+  lease_token: string;
 };
 
 type Outcome = 'accepted' | 'failed' | 'retry' | 'uncertain';
@@ -37,7 +38,8 @@ async function sendViaBrevo(receipt: Receipt, apiKey: string, sender: string): P
     if (response.status >= 500 || response.status === 429 || /limit|quota|rate|day/i.test(message)) return 'retry';
     return 'failed';
   } catch {
-    return 'retry';
+    // Brevo pudo aceptar el correo aunque se perdiera la respuesta HTTP.
+    return 'uncertain';
   }
 }
 
@@ -72,7 +74,7 @@ Deno.serve(async (request) => {
     return new Response('Falta configurar el correo transaccional.', { status: 503 });
   }
 
-  async function rpc(name: string, args: Record<string, unknown>) {
+  async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
     const response = await fetch(project + '/rest/v1/rpc/' + name, {
       method: 'POST',
       headers: { apikey: serviceKey!, Authorization: 'Bearer ' + serviceKey, 'Content-Type': 'application/json' },
@@ -83,34 +85,39 @@ Deno.serve(async (request) => {
     return response.json();
   }
 
-  // La cola entrega hasta 25 comprobantes; se reutiliza una sola sesión SMTP.
+  // pg_net espera hasta 60 s. Deja tiempo para el envío en curso y su cierre.
+  const claimDeadline = performance.now() + 40000;
   let session: SmtpSession | null = null;
-  if (smtpPass) {
-    try {
-      session = await new SmtpSession({
-        host: optional('SMTP_HOST') || 'smtp.gmail.com',
-        port: Number(optional('SMTP_PORT') || 465),
-        user: smtpUser || sender,
-        pass: smtpPass,
-        from: sender
-      }).open();
-    } catch {
-      session = null;
-    }
-  }
-
+  let openSmtp = Boolean(smtpPass);
   let processed = 0;
   try {
-    const receipts: Receipt[] = await rpc('ciya_receipts_take', {});
-    for (const receipt of receipts) {
+    for (let claimed = 0; claimed < 25 && performance.now() < claimDeadline; claimed += 1) {
+      const receipt = await rpc<Receipt | null>('ciya_receipts_take_one', {});
+      if (!receipt) break;
+      if (openSmtp) {
+        openSmtp = false;
+        try {
+          session = await new SmtpSession({
+            host: optional('SMTP_HOST') || 'smtp.gmail.com',
+            port: Number(optional('SMTP_PORT') || 465),
+            user: smtpUser || sender,
+            pass: smtpPass,
+            from: sender
+          }).open();
+        } catch {
+          session = null;
+        }
+      }
       let outcome: Outcome = 'retry';
       if (session) {
         outcome = await session.send(receipt);
         if (session.dead) { await session.close(); session = null; }
       }
       if (outcome === 'retry' && brevoKey) outcome = await sendViaBrevo(receipt, brevoKey, sender);
-      await rpc('ciya_receipts_finish', { receipt_id: receipt.id, outcome });
-      processed += 1;
+      const finished = await rpc<boolean>('ciya_receipts_finish_attempt', {
+        receipt_id: receipt.id, lease_token: receipt.lease_token, outcome
+      });
+      if (finished) processed += 1;
     }
   } catch {
     return new Response('Cola temporalmente no disponible.', { status: 503 });
